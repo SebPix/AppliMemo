@@ -63,6 +63,36 @@ function ameliApply() {
   $('.am-tab', el).setAttribute('aria-expanded', String(amOpen));
   $('.am-title', el).textContent = ameliPageLabel();
 }
+/* Export / import JSON : notes Améliorations (par page) et état de l'interrupteur.
+ *  - `only` (export d'une sélection) : liste de clés d'export de la Bibliothèque (d:AAAA-MM-JJ, n:id) → seules les notes de ces pages. */
+function ameliExport(only) {
+  const all = amNotes(), notes = {};
+  for (const [k, v] of Object.entries(all)) {
+    if (typeof v !== 'string' || !v.trim()) continue;
+    if (only) {
+      const m = k.match(/^#\/(?:journee|note|liste|todo)\/(.+)$/), id = m && m[1];
+      if (!id || !only.some(x => x === 'd:' + id || x === 'n:' + id)) continue;
+    }
+    notes[k] = v;
+  }
+  return { on: amOn, notes };
+}
+/** Import : `merge` garde les notes locales ; si une page a déjà une note différente, la note importée est ajoutée à la suite. */
+function ameliImport(a, merge) {
+  if (!a || typeof a !== 'object') return;
+  const cur = merge ? amNotes() : {}, inc = a.notes && typeof a.notes === 'object' ? a.notes : {};
+  for (const [k, v] of Object.entries(inc)) {
+    if (typeof k !== 'string' || typeof v !== 'string' || !v.trim()) continue;
+    const old = cur[k];
+    if (!old || !old.trim()) cur[k] = v;
+    else if (old !== v && !old.endsWith('\n\n' + v)) cur[k] = old.replace(/\s+$/, '') + '\n\n' + v;
+  }
+  amStore.set(AM_NOTES_KEY, JSON.stringify(cur));
+  if (a.on === true && !amOn) { amOn = true; amStore.set(AM_ON_KEY, '1'); }
+  else if (!merge && a.on === false && amOn) { amOn = false; amOpen = false; amStore.del(AM_ON_KEY); }
+  amShownKey = null; ameliApply();
+  $$('.menu-amelio').forEach(b => { b.classList.toggle('on', amOn); b.setAttribute('aria-pressed', String(amOn)); });
+}
 // Changement de page : on enregistre déjà à chaque frappe ; on ne fait que charger le texte de la nouvelle page (après son rendu).
 window.addEventListener('hashchange', () => setTimeout(ameliApply, 0));
 ameliApply();

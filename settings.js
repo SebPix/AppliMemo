@@ -104,9 +104,43 @@ function subsetState(keys) {
   if (pw && state.vault) s.vault = clone(state.vault);
   return s;
 }
+/** Données gardées hors de l'état (localStorage de l'appareil) mais utiles dans une sauvegarde :
+ *  Améliorations (notes par page), Planning (dates + nom), durées d'archivage par niveau et liste des thématiques. */
+function localExtras(keys) {
+  const out = { amelio: ameliExport(keys) };
+  if (!keys) {
+    out.planning = { dates: planDates(), name: planName() === 'Planning' ? '' : planName() };
+    if (prefs.levelDays && Object.keys(prefs.levelDays).length) out.levelDays = { ...prefs.levelDays };
+    if (Array.isArray(prefs.themes)) out.themes = [...prefs.themes];
+  }
+  return out;
+}
+function importExtras(x, merge) {
+  if (!x || typeof x !== 'object') return;
+  ameliImport(x.amelio, merge);
+  const p = x.planning;
+  if (p && typeof p === 'object') {
+    const dates = Array.isArray(p.dates) ? p.dates.filter(d => typeof d === 'string' && ISO_RE.test(d)) : [];
+    if (dates.length || !merge) setPlanDates(merge ? [...planDates(), ...dates] : dates);
+    const name = typeof p.name === 'string' ? p.name.trim().slice(0, 80) : '';
+    if (name && (!merge || planName() === 'Planning')) { try { localStorage.setItem(PLAN_NAME_KEY, name); } catch (e) {} }
+  }
+  let dirty = false;
+  if (x.levelDays && typeof x.levelDays === 'object') {
+    const ld = {};
+    for (const id of Object.keys(LEVEL_DAYS)) { const v = x.levelDays[id]; if (Number.isFinite(v) && v >= 0 && v <= 3650) ld[id] = Math.round(v); }
+    if (Object.keys(ld).length) { prefs.levelDays = merge ? { ...ld, ...prefs.levelDays } : ld; dirty = true; }
+  }
+  if (Array.isArray(x.themes)) {
+    const inc = x.themes.filter(t => typeof t === 'string').map(cleanThemeName).filter(Boolean);
+    const base = Array.isArray(prefs.themes) ? prefs.themes : (merge ? THEMES_DEFAULT : []);
+    prefs.themes = [...new Set(merge ? [...base, ...inc] : inc)]; dirty = true;
+  }
+  if (dirty) savePrefs();
+}
 function exportJSON(keys) {
   flush();
-  const data = keys ? subsetState(keys) : state;
+  const data = { ...(keys ? subsetState(keys) : state), local: localExtras(keys) };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `applimemo${keys ? '-selection' : ''}-${todayISO()}.json`;
@@ -130,7 +164,7 @@ $('#file-import').onchange = async e => {
         withUndo(a === 'merge' ? 'Sauvegarde fusionnée' : 'Sauvegarde importée', () => {
           const cur = state.current;
           state = a === 'merge' ? Core.merge(state, incoming, cur) : incoming;
-          state.current = cur; lockVault(true); render();
+          state.current = cur; importExtras(data.local, a === 'merge'); lockVault(true); render();
         });
       }));
     });
