@@ -156,3 +156,17 @@ console.log('texte enrichi OK');
   assert.equal(Core.restoreFrom(snap, cur, 500).days[T].updatedAt, 500);   // annuler un retrait de l'agenda est re-daté
   console.log('google agenda (données) OK');
 }
+
+{ // Listes : parties (texte, bloc, check-liste), blocs de check-liste cochables, note éphémère
+  const s = Core.migrate({ notes: [
+    { id: 'l1', type: 'liste', title: 'Projet', eph: 1700000000000, data: { parts: [
+      { id: 'p1', k: 'text', text: 'Intro', html: '<b>Intro</b>' }, { id: 'p2', k: 'blk', title: 'Idées', text: 'a' },
+      { id: 'p3', k: 'cl', title: 'À faire', cols: 3, items: [{ id: 'i1', t: 'x', done: true }, { id: 'i2', t: 'bloc', blk: true, done: true }] }, null, 'x'] } },
+    { id: 'c1', type: 'checklist', title: 'C', data: { items: [{ id: 'b1', t: 'bloc', blk: true, done: true }] } }] }, T);
+  const l = s.notes[0];
+  assert.equal(l.type, 'liste'); assert.equal(l.eph, 1700000000000); assert.equal(l.data.parts.length, 3);
+  assert.equal(l.data.parts[0].html, '<b>Intro</b>'); assert.equal(l.data.parts[1].k, 'blk'); assert.equal(l.data.parts[2].cols, 3);
+  assert.equal(l.data.parts[2].items[1].done, true); assert.equal(s.notes[1].data.items[0].done, true);   // un bloc de texte peut être coché
+  assert.equal(Core.migrate({ notes: [{ id: 'n1', type: 'divers', title: 'a', data: {} }] }, T).notes[0].eph, undefined);
+  console.log('listes OK');
+}

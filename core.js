@@ -12,7 +12,7 @@
 (function (root) {
   'use strict';
   const SCHEMA = 3;
-  const TYPES = ['checklist', 'todo', 'password', 'divers', 'ecritures', 'birthdays', 'links', 'emails', 'places', 'photos', 'voice'];
+  const TYPES = ['checklist', 'liste', 'todo', 'password', 'divers', 'ecritures', 'birthdays', 'links', 'emails', 'places', 'photos', 'voice'];
   const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -166,13 +166,13 @@
     const scope = ['checklist', 'day'].includes(x.scope) ? x.scope : 'todo';
     const item = scope === 'day'
       ? i => withRich({ titre: str(i && i.titre, 500), texte: str(i && i.texte), couleur: color(i && i.couleur, '#ffffff'), horaire: i && TIME_RE.test(i.horaire) ? i.horaire : null }, 'html', i && i.html, str(i && i.texte))
-      : i => (scope === 'checklist' && i && i.blk) ? { t: str(i.t, 20000), done: false, prio: 0, note: '', blk: true } : withRich({ t: str(i && i.t, 1000), done: !!(i && i.done), prio: i && [0, 1, 2].includes(i.prio) ? i.prio : 0, note: str(i && i.note, 20000) }, 'noteHtml', i && i.noteHtml, str(i && i.note, 20000));
+      : i => (scope === 'checklist' && i && i.blk) ? { t: str(i.t, 20000), done: !!i.done, prio: 0, note: '', blk: true } : withRich({ t: str(i && i.t, 1000), done: !!(i && i.done), prio: i && [0, 1, 2].includes(i.prio) ? i.prio : 0, note: str(i && i.note, 20000) }, 'noteHtml', i && i.noteHtml, str(i && i.note, 20000));
     return Object.assign(o, { scope, kind: x.kind === 'template' ? 'template' : 'version', ref: ID_RE.test(x.ref) ? x.ref : '',
       name: str(x.name, 200), sub: str(x.sub, 500), keep: keep(x.keep), items: arr(x.items).slice(0, 2000).map(item),
       ...(scope === 'checklist' && [1, 2, 3].includes(+x.cols) ? { cols: +x.cols } : {}) });
   };
   const ITEM_NORM = {
-    checklist: (x, i) => (x.blk ? { id: iid(x, i), t: str(x.t, 20000), done: false, blk: true } : { id: iid(x, i), t: str(x.t, 1000), done: !!x.done }),   // blk : bloc de texte pleine largeur
+    checklist: (x, i) => (x.blk ? { id: iid(x, i), t: str(x.t, 20000), done: !!x.done, blk: true } : { id: iid(x, i), t: str(x.t, 1000), done: !!x.done }),   // blk : bloc de texte pleine largeur
     todo: (x, i) => withRich({ id: iid(x, i), t: str(x.t, 1000), done: !!x.done, prio: [0, 1, 2].includes(x.prio) ? x.prio : 0, note: str(x.note, 20000),
       ...(str(x.theme, 60) ? { theme: str(x.theme, 60) } : {}), ...(num(x.due) > 0 ? { due: Math.round(num(x.due)) } : {}),
       ...(DATE_RE.test(x.cal) ? { cal: x.cal, ...(TIME_RE.test(x.calTime) ? { calTime: x.calTime } : {}) } : {}),   // date (et heure) dans Google Agenda
@@ -186,6 +186,14 @@
       mime: /^audio\/[\w.+-]+(;[\w=.+ -]*)?$/.test(x.mime) ? str(x.mime, 60) : '', note: str(x.note, 2000) }),
     photos: (x, i) => ({ id: iid(x, i), url: safePhoto(x.url), titre: str(x.titre, 300), album: str(x.album, 80) }),
   };
+  /** Partie d'une « Liste » : texte mis en forme (k:'text'), bloc déployable à titre (k:'blk') ou check-liste (k:'cl'). */
+  const normPart = (p, i) => {
+    if (!p || typeof p !== 'object') return null;
+    const id = iid(p, i);
+    if (p.k === 'cl') return { id, k: 'cl', title: str(p.title, 200), items: arr(p.items).slice(0, 2000).map((it, j) => ITEM_NORM.checklist(it && typeof it === 'object' ? it : {}, j)), cols: [1, 2, 3].includes(+p.cols) ? +p.cols : 2 };
+    if (p.k === 'blk') return withRich({ id, k: 'blk', title: str(p.title, 200), text: str(p.text) }, 'html', p.html, str(p.text));
+    return withRich({ id, k: 'text', text: str(p.text) }, 'html', p.html, str(p.text));
+  };
   function normEnc(e) {
     return e && typeof e === 'object' && typeof e.iv === 'string' && typeof e.ct === 'string' && e.iv.length < 100 &&
       e.ct.length < 4e6 && B64_RE.test(e.iv) && B64_RE.test(e.ct) ? { iv: e.iv, ct: e.ct } : null;
@@ -194,11 +202,13 @@
     const o = base(x);
     if (!o || !TYPES.includes(x.type)) return null;
     Object.assign(o, { type: x.type, title: str(x.title, 200), fav: !!x.fav, keep: keep(x.keep) });
+    if (num(x.eph) > 0) o.eph = Math.round(num(x.eph));   // note éphémère : effacée à cette date (ms) sauf si elle a été conservée
     if (DATE_RE.test(x.cal)) { o.cal = x.cal; if (TIME_RE.test(x.calTime)) o.calTime = x.calTime; }   // date (et heure) dans Google Agenda
     const d = x.data && typeof x.data === 'object' ? x.data : {};
     if (x.type === 'divers' || x.type === 'ecritures') o.data = withRich({ text: str(d.text) }, 'html', d.html, str(d.text));
     else if (x.type === 'password') o.data = { enc: normEnc(d.enc), kid: str(d.kid, 100) };
     else if (x.type === 'checklist') o.data = { items: arr(d.items).map((it, i) => ITEM_NORM.checklist(it && typeof it === 'object' ? it : {}, i)), cols: [1, 2, 3].includes(+d.cols) ? +d.cols : 2 };
+    else if (x.type === 'liste') o.data = { parts: arr(d.parts).slice(0, 500).map((p, i) => normPart(p, i)).filter(Boolean) };
     else if (x.type === 'todo') o.data = { items: arr(d.items).map((it, i) => ITEM_NORM.todo(it && typeof it === 'object' ? it : {}, i)), level: ['urgentissime', 'urgent', 'moyen', 'long', 'infini'].includes(d.level) ? d.level : '' };
     else o.data = { items: arr(d.items).map((it, i) => ITEM_NORM[x.type](it && typeof it === 'object' ? it : {}, i)).filter(it => !('url' in it && it.url === '' && x.type === 'photos')) };
     return o;

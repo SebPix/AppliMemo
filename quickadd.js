@@ -1,7 +1,7 @@
 /* Onglet « ＋ » (à gauche de la barre du bas) : menu pour créer n'importe quoi en un geste.
  *   Journée      › Aujourd'hui · Date à définir · Journée type
  *   À faire      › Urgentissime · Urgent · Moyen terme · Long terme · Nouvelle thématique   (en préparation : voir TODO_QUICK)
- *   Check-listes › Nouvelle · Depuis une liste type
+ *   Listes › Nouvelle Check-liste / Liste (durables ou éphémères) · Depuis une liste type
  *   Mémo         › tous les types de mémo */
 'use strict';
 
@@ -45,7 +45,7 @@ function quickAddSheet() {
   openSheet(`<div class="qa-list">
     ${group('journee', 'Journées', [item('j-today', '📅', 'Aujourd’hui'), item('j-date', '🗓️', 'Date à définir'), item('j-type', '🧩', 'Journée type')])}
     ${group('afaire', 'À faire', TODO_QUICK.map(t => item('t-' + t.id, t.icon, t.label)))}
-    ${group('checklists', 'Check-listes', [item('c-new', '＋', 'Nouvelle'), item('c-tpl', '📑', 'Depuis une liste type')])}
+    ${group('checklists', 'Listes', [item('c-new', '＋', 'Nouvelle Check-liste'), item('c-eph', '⏳', 'Nouvelle Check-liste éphémère'), item('l-new', '＋', 'Nouvelle Liste'), item('l-eph', '⏳', 'Nouvelle Liste éphémère'), item('c-tpl', '📑', 'Check-liste depuis une liste type')])}
     ${group('memos', 'Mémo', MEMO_TYPES.map(t => item('m-' + t, TYPE_META[t].icon, TYPE_META[t].one)))}</div>`, c => {
     $$('[data-qa]', c).forEach(b => (b.onclick = () => {
       const k = b.dataset.qa;
@@ -54,6 +54,9 @@ function quickAddSheet() {
       else if (k === 'j-type') dayTemplateSheet();
       else if (k.startsWith('t-')) quickTodo(k.slice(2));
       else if (k === 'c-new') { closeSheet(); createNoteFlow('checklist'); }
+      else if (k === 'c-eph') { closeSheet(); createNoteFlow('checklist', { eph: true }); }
+      else if (k === 'l-new') { closeSheet(); createNoteFlow('liste'); }
+      else if (k === 'l-eph') { closeSheet(); createNoteFlow('liste', { eph: true }); }
       else if (k === 'c-tpl') checklistFromTemplate();
       else if (k.startsWith('m-')) { closeSheet(); createNoteFlow(k.slice(2)); }
     }));

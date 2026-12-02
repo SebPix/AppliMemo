@@ -4,7 +4,7 @@
 
 /* ---------- Données ---------- */
 function defaultData(type) {
-  return type === 'divers' || type === 'ecritures' ? { text: '' } : type === 'password' ? { enc: null, kid: '' } : type === 'todo' ? { items: [], level: '' } : { items: [] };
+  return type === 'liste' ? { parts: [{ id: uid(), k: 'text', text: '' }] } : type === 'divers' || type === 'ecritures' ? { text: '' } : type === 'password' ? { enc: null, kid: '' } : type === 'todo' ? { items: [], level: '' } : { items: [] };
 }
 function newNote(type, title) {
   const n = touch({ id: uid(), type, title, fav: false, data: defaultData(type) });
@@ -16,13 +16,15 @@ function noteText(n) {
   const d = n.data;
   if (n.type === 'divers' || n.type === 'ecritures') return d.text;
   if (n.type === 'password') return '';
+  if (n.type === 'liste') return d.parts.map(p => (p.k === 'cl' ? [p.title, ...p.items.map(i => i.t)] : p.k === 'blk' ? [p.title, p.text] : [p.text]).filter(Boolean).join('\n')).filter(Boolean).join('\n');
   if (n.type === 'voice') return d.items.map(i => [i.titre, i.note].filter(Boolean).join(' ')).join('\n');
   if (n.type === 'todo') return d.items.map(i => [i.t, i.note].filter(Boolean).join(' ')).join('\n');
   return d.items.map(it => Object.entries(it).filter(([k, v]) => k !== 'id' && k !== 'done' && v !== null && v !== '').map(([, v]) => v).join(' ')).join('\n');
 }
 function noteMeta(n) {
   const d = n.data;
-  if (n.type === 'checklist') { const its = d.items.filter(i => !i.blk); return `${its.filter(i => i.done).length}/${its.length}`; }
+  if (n.type === 'checklist') { const its = clReal(d.items); return `${its.filter(i => i.done).length}/${its.length}`; }
+  if (n.type === 'liste') { const its = d.parts.filter(p => p.k === 'cl').flatMap(p => clReal(p.items)); return its.length ? `${its.filter(i => i.done).length}/${its.length}` : ''; }
   if (n.type === 'todo') return `${d.items.filter(i => !i.done).length} à faire`;
   if (n.type === 'divers' || n.type === 'ecritures') return '';   // le nom seulement, pas le début du texte
   if (n.type === 'password') return '🔒';
@@ -30,6 +32,15 @@ function noteMeta(n) {
   return `${d.items.length} élément${d.items.length > 1 ? 's' : ''}`;
 }
 const noteTitle = n => n.title || TYPE_META[n.type].one;
+/** Éléments comptés d'une check-liste : les lignes, et les blocs de texte qui ont un contenu (chacun est cochable). */
+const clReal = items => items.filter(i => !i.blk || (i.t || '').trim());
+/** Note éphémère : temps restant avant effacement (« 23 h », « moins d'1 h »), '' si la note n'est pas éphémère. */
+const ephLeft = n => {
+  if (!n.eph) return '';
+  const h = Math.ceil((n.eph - Date.now()) / 36e5);
+  return h <= 1 ? 'moins d’1 h' : `${h} h`;
+};
+const EPH_MS = 24 * 36e5;
 
 function nextBday(it, from = new Date()) {
   const t0 = new Date(from.getFullYear(), from.getMonth(), from.getDate());
@@ -45,7 +56,7 @@ function upcomingBirthdays(n) {
 /* ---------- Accueil Mémos ---------- */
 let mmQ = '', clQ = '';
 VIEWS.memos = app => {
-  const notes = liveNotes().filter(n => n.type !== 'checklist' && n.type !== 'todo');
+  const notes = liveNotes().filter(n => !isListType(n.type) && n.type !== 'todo');
   const favs = notes.filter(n => n.fav), recents = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
   const list = arr => arr.map(n => `<a class="card item lrow ${keepClass(n)}" href="#/note/${n.id}"><span>${TYPE_META[n.type].icon}</span>
     <span class="grow">${esc(noteTitle(n))}</span></a>`).join('');   // favoris et récents : le titre seulement
@@ -66,8 +77,18 @@ VIEWS.memos = app => {
   $('#mm-q', app).oninput = debounce(e => { mmQ = e.target.value; mmSearch(); }, 120);
   mmSearch();
 };
-function createNoteFlow(type) {
+/** Nom d'une note éphémère : « Liste du 02/12 14:35 » (l'heure s'affiche en petit, voir titleHTML). */
+const ephName = type => { const d = new Date(); return `${TYPE_META[type].one} du ${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+/** Titre en HTML : l'heure finale d'un nom automatique (« … 14:35 ») est réduite. */
+const titleHTML = t => esc(t).replace(/\s(\d{2}:\d{2})$/, ' <small class="t-hm">$1</small>');
+function createNoteFlow(type, opts = {}) {
   const m = TYPE_META[type], divers = type === 'divers';
+  if (opts.eph) {   // éphémère : option rapide, aucun nom demandé ; on arrive directement dans la liste
+    const n = newNote(type, ephName(type));
+    n.eph = now() + EPH_MS; touch(n); save();
+    toast('Éphémère : effacée dans 24 h, sauf si tu la conserves.');
+    return nav('#/note/' + n.id);
+  }
   promptSheet(divers ? 'Nom du mémo' : `Nouveau : ${m.one}`,
     { label: divers ? 'Mémo …' : 'Nom', value: divers ? '' : m.def, okLabel: 'Créer', prefix: divers ? 'Mémo' : '' }, v => {
       v = v.trim();
@@ -80,7 +101,7 @@ function createNoteFlow(type) {
 /* ---------- Liste d'un type ---------- */
 VIEWS.type = (app, r) => {
   const t = r.type;
-  if (t === 'checklist') return nav('#/checklists');
+  if (isListType(t)) return nav('#/checklists');
   if (t === 'todo') return nav('#/afaire');
   if (!TYPE_META[t]) return nav('#/memos');
   setTitle(TYPE_META[t].label.toUpperCase());
@@ -91,27 +112,28 @@ VIEWS.type = (app, r) => {
   $('#t-new').onclick = () => createNoteFlow(t);
 };
 
-/* ---------- Check-listes (onglet à part) ---------- */
-const clSel = new Set();   // check-listes cochées (racine de l'onglet)
+/* ---------- Listes (onglet à part) : check-listes et listes, durables ou éphémères (24 h) ---------- */
+const clSel = new Set();   // listes cochées (racine de l'onglet)
 function cloneChecklist(src) {
   const c = JSON.parse(JSON.stringify(src));
   Object.assign(c, { id: uid(), title: noteTitle(src) + ' (copie)', fav: false, updatedAt: now() }); delete c.deletedAt;
-  c.data.items.forEach((it, i) => { it.id = uid() + i; });
+  if (c.data.parts) c.data.parts.forEach((p, i) => { p.id = uid() + 'p' + i; if (p.items) p.items.forEach((it, j) => { it.id = uid() + j; }); });
+  else c.data.items.forEach((it, i) => { it.id = uid() + i; });
   state.notes.push(c); return c;
 }
 VIEWS.checklists = app => {
-  const lists = liveNotes().filter(n => n.type === 'checklist').sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
+  const lists = liveNotes().filter(n => isListType(n.type)).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
   [...clSel].forEach(id => { if (!lists.some(l => l.id === id)) clSel.delete(id); });
-  app.innerHTML = `<div class="cl-top"><button type="button" class="sq" id="cl-new"><span class="sq-ic">＋</span><span>Nouvelle check-liste</span></button>
-      <button type="button" class="sq" id="cl-tpl"><span class="sq-ic">📑</span><span>Listes types</span></button></div>
-    ${searchHTML('cl-q', 'Rechercher une check-liste…', clQ)}
+  const sq = (id, ic, label) => `<button type="button" class="sq" id="${id}"><span class="sq-ic">${ic}</span><span>${label}</span></button>`;
+  app.innerHTML = `<div class="cl-top">${sq('cl-new', '＋', 'Nouvelle Check-liste')}${sq('cl-neweph', '⏳', 'Nouvelle Check-liste éphémère')}${sq('li-new', '＋', 'Nouvelle Liste')}${sq('li-neweph', '⏳', 'Nouvelle Liste éphémère')}${sq('cl-tpl', '📑', 'Listes types')}</div>
+    ${searchHTML('cl-q', 'Rechercher une liste…', clQ)}
     ${lists.length ? `<div class="cl-sel"><label class="cl-all"><input type="checkbox" id="cl-all" aria-label="Tout sélectionner"> <span class="meta" id="cl-cnt"></span></label>
       <div class="cl-acts"><button class="mini" data-act="rename">✎ Renommer</button><button class="mini" data-act="dup">⧉ Dupliquer</button><button class="mini danger" data-act="del">🗑 Supprimer</button>
         <button class="mini" data-act="save">💾 Archiver</button><button class="mini" data-act="ver">🕘 Bibliothèque</button></div></div>` : ''}
     <div id="cl-list">${lists.length ? lists.map(n => `<div class="cl-li" data-id="${n.id}"><input type="checkbox" data-sel aria-label="Sélectionner" ${clSel.has(n.id) ? 'checked' : ''}>
-      <a class="card item lrow grow ${keepClass(n)}" href="#/note/${n.id}"><span>${n.fav ? '★' : '☑️'}</span>
-      <span class="grow">${esc(noteTitle(n))}</span><span class="meta">${esc(noteMeta(n))}</span></a></div>`).join('')
-      : '<p class="empty">Aucune check-liste.<br>Crée-en une, ou pars d’une liste type.</p>'}</div>`;
+      <a class="card item lrow grow ${n.eph ? 'kc k-eph' : keepClass(n)}" href="#/note/${n.id}"><span>${n.fav ? '★' : n.eph ? '⏳' : TYPE_META[n.type].icon}</span>
+      <span class="grow">${titleHTML(noteTitle(n))}</span><span class="meta">${esc([noteMeta(n), n.eph ? `éphémère · ${ephLeft(n)}` : ''].filter(Boolean).join(' · '))}</span></a></div>`).join('')
+      : '<p class="empty">Aucune liste.<br>Crée-en une, ou pars d’une liste type.</p>'}</div>`;
   const byId = id => lists.find(l => l.id === id);
   const visible = () => {
     const words = norm(clQ).split(/\s+/).filter(Boolean);
@@ -124,7 +146,8 @@ VIEWS.checklists = app => {
     if (!all) return;
     all.checked = vis.length > 0 && sel.length === vis.length;
     $('#cl-cnt', app).textContent = sel.length ? `${sel.length} sélectionnée${sel.length > 1 ? 's' : ''}` : 'Tout sélectionner';
-    $$('[data-act]', app).forEach(b => { b.disabled = ['dup', 'del'].includes(b.dataset.act) ? !sel.length : sel.length !== 1; });
+    const one = sel.length === 1 && lists.find(l => l.id === sel[0]);
+    $$('[data-act]', app).forEach(b => { b.disabled = ['dup', 'del'].includes(b.dataset.act) ? !sel.length : sel.length !== 1 || (['save', 'ver'].includes(b.dataset.act) && one && one.type !== 'checklist'); });
   };
   $('#cl-q', app).oninput = debounce(e => { clQ = e.target.value; sync(); }, 120);
   $$('#cl-list [data-sel]', app).forEach(cb => (cb.onchange = () => { const id = cb.closest('.cl-li').dataset.id; cb.checked ? clSel.add(id) : clSel.delete(id); sync(); }));
@@ -133,15 +156,18 @@ VIEWS.checklists = app => {
   const picked = () => visible().filter(l => clSel.has(l.id));
   $$('[data-act]', app).forEach(b => (b.onclick = () => {
     const ps = picked(), one = ps[0];
-    if (b.dataset.act === 'rename') promptSheet('Renommer la check-liste', { label: 'Nom', value: one.title, okLabel: 'Renommer' }, v => { one.title = v.trim() || TYPE_META.checklist.def; touch(one); save(); render(); });
-    else if (b.dataset.act === 'dup') { ps.forEach(cloneChecklist); save(); clSel.clear(); toast(ps.length > 1 ? `${ps.length} check-listes dupliquées.` : 'Check-liste dupliquée.'); render(); }
-    else if (b.dataset.act === 'del') confirmSheet(ps.length > 1 ? `Supprimer ces ${ps.length} check-listes ?` : `Supprimer « ${noteTitle(one)} » ?`, 'Supprimer',
+    if (b.dataset.act === 'rename') promptSheet('Renommer la liste', { label: 'Nom', value: one.title, okLabel: 'Renommer' }, v => { one.title = v.trim() || TYPE_META[one.type].def; touch(one); save(); render(); });
+    else if (b.dataset.act === 'dup') { ps.forEach(cloneChecklist); save(); clSel.clear(); toast(ps.length > 1 ? `${ps.length} listes dupliquées.` : 'Liste dupliquée.'); render(); }
+    else if (b.dataset.act === 'del') confirmSheet(ps.length > 1 ? `Supprimer ces ${ps.length} listes ?` : `Supprimer « ${noteTitle(one)} » ?`, 'Supprimer',
       () => { withUndo('Supprimé', () => ps.forEach(kill)); clSel.clear(); render(); });
     else if (b.dataset.act === 'save') saveVersion(checkCtx(one));
     else if (b.dataset.act === 'ver') versionsSheet(checkCtx(one));
   }));
   sync();
   $('#cl-new').onclick = () => createNoteFlow('checklist');
+  $('#cl-neweph').onclick = () => createNoteFlow('checklist', { eph: true });
+  $('#li-new').onclick = () => createNoteFlow('liste');
+  $('#li-neweph').onclick = () => createNoteFlow('liste', { eph: true });
   $('#cl-tpl').onclick = checklistTemplates;
   if (tplReturn) { tplReturn = false; checklistTemplates(); }
 };
@@ -212,6 +238,8 @@ function checklistFromTemplate() {
 }
 
 /** Étoile favori de la barre du haut (blanche, pleine si favori). */
+/** Stylo ✏️ du titre (renommer) : le clic est géré par la barre du haut, voir titleEdit dans app.js. */
+const PEN = '<span class="tt-pen" role="button" tabindex="0" aria-label="Modifier le nom" title="Modifier le nom">✏️</span>';
 const favStar = on => `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.9-4.7 4.5 1.2 6.4L12 17.4 6.3 20.5l1.2-6.4L2.8 9.6l6.4-.9z" fill="${on ? '#fff' : 'none'}" stroke="#fff" stroke-width="1" stroke-linejoin="round"/></svg>`;
 
 /* ---------- Page d'une note ---------- */
@@ -219,7 +247,7 @@ VIEWS.note = (app, r) => {
   const n = noteById(r.id);
   if (!n) { app.innerHTML = '<p class="empty">Ce mémo n’existe plus.<br><a href="#/memos">Retour aux mémos</a></p>'; return; }
   if (n.type === 'todo' && n.data.level) return levelWindow(app, n);   // fenêtre d'un niveau : thématiques en 1a, tâches
-  const isCL = n.type === 'checklist';
+  const isCL = isListType(n.type);   // check-liste ou liste : même en-tête (nom dans une pastille), actions à la racine de l'onglet
   setTitle(TYPE_META[n.type].label.toUpperCase());
   const dupNote = () => {
     const c = JSON.parse(JSON.stringify(n));
@@ -244,7 +272,8 @@ VIEWS.note = (app, r) => {
     // check-liste : pas de ligne « nom » ; le nom est dans la barre jaune (☑ et nom à la couleur de conservation), l'étoile favori à sa droite
     setSubtitle('', n);
     const star = favStar;
-    $('#view-title').innerHTML = `<span class="cl-tabic">CHECK-LISTES</span><span class="title-pill cl-pill k-${keepOf(n)}"><span class="cl-pname">${esc(noteTitle(n))}</span></span><button type="button" id="n-fav" class="title-fav" aria-label="Favori">${star(n.fav)}</button>`;
+    $('#view-title').innerHTML = `<span class="cl-tabic">LISTES</span><span class="title-pill cl-pill ${n.eph ? 'k-eph' : 'k-' + keepOf(n)}"><span class="cl-pname">${n.eph ? '⏳ ' : ''}${titleHTML(noteTitle(n))}</span></span>${PEN}<button type="button" id="n-fav" class="title-fav" aria-label="Favori">${star(n.fav)}</button>`;
+    titleEdit = () => promptSheet('Renommer', { label: 'Nom', value: n.title || '', okLabel: 'OK' }, v => { n.title = v.trim() || TYPE_META[n.type].def; touch(n); save(); render(); });   // stylo ✏️ de la barre du haut
     const fav = $('#n-fav');
     ['pointerdown', 'pointerup'].forEach(ev => fav.addEventListener(ev, e => e.stopPropagation()));
     fav.onclick = e => { e.stopPropagation(); n.fav = !n.fav; touch(n); save(); fav.innerHTML = star(n.fav); };
@@ -261,12 +290,13 @@ VIEWS.note = (app, r) => {
   }
   // Dupliquer / PDF / Supprimer : dans la ligne 1a du bandeau (+ sauvegarde, versions, listes types pour les check-listes). Pas de PDF pour le coffre.
   // check-liste : renommer / dupliquer / supprimer / sauvegarder / versions / listes types sont à la racine de l'onglet Check-listes
-  isCL ? setActions([keepAction(n, () => render()), { icon: n.cal ? '📆✓' : '📆', label: 'Agenda', fn: () => Gcal.noteSheet(n, () => render()) }, { icon: '📄', label: 'PDF', fn: () => printKeys(['n:' + n.id]) },
-    ...listActions(checkCtx(n), { pdf: false }).filter(a => a.label === 'Définir comme type')]) : setActions([keepAction(n, () => render()), { icon: n.cal ? '📆✓' : '📆', label: 'Agenda', fn: () => Gcal.noteSheet(n, () => render()) }, { icon: '⧉', label: 'Dupliquer', fn: dupNote },
+  isCL ? setActions([...(n.eph ? [{ icon: '💾', label: `Conserver (reste ${ephLeft(n)})`, fn: () => { delete n.eph; touch(n); save(); toast('Liste conservée 💾'); render(); } }] : [keepAction(n, () => render())]),
+    { icon: n.cal ? '📆✓' : '📆', label: 'Agenda', fn: () => Gcal.noteSheet(n, () => render()) }, { icon: '📄', label: 'PDF', fn: () => printKeys(['n:' + n.id]) },
+    ...(n.type === 'checklist' ? listActions(checkCtx(n), { pdf: false }).filter(a => a.label === 'Définir comme type') : [])]) : setActions([keepAction(n, () => render()), { icon: n.cal ? '📆✓' : '📆', label: 'Agenda', fn: () => Gcal.noteSheet(n, () => render()) }, { icon: '⧉', label: 'Dupliquer', fn: dupNote },
     ...(n.type !== 'password' ? [{ icon: '📄', label: 'PDF', fn: () => printKeys(['n:' + n.id]) }] : []),
     { icon: '🗑', label: 'Supprimer', fn: delNote, cls: 'danger' }, ...(isCL ? listActions(checkCtx(n), { pdf: false }) : []), ...(n.type === 'todo' ? listActions(todoCtx(n), { pdf: false }) : [])]);
   const box = $('#n-body');
-  ({ checklist: bodyChecklist, todo: bodyTodo, divers: bodyDivers, ecritures: bodyDivers, password: bodyPassword, voice: bodyVoice }[n.type] || bodyItems)(box, n, refreshTags);
+  ({ checklist: bodyChecklist, liste: bodyListe, todo: bodyTodo, divers: bodyDivers, ecritures: bodyDivers, password: bodyPassword, voice: bodyVoice }[n.type] || bodyItems)(box, n, refreshTags);
 };
 
 /* ---------- Fenêtre centrale sur fond flou (texte complet d'une ligne) ---------- */
@@ -293,26 +323,36 @@ const CL_ROWS = 20;
 function bodyChecklist(box, n) {
   const items = n.data.items;
   let moveMode = false;          // mode « déplacer » : chaque élément se glisse à une autre position
-  const openBlk = new Set();     // blocs de texte dépliés (affichage uniquement)
-  const real = () => items.filter(i => !i.blk);
+  const closedBlk = new Set();   // blocs de texte repliés (affichage uniquement) : dépliés par défaut, la fenêtre s'étire avec le texte
+  const real = () => clReal(items);   // lignes + blocs de texte non vides : tous sont cochables
   const resize = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+  /** Compteur et barre de progression (sans redessiner : la saisie en cours ne doit pas être interrompue). */
+  const updateBar = () => {
+    const its = real(), done = its.filter(i => i.done).length;
+    const m = $('.cl-bar .meta', box), bar = $('.bar > i', box);
+    if (m) m.textContent = `${done}/${its.length}`;
+    if (bar) bar.style.width = (its.length ? Math.round(100 * done / its.length) : 0) + '%';
+  };
   const draw = () => {
     const cols = n.data.cols || 2;
     const its = real(), done = its.filter(i => i.done).length, allDone = its.length > 0 && done === its.length;
     // répartition de gauche à droite : on remplit chaque ligne avant de passer à la suivante ; un bloc occupe une ligne entière
     let col = 0, rowsUsed = 0;
     items.forEach(i => { if (i.blk) { if (col) rowsUsed++; col = 0; rowsUsed++; } else if (++col === cols) { col = 0; rowsUsed++; } });
-    const empties = (col ? cols - col : 0) + Math.max(0, Math.max(CL_ROWS, rowsUsed + 1) - rowsUsed - (col ? 1 : 0)) * cols;
+    // page de check-liste : au moins CL_ROWS lignes (lignes vides cliquables) ; déployée dans une liste / À faire (n.fit) : hauteur = contenu, on complète seulement la dernière ligne
+    const empties = n.fit ? (col ? cols - col : 0) : (col ? cols - col : 0) + Math.max(0, Math.max(CL_ROWS, rowsUsed + 1) - rowsUsed - (col ? 1 : 0)) * cols;
     box.innerHTML = `<button type="button" class="add-many" id="c-add"><span class="plus-box">＋</span><span class="grow"><strong>Ajouter un ou plusieurs éléments</strong></span></button>
       <div class="cl-bar"><span class="meta grow">${done}/${its.length}</span>
         <span class="seg" role="group" aria-label="Colonnes">${[1, 2, 3].map(c => `<button data-cols="${c}" class="${c === cols ? 'on' : ''}" aria-label="${c} colonne${c > 1 ? 's' : ''}">${c}</button>`).join('')}</span>
+        ${n.fit ? '<button class="mini" id="c-blk" title="Ajouter un bloc de texte">＋ Bloc</button>' : ''}
         ${items.length ? `<button class="mini ${moveMode ? 'on blink' : ''}" id="c-move" title="Déplacer les éléments" aria-pressed="${moveMode}">✥</button>` : ''}
         ${its.length ? `<label class="cl-all" title="Tout sélectionner / désélectionner"><input type="checkbox" id="c-all" ${allDone ? 'checked' : ''} aria-label="Tout cocher ou décocher"></label>` : ''}</div>
       <div class="bar" style="margin:4px 0 8px"><i style="width:${its.length ? Math.round(100 * done / its.length) : 0}%"></i></div>
       <div class="cl-grid ${moveMode ? 'moving' : ''}" style="--cols:${cols}">${items.map(i => i.blk
-        ? `<div class="cl-row blk" data-id="${i.id}"><button class="blk-tg" data-tg aria-label="Déplier / replier">${openBlk.has(i.id) ? '▾' : '▸'}</button>
-            <textarea class="blk-t ${openBlk.has(i.id) ? '' : 'collapsed'}" rows="1" placeholder="Bloc de texte…" aria-label="Bloc de texte">${esc(i.t)}</textarea>
-            ${openBlk.has(i.id) ? '<button class="blk-del mini" data-bdel aria-label="Supprimer le bloc">🗑</button>' : ''}</div>`
+        ? `<div class="cl-row blk ${i.done ? 'done' : ''}" data-id="${i.id}"><input type="checkbox" class="blk-ck" ${i.done ? 'checked' : ''} ${(i.t || '').trim() ? '' : 'hidden'} aria-label="Coché">
+            <button class="blk-tg" data-tg aria-label="Déplier / replier">${closedBlk.has(i.id) ? '▸' : '▾'}</button>
+            <textarea class="blk-t ${closedBlk.has(i.id) ? 'collapsed' : ''}" rows="1" placeholder="Bloc de texte…" aria-label="Bloc de texte">${esc(i.t)}</textarea>
+            ${closedBlk.has(i.id) ? '' : '<button class="blk-del mini" data-bdel aria-label="Supprimer le bloc">🗑</button>'}</div>`
         : `<div class="cl-row ${i.done ? 'done' : ''}" data-id="${i.id}"><input type="checkbox" ${i.done ? 'checked' : ''} aria-label="Coché"><span class="cl-t">${esc(i.t)}</span></div>`).join('')}${
         Array.from({ length: empties }, () => '<div class="cl-empty" data-empty aria-label="Ligne vide : ajouter un bloc de texte"></div>').join('')}</div>`;
     $$('[data-cols]', box).forEach(b => (b.onclick = () => { n.data.cols = +b.dataset.cols; touch(n); save(); draw(); }));
@@ -324,20 +364,25 @@ function bodyChecklist(box, n) {
         onDelete: () => withUndo('Ligne supprimée', () => { items.splice(items.indexOf(it), 1); draw(); }),
       });
     });
-    // blocs de texte : flèche = déplier / replier (replié : première ligne seulement) ; Entrée = nouvelle ligne dans le bloc
+    // blocs de texte : déployés par défaut (la fenêtre s'étire à chaque retour à la ligne) ; flèche = replier (première ligne seulement) / déplier.
+    // La case à cocher apparaît à la validation, quand on sort du bloc : coché, le texte est barré.
     $$('.cl-row.blk', box).forEach(el => {
-      const it = items.find(x => x.id === el.dataset.id), ta = $('textarea', el);
-      if (openBlk.has(it.id)) resize(ta);
-      ta.oninput = () => { it.t = ta.value; touch(n); save(); if (openBlk.has(it.id)) resize(ta); };
-      ta.onblur = () => { if (!it.t.trim() && items.includes(it)) { items.splice(items.indexOf(it), 1); touch(n); save(); draw(); } };   // un bloc laissé vide disparaît
-      $('[data-tg]', el).onclick = () => { openBlk.has(it.id) ? openBlk.delete(it.id) : openBlk.add(it.id); draw(); if (openBlk.has(it.id)) { const t2 = $(`.cl-row[data-id="${it.id}"] textarea`, box); t2.focus(); } };
+      const it = items.find(x => x.id === el.dataset.id), ta = $('textarea', el), ck = $('.blk-ck', el);
+      if (!closedBlk.has(it.id)) resize(ta);
+      ta.oninput = () => { it.t = ta.value; touch(n); save(); if (!closedBlk.has(it.id)) resize(ta); };
+      ta.onblur = () => {
+        if (!it.t.trim() && items.includes(it)) { items.splice(items.indexOf(it), 1); touch(n); save(); draw(); }   // un bloc laissé vide disparaît
+        else { ck.hidden = !it.t.trim(); updateBar(); }                                                             // validé : la case apparaît
+      };
+      ck.onchange = () => { it.done = ck.checked; el.classList.toggle('done', it.done); touch(n); save(); draw(); };
+      $('[data-tg]', el).onclick = () => { closedBlk.has(it.id) ? closedBlk.delete(it.id) : closedBlk.add(it.id); draw(); if (!closedBlk.has(it.id)) { const t2 = $(`.cl-row[data-id="${it.id}"] textarea`, box); t2.focus(); } };
       const del = $('[data-bdel]', el);
       if (del) del.onclick = () => withUndo('Bloc supprimé', () => { items.splice(items.indexOf(it), 1); draw(); });
     });
     // clic sur une ligne vide : un bloc de texte pleine largeur est créé (à la suite), les autres éléments se réagencent
     $$('[data-empty]', box).forEach(el => (el.onclick = () => {
       const b = { id: uid(), t: '', done: false, blk: true };
-      items.push(b); touch(n); save(); draw();   // créé replié : une seule ligne
+      items.push(b); touch(n); save(); draw();   // créé déployé
       const ta = $(`.cl-row[data-id="${b.id}"] textarea`, box); if (ta) ta.focus();
     }));
     $('#c-add', box).onclick = () => openSheet(`<h3>Ajouter un ou plusieurs éléments</h3><p class="meta">Une ligne de texte = un élément de la liste.</p>
@@ -350,6 +395,8 @@ function bodyChecklist(box, n) {
       };
     });
     const all = $('#c-all', box); if (all) all.onchange = () => { real().forEach(i => (i.done = all.checked)); touch(n); save(); draw(); };
+    const addBlk = $('#c-blk', box);
+    if (addBlk) addBlk.onclick = () => { const b = { id: uid(), t: '', done: false, blk: true }; items.push(b); touch(n); save(); draw(); const t2 = $(`.cl-row[data-id="${b.id}"] textarea`, box); if (t2) t2.focus(); };
     const mv = $('#c-move', box); if (mv) mv.onclick = () => { moveMode = !moveMode; draw(); };
     if (moveMode) bindDrag();
   };
@@ -389,6 +436,249 @@ function bodyChecklist(box, n) {
       };
       grid.addEventListener('pointermove', move); grid.addEventListener('pointerup', up); grid.addEventListener('pointercancel', up);
     };
+  }
+  draw();
+}
+
+/* ---------- Liste : une zone de remplissage (texte mis en forme) qui contient des blocs et des check-listes ----------
+ * data.parts, dans l'ordre d'affichage : { k:'text', text, html } (un morceau de texte) · { k:'blk', title, text, html } (bloc déployable) · { k:'cl', title, items, cols } (check-liste).
+ * Deux blocs / check-listes peuvent se suivre sans texte entre eux (et la zone peut commencer par l'un d'eux) ; le dernier élément est toujours un texte, pour pouvoir écrire en bas.
+ * La zone a toujours la taille de son contenu. Un bloc ou une check-liste se déplace d'une LIGNE de texte à la fois (↑ ↓) : le texte est coupé à cet endroit. */
+const isWidget = p => p.k === 'blk' || p.k === 'cl';
+/** Html d'éditeur → lignes [{ h, b }] (b : élément de bloc, affiché seul ; sinon ligne en ligne, séparée de la suivante par <br>). */
+function htmlLines(html, text) {
+  const box = document.createElement('div');
+  box.innerHTML = Core.richOK(html, text || '') ? Core.cleanHtml(html) : esc(text || '').replace(/\n/g, '<br>');
+  const lines = []; let cur = null;
+  const flush = () => { if (cur !== null) { lines.push({ h: cur, b: false }); cur = null; } };
+  box.childNodes.forEach(nd => {
+    const tag = nd.nodeType === 1 ? nd.tagName : '';
+    if (tag === 'BR') { if (cur === null) cur = ''; flush(); }
+    else if (tag === 'UL' || tag === 'OL') { flush(); [...nd.children].forEach(li => lines.push({ h: `<${tag.toLowerCase()}>${li.outerHTML}</${tag.toLowerCase()}>`, b: true })); }
+    else if (tag === 'DIV' || tag === 'P') { flush(); lines.push({ h: nd.outerHTML, b: true }); }
+    else cur = (cur || '') + (nd.nodeType === 1 ? nd.outerHTML : esc(nd.textContent).replace(/&#39;/g, "'"));
+  });
+  flush();
+  return lines;
+}
+const joinLines = lines => lines.map((l, i) => l.h + (!l.b && lines[i + 1] && !lines[i + 1].b ? '<br>' : '')).join('');
+/** Remplace le contenu d'un morceau de texte (le texte brut est recalculé : html et texte restent cohérents). */
+function setSeg(p, h) { h = Core.cleanHtml(h); p.text = Core.htmlText(h); if (p.text) p.html = h; else delete p.html; }
+const newSeg = () => ({ id: uid(), k: 'text', text: '' });
+/** Ramène les parties à la forme attendue (anciennes listes comprises) : textes voisins fusionnés, textes vides retirés (sauf le dernier), un texte en dernier. */
+function normalizeParts(parts) {
+  const out = [];
+  parts.forEach(p => {
+    const last = out[out.length - 1];
+    if (!isWidget(p) && last && !isWidget(last)) setSeg(last, joinLines([...htmlLines(last.html, last.text), ...htmlLines(p.html, p.text)]));
+    else out.push(p);
+  });
+  for (let k = out.length - 2; k >= 0; k--) if (!isWidget(out[k]) && !(out[k].text || '').trim()) out.splice(k, 1);
+  if (!out.length || isWidget(out[out.length - 1])) out.push(newSeg());
+  parts.splice(0, parts.length, ...out);
+}
+function bodyListe(box, n, refreshTags) {
+  const parts = n.data.parts, closed = new Set();   // widgets repliés (affichage uniquement) : tout est déployé par défaut
+  normalizeParts(parts);
+  const tagsLater = debounce(refreshTags, 500);
+  const change = () => { touch(n); save(); };
+  const tools = () => `<span class="lp-tools"><button type="button" data-del aria-label="Supprimer">🗑</button></span>`;
+  const grip = '<button type="button" class="lp-grip" data-grip aria-label="Déplacer : glisser vers le haut ou le bas (ou flèches ↑ ↓ du clavier)" title="Glisser pour déplacer">⠿</button>';
+  const partHTML = (p, i) => {
+    const open = !closed.has(p.id), arrow = `<button type="button" class="blk-tg" data-tg aria-label="Déplier / replier" aria-expanded="${open}">${open ? '▾' : '▸'}</button>`;
+    if (p.k === 'cl') {
+      const its = clReal(p.items);
+      return `<section class="lp lp-cl" data-id="${p.id}"><div class="lp-head">${grip}${arrow}<span class="cl-mark" aria-hidden="true">☑️</span>
+        <input type="text" class="lp-title" value="${esc(p.title)}" placeholder="Check-liste…" aria-label="Nom de la check-liste"><span class="meta cl-count">${its.filter(x => x.done).length}/${its.length}</span>${tools(i)}</div>
+        ${open ? '<div class="lp-body clbody"></div>' : ''}</section>`;
+    }
+    if (p.k === 'blk') {
+      return `<section class="lp lp-blk" data-id="${p.id}"><div class="lp-head">${grip}${arrow}<input type="text" class="lp-title" value="${esc(p.title)}" placeholder="Titre du bloc…" aria-label="Titre du bloc">${tools(i)}</div>
+        ${open ? Rich.editor(p.html, p.text, 'Texte du bloc… (#thème pour classer)', 'lp-rte') : ''}</section>`;
+    }
+    const only = parts.length === 1;   // seul morceau de texte : grande zone d'accueil ; sinon une simple ligne qui grandit avec son texte
+    return `<div class="lp lp-seg" data-id="${p.id}">${Rich.editor(p.html, p.text, only ? 'Écris ici… (#thème pour classer)' : '', 'lp-seg-rte' + (only ? ' only' : ''))}</div>`;
+  };
+  const draw = () => {
+    box.innerHTML = `<div class="lp-add"><button type="button" data-add="blk">＋ Bloc</button><button type="button" data-add="cl">＋ Check-liste</button></div>
+      <div class="lp-zone">${parts.map((p, i) => (isWidget(p) && (i === 0 || isWidget(parts[i - 1])) ? `<button type="button" class="lp-gap" data-gap="${i}" aria-label="Ajouter du texte ici" title="Ajouter du texte ici"></button>` : '') + partHTML(p, i)).join('')}</div>`;
+    $$('.lp', box).forEach(el => {
+      const p = parts.find(x => x.id === el.dataset.id), i = parts.indexOf(p);
+      const rte = $('.rte', el);
+      if (rte) rte.oninput = e => { Rich.bind(p, 'text', 'html', e.target); change(); tagsLater(); };
+      if (!isWidget(p)) return;
+      const title = $('.lp-title', el);
+      title.oninput = e => { p.title = e.target.value; change(); tagsLater(); };
+      $('[data-tg]', el).onclick = () => { closed.has(p.id) ? closed.delete(p.id) : closed.add(p.id); draw(); };
+      dragWidget($('[data-grip]', el), el, p);
+      $('[data-del]', el).onclick = () => withUndo(p.k === 'cl' ? 'Check-liste supprimée' : 'Bloc supprimé', () => { removeWidget(parts.indexOf(p)); touch(n); draw(); });
+      const host = $('.clbody', el);
+      if (host) {   // l'intérieur est l'éditeur de check-liste habituel (1/2/3 colonnes, blocs de texte cochables, déplacer…), à la hauteur de son contenu
+        const cnt = $('.cl-count', el);
+        const pn = { id: p.id, type: 'checklist', fav: false, keep: 'never', fit: true, get title() { return p.title; }, get data() { return p; },
+          get updatedAt() { return n.updatedAt; },
+          set updatedAt(v) { n.updatedAt = v; const rl = clReal(p.items); cnt.textContent = `${rl.filter(i2 => i2.done).length}/${rl.length}`; } };
+        bodyChecklist(host, pn);
+      }
+    });
+    // le curseur est lu dès l'appui (avant que le bouton ne prenne le focus) ; l'éditeur garde sa sélection
+    let snap;
+    // fine bande entre deux éléments (ou au-dessus du premier) : y ajouter une ligne de texte
+    $$('[data-gap]', box).forEach(g => (g.onclick = () => {
+      const seg = newSeg(); parts.splice(+g.dataset.gap, 0, seg); change(); draw();
+      const ed = $(`.lp[data-id="${seg.id}"] .rte`, box); if (ed) ed.focus();
+    }));
+    $$('[data-add]', box).forEach(b => {
+      b.addEventListener('pointerdown', () => { snap = readCaret(); });
+      b.addEventListener('mousedown', e => e.preventDefault());
+      b.onclick = () => { const c = snap !== undefined ? snap : readCaret(); snap = undefined; addWidget(b.dataset.add, c); };
+    });
+  };
+  /** Où est le curseur ? { i: indice du texte, k: nombre de lignes avant le curseur (ligne courante comprise) } ; null si le curseur n'est pas sur une ligne de texte. */
+  function readCaret() {
+    const ae = document.activeElement, el = ae && box.contains(ae) ? ae.closest('.lp-seg') : null;   // seul le texte compte : un titre de bloc sélectionné ne change rien
+    if (!el) return null;
+    const i = parts.findIndex(x => x.id === el.dataset.id); if (i < 0) return null;
+    const sel = getSelection(), rte = $('.rte', el);
+    if (!rte || !sel.rangeCount || !rte.contains(sel.anchorNode)) return { i, k: 0 };
+    const r = document.createRange(); r.selectNodeContents(rte); r.setEnd(sel.anchorNode, sel.anchorOffset);
+    const tmp = document.createElement('div'); tmp.appendChild(r.cloneContents());
+    const h = Core.cleanHtml(tmp.innerHTML), before = htmlLines(h, Core.htmlText(h)).length;
+    return { i, k: !h ? 1 : before + (/<br>\s*$/.test(h) ? 1 : 0) };   // début de ligne 1 : on est sur la ligne 1
+  }
+  /** Nouveau bloc / check-liste : tout en haut de la zone, sauf si le curseur est sur une ligne de texte : juste après cette ligne. */
+  function addWidget(k, caret) {
+    const w = k === 'cl' ? { id: uid(), k, title: '', items: [], cols: 2 } : { id: uid(), k, title: '', text: '' };
+    if (!caret) {
+      parts.unshift(w);
+    } else {                                // coupe le texte après la ligne du curseur
+      const p = parts[caret.i], lines = htmlLines(p.html, p.text), cut = Math.min(caret.k, lines.length);
+      const b = newSeg(); setSeg(b, joinLines(lines.slice(cut))); setSeg(p, joinLines(lines.slice(0, cut)));
+      parts.splice(caret.i + 1, 0, w, b);   // (un texte vide est retiré par normalizeParts : rien au-dessus ou rien après)
+    }
+    normalizeParts(parts); change(); draw();
+    const el = $(`.lp[data-id="${w.id}"]`, box), f = el && $('.lp-title', el); if (f) f.focus();
+    if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (!caret) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  /** Supprime un widget ; les deux textes qui l'entouraient n'en font plus qu'un. */
+  function removeWidget(i) {
+    parts.splice(i, 1);
+    const a = parts[i - 1], b = parts[i];
+    if (a && b && !isWidget(a) && !isWidget(b)) { setSeg(a, joinLines([...htmlLines(a.html, a.text), ...htmlLines(b.html, b.text)])); parts.splice(i, 1); }
+  }
+  /** Rectangles (haut / bas, en px écran) des lignes d'un éditeur en direct — mêmes lignes que htmlLines. */
+  function lineRects(root) {
+    const rows = []; let cur = null;
+    const rectOf = nds => {
+      let t = Infinity, b = -Infinity;
+      nds.forEach(nd => {
+        const rg = document.createRange(); rg.selectNode(nd);
+        [...rg.getClientRects()].forEach(r => { if (r.height) { t = Math.min(t, r.top); b = Math.max(b, r.bottom); } });
+      });
+      return t === Infinity ? null : { top: t, bottom: b };
+    };
+    const flush = () => { if (cur) { rows.push(cur); cur = null; } };
+    root.childNodes.forEach(nd => {
+      const tag = nd.nodeType === 1 ? nd.tagName : '';
+      if (tag === 'BR') { (cur = cur || []).push(nd); flush(); }
+      else if (tag === 'UL' || tag === 'OL') { flush(); [...nd.children].forEach(li => rows.push([li])); }
+      else if (tag === 'DIV' || tag === 'P') { flush(); rows.push([nd]); }
+      else (cur = cur || []).push(nd);
+    });
+    flush();
+    const rr = rows.map(rectOf), out = []; let last = root.getBoundingClientRect().top + 4;
+    rr.forEach(r => { if (r) { out.push(r); last = r.bottom; } else out.push({ top: last, bottom: last + 20 }); });   // ligne vide sans rectangle
+    return out;
+  }
+  /** Tous les endroits où un élément peut être déposé : { y (écran), type:'w'|'t', ref, after | k }. */
+  function dropSlots(skipId) {
+    const slots = [];
+    parts.forEach(p => {
+      if (p.id === skipId) return;
+      const el = $(`.lp[data-id="${p.id}"]`, box); if (!el) return;
+      if (isWidget(p)) { const r = el.getBoundingClientRect(); slots.push({ y: r.top, type: 'w', ref: p, after: false }, { y: r.bottom, type: 'w', ref: p, after: true }); return; }
+      const ed = $('.rte', el), rects = lineRects(ed), n2 = htmlLines(p.html, p.text).length;
+      if (!rects.length) { slots.push({ y: ed.getBoundingClientRect().top + 2, type: 't', ref: p, k: 0 }); return; }
+      rects.forEach((r, k) => slots.push({ y: r.top, type: 't', ref: p, k }));
+      slots.push({ y: rects[rects.length - 1].bottom, type: 't', ref: p, k: Math.max(n2, rects.length) });
+    });
+    return slots;
+  }
+  /** Dépose le widget d'indice i à l'endroit décrit par `slot` (le texte est coupé entre deux lignes si besoin). */
+  function dropWidget(i, slot) {
+    const w = parts[i]; parts.splice(i, 1);
+    const j = parts.indexOf(slot.ref);
+    if (j < 0) { parts.splice(i, 0, w); return; }
+    if (slot.type === 'w') parts.splice(slot.after ? j + 1 : j, 0, w);
+    else {
+      const seg = slot.ref, lines = htmlLines(seg.html, seg.text), k = Math.min(slot.k, lines.length);
+      if (k <= 0) parts.splice(j, 0, w);
+      else if (k >= lines.length) parts.splice(j + 1, 0, w);
+      else { const b = newSeg(); setSeg(b, joinLines(lines.slice(k))); setSeg(seg, joinLines(lines.slice(0, k))); parts.splice(j + 1, 0, w, b); }
+    }
+    normalizeParts(parts); change(); draw();
+  }
+  /** Poignée ⠿ : glisser l'élément vers le haut / le bas ; un trait doré montre où il se posera (entre deux lignes de texte ou entre deux éléments). */
+  function dragWidget(grip, el, p) {
+    let y0 = 0, sy0 = 0, id = 0, slots = [], best = null, line = null, raf = 0, py = 0, on = false;
+    const place = () => {
+      const dy = py - y0 + (window.scrollY - sy0);
+      el.style.transform = `translateY(${dy}px)`;
+      best = null; let d = Infinity;
+      slots.forEach(s => { const sy = s.y + (sy0 - window.scrollY), dd = Math.abs(sy - py); if (dd < d) { d = dd; best = s; best.sy = sy; } });
+      if (best) { const z = $('.lp-zone', box).getBoundingClientRect(); Object.assign(line.style, { top: best.sy + 'px', left: z.left + 'px', width: z.width + 'px' }); }
+    };
+    const tick = () => {   // défilement automatique près du bord de l'écran
+      if (!on) return;
+      const top = ($('.topbar') && $('.topbar').offsetHeight || 60) + 40, bot = innerHeight - 90;
+      if (py < top) window.scrollBy(0, -14); else if (py > bot) window.scrollBy(0, 14);
+      place(); raf = requestAnimationFrame(tick);
+    };
+    grip.addEventListener('pointerdown', e => {
+      if (e.button > 0) return;
+      e.preventDefault();
+      y0 = py = e.clientY; sy0 = window.scrollY; id = e.pointerId; on = true;
+      slots = dropSlots(p.id);
+      try { grip.setPointerCapture(id); } catch (x) { /* ignoré */ }
+      el.classList.add('dragging'); document.body.classList.add('lp-dragging');
+      line = document.createElement('div'); line.className = 'lp-dropline'; document.body.appendChild(line);
+      place(); raf = requestAnimationFrame(tick);
+    });
+    grip.addEventListener('pointermove', e => { if (on) { py = e.clientY; place(); } });
+    const end = ev => {
+      if (!on) return; on = false; cancelAnimationFrame(raf);
+      try { grip.releasePointerCapture(id); } catch (x) { /* ignoré */ }
+      el.classList.remove('dragging'); el.style.transform = ''; document.body.classList.remove('lp-dragging'); line.remove();
+      if (ev.type === 'pointerup' && best && Math.abs(py - y0) > 4) dropWidget(parts.indexOf(p), best);
+    };
+    grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+    grip.addEventListener('contextmenu', e => e.preventDefault());
+    grip.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); moveWidget(parts.indexOf(p), e.key === 'ArrowUp' ? -1 : 1); } });   // clavier : d'une ligne à la fois
+  }
+  /** Déplace un widget d'une ligne de texte (dir -1 : vers le haut, 1 : vers le bas) ; si le voisin est un autre widget, ils échangent leur place. */
+  function moveWidget(i, dir) {
+    const w = parts[i], prev = parts[i - 1], next = parts[i + 1];
+    if (dir < 0) {
+      if (!prev) return;
+      if (isWidget(prev)) [parts[i], parts[i - 1]] = [prev, w];
+      else {
+        const lp = htmlLines(prev.html, prev.text); if (!lp.length) return;
+        const u = lp.pop(); setSeg(prev, joinLines(lp));
+        if (next && !isWidget(next)) setSeg(next, joinLines([u, ...htmlLines(next.html, next.text)]));
+        else { const t = newSeg(); setSeg(t, joinLines([u])); parts.splice(i + 1, 0, t); }
+      }
+    } else {
+      if (!next) return;
+      if (isWidget(next)) [parts[i], parts[i + 1]] = [next, w];
+      else {
+        const ln = htmlLines(next.html, next.text); if (!ln.length) return;
+        const u = ln.shift(); setSeg(next, joinLines(ln));
+        if (prev && !isWidget(prev)) setSeg(prev, joinLines([...htmlLines(prev.html, prev.text), u]));
+        else { const t = newSeg(); setSeg(t, joinLines([u])); parts.splice(i, 0, t); }
+      }
+    }
+    normalizeParts(parts); change(); draw();
   }
   draw();
 }
@@ -633,9 +923,11 @@ VIEWS.cltype = (app, r) => {
     get updatedAt() { return l.updatedAt; }, set updatedAt(v) { l.updatedAt = v; } };
   document.body.classList.add('tpl-page');
   setSubtitle('', null);
-  $('#view-title').innerHTML = `<span class="cl-tabic">LISTE TYPE</span><span class="title-pill cl-pill tpl-pill"><span class="cl-pname">${esc(l.name)}</span></span>`;
+  $('#view-title').innerHTML = `<span class="cl-tabic">LISTE TYPE</span><span class="title-pill cl-pill tpl-pill"><span class="cl-pname">${esc(l.name)}</span></span>${PEN}`;
+  const renameTpl = () => promptSheet('Renommer la liste type', { label: 'Nom', value: l.name, okLabel: 'Renommer' }, v => { l.name = v.trim() || l.name; touch(l); save(); render(); });
+  titleEdit = renameTpl;
   setActions([{ icon: '＋', label: 'Créer une check-liste', fn: () => makeFromTemplate(l) },
-    { icon: '✎', label: 'Renommer', fn: () => promptSheet('Renommer la liste type', { label: 'Nom', value: l.name, okLabel: 'Renommer' }, v => { l.name = v.trim() || l.name; touch(l); save(); render(); }) }]);
+    { icon: '✎', label: 'Renommer', fn: renameTpl }]);
   app.innerHTML = '<div id="n-body"></div>';
   bodyChecklist($('#n-body'), pn);
 };

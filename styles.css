@@ -307,7 +307,6 @@ details.tree details.tree .lrow.kc { border-left-width: 4px; }
 :root[data-theme] .bloc-body .rte { background: rgba(255,255,255,.8); color: #2b2b2b; }
 
 /* --- Barre de mise en forme (▾ dans le bandeau du haut) --- */
-.fmt-toggle { flex: none; font-size: 18px !important; padding: 0 8px !important; min-height: 34px; }
 .fmt-bar::-webkit-scrollbar { display: none; }
 .fmt-bar[hidden], .fmt-pop[hidden] { display: none; }
 :root[data-theme] .fmt-bar button { flex: none; background: rgba(255,255,255,.24); color: #fff; min-height: 34px; padding: 4px 9px; font-size: 12.5px; white-space: nowrap; }
@@ -348,7 +347,6 @@ body[data-hide-row] .top-row2 { display: none; }
 .top-actions.expanded, .fmt-bar.expanded { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); overflow: visible; -webkit-mask-image: none; mask-image: none; padding-right: 0; animation: unfold .2s ease-out; }
 :root[data-theme] .top-actions.expanded button, :root[data-theme] .fmt-bar.expanded button { width: 100%; white-space: normal; line-height: 1.15; text-align: left; }
 .top-row2.expanded .vsep { margin-top: 6px; }
-.top-row2.expanded .fmt-toggle { margin-top: 0; }
 @keyframes unfold { from { clip-path: inset(0 0 75% 0); } to { clip-path: inset(0); } }
 @media (prefers-reduced-motion: reduce) { .top-actions.expanded, .fmt-bar.expanded { animation: none; } }
 .fmt-bar.expanded .vsep { display: none; }
@@ -866,13 +864,30 @@ html.plan-snap, html.plan-snap body { scroll-snap-type: y proximity; }
 .amelio .am-tab span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 13px; font-weight: 700; letter-spacing: .05em; white-space: nowrap; }
 .amelio.has .am-tab { background: #e9b824; }
 .amelio.has .am-tab span::after { content: ' ●'; }
-.amelio .am-panel { width: 0; overflow: hidden; background: rgba(255,255,255,.85); background: color-mix(in srgb, var(--card, #fff) 85%, transparent); color: var(--ink, #222); display: flex; flex-direction: column;
+.amelio .am-panel { width: 0; overflow: hidden; background: rgba(255,255,255,.95); background: color-mix(in srgb, var(--card, #fff) 95%, transparent); color: var(--ink, #222); display: flex; flex-direction: column;
   border-radius: 0 12px 12px 0; box-shadow: 4px 0 16px rgba(0,0,0,.3); transition: width .25s ease; }
 .amelio.open .am-panel { width: min(calc(100vw - 42px), 560px); }
 .amelio .am-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: rgba(244,211,94,.85); color: #2b2b2b; min-width: 240px; }
 .amelio .am-title { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .amelio .am-close { flex: none; min-height: 0; padding: 4px 10px; background: rgba(0,0,0,.12); color: #2b2b2b; }
-.amelio .am-text { flex: 1; min-height: 0; min-width: 240px; resize: none; border: 0; border-radius: 0; padding: 12px; font-size: 16px; line-height: 1.45; background: transparent; color: inherit; outline: none; }
+.amelio .am-recap-btn { flex: none; min-height: 0; padding: 4px 10px; background: rgba(0,0,0,.12); color: #2b2b2b; font-size: 13px; white-space: nowrap; }
+.amelio .am-recap-btn[aria-pressed=true] { background: #2b2b2b; color: #f4d35e; }
+.amelio .am-fmtwrap { flex: none; position: relative; min-width: 240px; padding: 6px 8px; background: rgba(244,211,94,.45); }
+.amelio .am-fmtwrap[hidden] { display: none; }
+.amelio .fmt-grip::before { background: rgba(0,0,0,.35); }
+.amelio .am-fmtwrap.fmt-allhidden { padding-block: 3px; }
+:root[data-theme] .amelio .fmt-bar button { background: rgba(255,255,255,.75); color: #2b2b2b; min-height: 32px; }
+.amelio .fmt-bar .vsep { background: rgba(0,0,0,.3); }
+.amelio .am-pop { top: 100%; left: 6px; max-width: calc(100% - 12px); }
+.amelio .am-text.rte { flex: 1; min-height: 0; min-width: 240px; overflow: auto; border: 0; border-radius: 0; padding: 12px; font-size: 16px; line-height: 1.45; background: transparent !important; color: inherit !important; outline: none; box-shadow: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.amelio .am-text.rte[hidden], .amelio .am-recap[hidden] { display: none; }
+.amelio .am-text.rte.is-empty::before { left: 12px; right: 12px; color: var(--muted, #888); }
+.amelio .am-recap { flex: 1; min-height: 0; min-width: 240px; overflow: auto; padding: 8px 10px 14px; -webkit-overflow-scrolling: touch; }
+.amelio .am-rc { margin-top: 10px; border-radius: 10px; background: rgba(244,211,94,.22); overflow: hidden; }
+.amelio .am-rc-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 0; padding: 7px 10px; border-radius: 0; background: rgba(244,211,94,.85); color: #2b2b2b; font-size: 13px; font-weight: 700; text-align: left; }
+.amelio .am-rc .rich { margin: 0; padding: 8px 10px; }
+.amelio .am-empty { color: var(--muted, #888); text-align: center; margin-top: 24px; }
+.amelio .am-copy { display: block; margin: 14px auto 0; background: #f4d35e; color: #2b2b2b; }
 @media (prefers-reduced-motion: reduce) { .amelio .am-panel { transition: none; } }
 
 /* Rétractée : la languette ne garde que la hauteur du texte « Améliorations » (centrée verticalement, sans l'ampoule) ; déployée : 80 % de la hauteur, avec l'ampoule */
@@ -930,20 +945,21 @@ html.plan-snap, html.plan-snap body { scroll-snap-type: y proximity; }
 .fmt-strip .fmt-bar { flex: 1 1 auto; min-width: 0; }
 :root[data-theme] .fmt-strip .fmt-bar button { background: rgba(255,255,255,.7); color: #2b2b2b; }
 .fmt-strip .vsep { background: rgba(0,0,0,.3); }
-.fmt-strip .fmt-toggle { flex: none; margin: 0; min-height: 34px; padding: 0 10px !important; border: 0; border-radius: 10px; background: rgba(255,255,255,.7); color: #2b2b2b; font-size: 16px !important; white-space: nowrap; }
-.fmt-strip.retracted { padding-block: 3px; justify-content: flex-end; }
-.fmt-strip.retracted .fmt-bar { display: none; }
-.fmt-strip.retracted .fmt-toggle { min-height: 24px; font-size: 12px !important; font-weight: 600; }
+.fmt-strip .fmt-host { flex: 1 1 auto; min-width: 0; }
 
-/* Appui long sur « Mise en forme » : la bande passe sur 2 lignes ou plus (retour à la ligne des boutons, sans défilement) */
-.fmt-strip .fmt-toggle { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-.fmt-strip.multi { align-items: flex-start; }
-.fmt-strip.multi .fmt-bar { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-right: 0; row-gap: 6px; }
-.fmt-strip.multi .fmt-bar .vsep { display: none; }
-/* libellé « Mise en forme » compact (même taille déplié / rétracté) : laisse de la place aux boutons, surtout sur plusieurs lignes */
-.fmt-strip .fmt-toggle { font-size: 12px !important; font-weight: 600; padding: 0 9px !important; }
-.fmt-strip.multi .fmt-bar { gap: 6px; }
-:root[data-theme] .fmt-strip.multi .fmt-bar button { min-height: 32px; padding: 3px 8px; font-size: 12px; }
+/* Barre à 2 lignes (Rich.mountBar) : chaque ligne défile horizontalement ; poignée à gauche pour la rétracter / la déployer en glissant */
+.fmt-host { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fmt-row { display: flex; align-items: center; gap: 4px; max-height: 48px; overflow: hidden; transition: max-height .2s ease, opacity .2s ease, margin .2s ease; }
+.fmt-row.off { max-height: 0; opacity: 0; margin-top: -4px; pointer-events: none; }
+.fmt-row .fmt-bar { flex: 1 1 auto; min-width: 0; }
+.fmt-grip { flex: none; align-self: stretch; width: 26px; min-height: 34px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: ns-resize; border-radius: 8px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.fmt-grip::before { content: ''; width: 5px; height: 22px; border-radius: 3px; background: rgba(0,0,0,.28); }
+.fmt-grip:active::before { background: rgba(0,0,0,.5); }
+.fmt-reveal { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 22px; touch-action: none; cursor: ns-resize; border-radius: 8px; background: rgba(255,255,255,.55); color: #2b2b2b; font-size: 11.5px; font-weight: 600; -webkit-user-select: none; user-select: none; }
+.fmt-reveal[hidden] { display: none; }
+.fmt-reveal i { flex: none; width: 7px; height: 7px; margin-top: -3px; border: solid rgba(0,0,0,.6); border-width: 0 2px 2px 0; transform: rotate(45deg); }   /* flèche vers le bas dessinée (chevron), sans agrandir la zone */
+.fmt-strip.fmt-allhidden { padding-block: 3px; }
+@media (prefers-reduced-motion: reduce) { .fmt-row { transition: none; } }
 
 /* Journée seule : la ligne Vider / Trier / Agenda / ＋ Bloc / i est dans la barre du haut, entre la barre et « Mise en forme » :
  * même fond que l'ancienne carte, étirée sur toute la largeur, hauteur réduite, bande d'archivage à gauche conservée */
@@ -1021,3 +1037,49 @@ body.dup-mode .bloc { -webkit-user-select: none; user-select: none; }
   .day-strip .actions .b-reset, .day-strip .actions .b-chrono { padding: 2px 5px; font-size: 12.5px; }
   .day-head .actions .b-undo, .day-head .actions .b-redo { width: 30px; min-width: 30px; height: 30px; font-size: 17px; }
 }
+
+/* ---------- Listes : check-listes et listes, durables ou éphémères (24 h) ---------- */
+.k-eph { --kc: #16a085; }   /* éphémère : bandeau turquoise (pas de durée d'archivage) */
+.cl-top { flex-wrap: wrap; }
+.cl-top #cl-neweph .sq-ic, .cl-top #li-neweph .sq-ic { color: #16a085; }
+.cl-top #li-new .sq-ic { color: #2ecc71; font-weight: 700; }
+/* bloc de texte d'une check-liste : case à cocher à gauche de la flèche (visible une fois le bloc validé), texte barré une fois coché */
+.cl-row.blk .blk-ck { margin-top: 5px; }
+.cl-row.blk .blk-ck[hidden] { display: none; }
+.cl-row.blk.done .blk-t { text-decoration: line-through; color: var(--muted); }
+/* Liste : une zone de remplissage (la taille de son contenu) qui contient des blocs et des check-listes */
+.lp-add { display: flex; gap: 8px; margin: 0 0 10px; }
+.lp-add button { flex: 1 1 0; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.lp-zone { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 4px 4px 6px; }
+:root[data-theme=dark] .lp-zone { background: #1f1d18; }
+@media (prefers-color-scheme: dark) { :root[data-theme=auto] .lp-zone { background: #1f1d18; } }
+.lp-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.lp-blk, .lp-cl { margin: 6px 4px; padding: 6px 8px; border-radius: 10px; background: rgba(244,211,94,.18); border: 1px solid var(--line); }
+.lp-cl { background: rgba(46,204,113,.12); }
+.lp-title { flex: 1; min-width: 0; font-weight: 600; border: 0; background: transparent; padding: 4px 6px; border-radius: 6px; }
+.lp-title:focus { background: rgba(0,0,0,.06); outline: none; }
+.lp-tools { display: inline-flex; gap: 2px; flex: none; }
+.lp-tools button { min-height: 28px; min-width: 28px; padding: 0 6px; background: transparent; font-size: 14px; opacity: .7; }
+.lp-tools button:disabled { opacity: .2; }
+.rte.lp-seg-rte { min-height: 0; border: 0; border-radius: 6px; background: transparent; padding: 4px 8px; box-shadow: none; }
+.rte.lp-seg-rte.only { min-height: 96px; }
+.rte.lp-seg-rte:focus { box-shadow: none; background: rgba(196,163,63,.08); }
+.rte.lp-rte { min-height: 0; margin-top: 4px; background: rgba(255,255,255,.7); color: #2b2b2b; }
+.lp-body { margin-top: 4px; }
+.lp-cl .cl-mark { flex: none; }
+.lp-body .cl-row, .lp-body .cl-empty { min-height: 26px; }
+.t-hm { font-size: .7em; font-weight: 400; opacity: .8; margin-left: 1px; }   /* heure d'un nom automatique (éphémère), en petit */
+
+/* bande entre deux éléments d'une liste (ou au-dessus du premier) : un clic y ajoute une ligne de texte */
+.lp-gap { display: block; width: calc(100% - 8px); height: 12px; min-height: 0; margin: 0 4px; padding: 0; border: 0; border-radius: 4px; background: transparent; position: relative; }
+.lp-gap::before { content: ''; position: absolute; left: 6px; right: 6px; top: 5px; border-top: 1px dashed rgba(0,0,0,.18); }
+.lp-gap:hover::before, .lp-gap:focus-visible::before { border-top-color: var(--gold); border-top-width: 2px; top: 4px; }
+
+/* Glisser un bloc / une check-liste dans la zone d'une liste */
+.lp-grip { flex: none; min-height: 28px; min-width: 26px; padding: 0 4px; background: transparent; font-size: 17px; line-height: 1; opacity: .6; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.lp.dragging { position: relative; z-index: 30; box-shadow: 0 8px 22px rgba(0,0,0,.4); background: #fffbea; color: #2b2b2b; }
+body.lp-dragging { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+.lp-dropline { position: fixed; z-index: 60; height: 0; border-top: 3px solid var(--gold); border-radius: 2px; pointer-events: none; box-shadow: 0 0 0 1px rgba(255,255,255,.7); transform: translateY(-1px); }
+
+/* stylo ✏️ à droite du nom d'une liste / d'une liste type (titre en pastille) */
+#view-title > .tt-pen { display: inline-block; font-size: 13px; padding: 2px 4px; margin-left: 4px; cursor: pointer; line-height: 1; vertical-align: middle; letter-spacing: 0; }

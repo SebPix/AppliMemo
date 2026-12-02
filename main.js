@@ -13,5 +13,8 @@ if (purged) toast(`${purged} élément${purged > 1 ? 's' : ''} arrivé${purged >
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (purgeExpired()) render(); checkProposals(); } });
 checkProposals();   // « à la demande » : propose les suppressions arrivées à échéance
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // updateViaCache:'none' : sw.js n'est jamais lu depuis le cache HTTP ; on le re-vérifie aussi à chaque retour au premier plan (iPhone : la PWA reste ouverte des jours)
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {}));
 }

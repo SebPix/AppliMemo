@@ -47,7 +47,7 @@ function runSearch(E, q) {
 }
 
 /* ---------- Vue Bibliothèque ---------- */
-const entrySect = e => e.date ? 's-journee' : e.type === 'todo' ? 's-afaire' : e.type === 'checklist' ? 's-checklists' : e.type ? 's-memos' : '';   // rubrique d'une entrée de l'index
+const entrySect = e => e.date ? 's-journee' : e.type === 'todo' ? 's-afaire' : isListType(e.type) ? 's-checklists' : e.type ? 's-memos' : '';   // rubrique d'une entrée de l'index
 const row = (e, snip) => {
   const inner = `<span>${e.icon}</span><span class="grow" style="min-width:0"><strong>${esc(e.title)}</strong>${e.sub ? ` <span class="meta">· ${esc(e.sub)}</span>` : ''}
     ${snip ? `<div class="meta">${esc(snip)}</div>` : ''}</span><span class="meta">${esc(e.meta || '')}</span>`;
@@ -84,8 +84,8 @@ function drawLibrary() {
       section('days', '📅', 'Journées', days.length, days.length ? [...months].map(([m, list]) =>
         section('m:' + m, '', `${MOIS[+m.slice(5) - 1]} ${m.slice(0, 4)}`, list.length, list.map(e => row(e)).join(''), list.map(e => e.key))).join('') : '<p class="empty small">Aucune journée.</p>', days.map(e => e.key), 's-journee'),
       section('todo', '👁️', 'À faire', byType('todo').length, byType('todo').length ? byType('todo').map(e => row(e)).join('') : '<p class="empty small">Aucune note À faire.</p>', byType('todo').map(e => e.key), 's-afaire'),
-      section('checks', '☑️', 'Check-listes', byType('checklist').length, byType('checklist').length ? byType('checklist').map(e => row(e)).join('') : '<p class="empty small">Aucune check-liste.</p>', byType('checklist').map(e => e.key), 's-checklists'),
-      section('memos', '📝', 'Mémos', E.filter(e => e.type && e.type !== 'checklist' && e.type !== 'todo').length, MEMO_TYPES.map(t => {
+      section('checks', '☑️', 'Listes', E.filter(e => isListType(e.type)).length, E.filter(e => isListType(e.type)).length ? E.filter(e => isListType(e.type)).map(e => row(e)).join('') : '<p class="empty small">Aucune liste.</p>', E.filter(e => isListType(e.type)).map(e => e.key), 's-checklists'),
+      section('memos', '📝', 'Mémos', E.filter(e => e.type && !isListType(e.type) && e.type !== 'todo').length, MEMO_TYPES.map(t => {
         const l = byType(t);
         return section('type:' + t, TYPE_META[t].icon, TYPE_META[t].label, l.length, l.length ? l.map(e => row(e)).join('') : '<p class="empty small">Vide.</p>', l.map(e => e.key));
       }).join(''), null, 's-memos'),
@@ -127,7 +127,7 @@ function libChrome() {
 }
 
 /** Rubrique d'une note (couleur de ses lignes dans Accès rapide : s-journee, s-afaire, s-checklists, s-memos). */
-const noteSect = n => n.type === 'todo' ? 's-afaire' : n.type === 'checklist' ? 's-checklists' : 's-memos';
+const noteSect = n => n.type === 'todo' ? 's-afaire' : isListType(n.type) ? 's-checklists' : 's-memos';
 
 /** Liste complète : toutes les notes, la plus récemment modifiée en premier, filtrable par mot-clé. */
 /** Tous les éléments (notes + journées) avec de quoi filtrer : catégorie, durabilité, thématiques (#mots-clés et thématiques À faire). */

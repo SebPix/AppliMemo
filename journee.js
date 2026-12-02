@@ -731,19 +731,23 @@ function addThemeSheet() {
     setThemes([...themeList(), v]); if (!onThemeRoute() && parseRoute().name === 'note') todoTheme = v; render();
   });
 }
+/** Modifier le nom d'une thématique (menu de la thématique, ou stylo ✏️ de sa fenêtre). */
+function renameTheme(name) {
+  promptSheet('Modifier la thématique', { label: 'Nom', value: name, okLabel: 'Enregistrer' }, v => {
+    v = cleanThemeName(v);
+    if (!v || v === name) return;
+    if (/^toutes$/i.test(v) || themeList().some(t => t.toLowerCase() === v.toLowerCase())) return toast('Nom vide ou déjà utilisé.');
+    setThemes(themeList().map(t => (t === name ? v : t)));
+    mapThemeItems(i => (i.theme === name ? ((i.theme = v), true) : false));
+    if (todoTheme === name) todoTheme = v;
+    if (onThemeRoute() && parseRoute().theme === name) nav('#/afaire/theme/' + encodeURIComponent(v)); else render();
+  });
+}
 function themeMenu(name) {
   openSheet(`<h3>${esc(name)}</h3><div class="btn-list"><button data-r>✎ Modifier le nom</button><button data-d class="btn-red">🗑 Supprimer la thématique</button></div>
     <button class="grow" data-no style="width:100%;margin-top:10px">Annuler</button>`, c => {
     $('[data-no]', c).onclick = closeSheet;
-    $('[data-r]', c).onclick = () => { closeSheet(); promptSheet('Modifier la thématique', { label: 'Nom', value: name, okLabel: 'Enregistrer' }, v => {
-      v = cleanThemeName(v);
-      if (!v || v === name) return;
-      if (/^toutes$/i.test(v) || themeList().some(t => t.toLowerCase() === v.toLowerCase())) return toast('Nom vide ou déjà utilisé.');
-      setThemes(themeList().map(t => (t === name ? v : t)));
-      mapThemeItems(i => (i.theme === name ? ((i.theme = v), true) : false));
-      if (todoTheme === name) todoTheme = v;
-      if (onThemeRoute() && parseRoute().theme === name) nav('#/afaire/theme/' + encodeURIComponent(v)); else render();
-    }); };
+    $('[data-r]', c).onclick = () => { closeSheet(); renameTheme(name); };
     $('[data-d]', c).onclick = () => { closeSheet(); confirmSheet(`Supprimer la thématique « ${name} » ? Ses tâches restent, sans thématique.`, 'Supprimer', () => {
       setThemes(themeList().filter(t => t !== name));
       mapThemeItems(i => (i.theme === name ? ((i.theme = ''), true) : false));
@@ -812,6 +816,7 @@ function levelWindow(app, n) {
 VIEWS.atheme = (app, r) => {
   const theme = r.theme;
   setTitlePill(theme || NO_THEME + ' Sans thématique');
+  if (theme) { $('#view-title').insertAdjacentHTML('beforeend', PEN); titleEdit = () => renameTheme(theme); }   // stylo ✏️ : modifier le nom de la thématique
   setActions([{ icon: '', label: 'Toutes', cls: themeLevel === '' ? 'on' : '', fn: () => { themeLevel = ''; render(); } },
     ...themeLevels().map(l => ({ icon: l.icon, label: l.label, cls: themeLevel === l.id ? 'on' : '', fn: () => { themeLevel = l.id; render(); } }))]);
   app.innerHTML = `<div class="theme-title">${esc(themeLevel ? levelName(themeLevel) : 'Toutes durées')}</div><div id="n-body"></div>`;
@@ -912,7 +917,7 @@ function bodyTasks(box, src) {
     const row = e => {
       const t = e.t, isOpen = openTodos.has(t.id), has = !!(t.note && t.note.trim());
       if (t.cl) {   // check-liste importée : une ligne repliable contenant une vraie check-liste
-        const real = t.cl.items.filter(i => !i.blk), nd = real.filter(i => i.done).length, op = openCl.has(t.id);
+        const real = clReal(t.cl.items), nd = real.filter(i => i.done).length, op = openCl.has(t.id);
         return `<div class="card todo clblock" data-id="${t.id}"><div class="trow">
           <button class="arrow" data-clarrow aria-label="Déplier / replier la check-liste" aria-expanded="${op}">${op ? '▾' : '▸'}</button>
           ${src.icons && e.n.data.level ? `<button class="lvl-ic" data-lvlpick aria-label="Changer la durée">${levelIcon(e.n.data.level)}</button>` : ''}
@@ -966,9 +971,9 @@ function bodyTasks(box, src) {
         const host = $('.clbody', el);
         if (host) {
           const cnt = $('.cl-count', el);
-          const pn = { id: t.id, type: 'checklist', fav: false, keep: 'never', get title() { return t.t; }, get data() { return t.cl; },
+          const pn = { id: t.id, type: 'checklist', fav: false, keep: 'never', fit: true, get title() { return t.t; }, get data() { return t.cl; },
             get updatedAt() { return e.n.updatedAt; },
-            set updatedAt(v) { e.n.updatedAt = v; const rl = t.cl.items.filter(i => !i.blk); cnt.textContent = `${rl.filter(i => i.done).length}/${rl.length}`; } };
+            set updatedAt(v) { e.n.updatedAt = v; const rl = clReal(t.cl.items); cnt.textContent = `${rl.filter(i => i.done).length}/${rl.length}`; } };
           bodyChecklist(host, pn);
         }
         return;
@@ -1039,7 +1044,7 @@ function importChecklistSheet(n) {
     const add = (name, items, cols, reset) => {
       const id = uid();
       n.data.items.unshift({ id, t: name, done: false, prio: 0, note: '', ...(n.data.level !== 'urgentissime' && todoTheme && todoTheme !== NO_THEME ? { theme: todoTheme } : {}), ...(dueFromNow(n.data.level) ? { due: dueFromNow(n.data.level) } : {}),
-        cl: { items: items.map(i => (i.blk ? { id: uid(), t: i.t, done: false, blk: true } : { id: uid(), t: i.t, done: reset ? false : !!i.done })), cols: [1, 2, 3].includes(+cols) ? +cols : 2 } });
+        cl: { items: items.map(i => (i.blk ? { id: uid(), t: i.t, done: reset ? false : !!i.done, blk: true } : { id: uid(), t: i.t, done: reset ? false : !!i.done })), cols: [1, 2, 3].includes(+cols) ? +cols : 2 } });
       openCl.add(id);   // déployée à la création ; repliée par défaut ensuite
       touch(n); save(); closeSheet(); render(); toast('Check-liste importée ✓');
     };

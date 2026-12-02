@@ -171,6 +171,38 @@ $('#file-import').onchange = async e => {
   } catch { toast('Fichier invalide.'); }
 };
 
+/* ===================== Mise à jour de l'appli =====================
+ * L'appli est servie « cache d'abord » par le service worker (sw.js) : une nouvelle version n'apparaît qu'après un relancement,
+ * et un iPhone peut rester bloqué sur l'ancienne. « Forcer » : recharge chaque fichier depuis le serveur (en contournant le cache
+ * HTTP), désinscrit le service worker, vide ses caches, puis recharge l'appli. Les données (localStorage, IndexedDB) ne sont pas touchées. */
+async function onlineVersion() {
+  const r = await fetch('app.js?v=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error('http ' + r.status);
+  const m = (await r.text()).match(/APP_VERSION\s*=\s*'([^']+)'/);
+  if (!m) throw new Error('version introuvable');
+  return m[1];
+}
+async function forceUpdate(setMsg) {
+  flush();
+  try {
+    setMsg('Téléchargement des fichiers…');
+    let files = [];
+    try {
+      const sw = await (await fetch('sw.js?v=' + Date.now(), { cache: 'reload' })).text();
+      const m = sw.match(/ASSETS\s*=\s*(\[[^\]]*\])/);
+      if (m) files = JSON.parse(m[1].replace(/'/g, '"'));
+    } catch (e) { /* repli ci-dessous */ }
+    if (!files.length) files = ['./', 'index.html', 'styles.css', ...[...document.scripts].map(s => s.getAttribute('src')).filter(Boolean)];
+    const res = await Promise.all(files.map(f => fetch(f, { cache: 'reload' }).then(r => r.ok).catch(() => false)));
+    if (!res.some(Boolean)) throw new Error('hors ligne');
+    setMsg('Nettoyage…');
+    if ('serviceWorker' in navigator) (await navigator.serviceWorker.getRegistrations()).forEach(r => r.unregister());
+    if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+    setMsg('Rechargement…');
+    location.replace(location.pathname + '?maj=' + Date.now() + (location.hash || ''));
+  } catch (e) { setMsg('Impossible : vérifie ta connexion internet, puis réessaie.'); }
+}
+
 /* ===================== Export PDF (impression) =====================
  * Pas de bibliothèque : on compose une version imprimable dans #print-root puis window.print().
  * Dans la fenêtre d'impression, choisir « Enregistrer au format PDF » (sur iPhone : Partager → Enregistrer dans Fichiers). */
@@ -183,7 +215,9 @@ function groupedList(items, key, rowFn) {
 }
 function printNote(n) {
   const d = n.data; let body = '';
-  if (n.type === 'checklist') body = `<div style="column-count:${d.cols || 2};column-gap:24px">${ul(d.items.map(i => i.blk ? `<li style="list-style:none;column-span:all;white-space:pre-wrap">${esc(i.t)}</li>` : `<li>${i.done ? '☑' : '☐'} ${esc(i.t)}</li>`))}</div>`;
+  const clPrint = (items, cols) => `<div style="column-count:${cols || 2};column-gap:24px">${ul(items.map(i => i.blk ? `<li style="list-style:none;column-span:all;white-space:pre-wrap">${i.done ? '☑' : '☐'} ${i.done ? `<s>${esc(i.t)}</s>` : esc(i.t)}</li>` : `<li>${i.done ? '☑' : '☐'} ${esc(i.t)}</li>`))}</div>`;
+  if (n.type === 'checklist') body = clPrint(d.items, d.cols);
+  else if (n.type === 'liste') body = d.parts.map(p => (p.k === 'cl' ? `<h3>☑️ ${esc(p.title || 'Check-liste')}</h3>${clPrint(p.items, p.cols)}` : p.k === 'blk' ? `<h3>${esc(p.title)}</h3>${Rich.view(p.html, p.text)}` : Rich.view(p.html, p.text))).join('');
   else if (n.type === 'todo') body = ul(d.items.map(x => `<li>${x.done ? '☑' : '☐'} ${esc(x.t)}${x.prio ? ' ' + PRIO_LABEL[x.prio] : ''}${x.note && x.note.trim() ? Rich.view(x.noteHtml, x.note) : ''}</li>`));
   else if (n.type === 'divers' || n.type === 'ecritures') body = Rich.view(d.html, d.text);
   else if (n.type === 'birthdays') body = `<table>${[...d.items].sort((a, b) => nextBday(a).days - nextBday(b).days).map(i =>
@@ -251,6 +285,11 @@ VIEWS.reglages = app => {
 
     ${Gcal.settingsCard()}
 
+    <div class="card"><h3>🔄 Mise à jour de l’appli</h3>
+      <p class="meta">Version installée : <b>${esc(APP_VERSION)}</b>. Si une nouvelle version n’apparaît pas (iPhone, appli ajoutée à l’écran d’accueil…), « Forcer la mise à jour » retélécharge tout depuis internet. <b>Tes données ne sont pas touchées.</b></p>
+      <div class="btn-list"><button id="p-upd-chk">Vérifier la version en ligne</button><button class="btn-gold" id="p-upd-force">Forcer la mise à jour</button></div>
+      <p class="meta" id="p-upd-msg" role="status"></p></div>
+
     <div class="card"><h3>👤 Compte</h3>
       <p class="meta">La connexion et la synchronisation automatique entre appareils arriveront plus tard, sur invitation.</p>
       <button disabled>Se connecter (bientôt)</button></div>
@@ -280,6 +319,15 @@ VIEWS.reglages = app => {
     prefs.bunny = u.replace(/\/+$/, ''); e.target.value = prefs.bunny; savePrefs(); toast('Adresse Bunny enregistrée ✓');
   };
   Gcal.bindSettings(app);
+  const updMsg = t => { $('#p-upd-msg').textContent = t; };
+  $('#p-upd-chk').onclick = async () => {
+    updMsg('Vérification…');
+    try {
+      const v = await onlineVersion();
+      updMsg(v === APP_VERSION ? `✓ À jour (version ${v}).` : `Version ${v} disponible (installée : ${APP_VERSION}). Touche « Forcer la mise à jour ».`);
+    } catch (e) { updMsg('Impossible de joindre le serveur (hors ligne ?).'); }
+  };
+  $('#p-upd-force').onclick = () => confirmSheet('Retélécharger l’appli et la recharger ? Tes données sont conservées.', 'Mettre à jour', () => forceUpdate(updMsg));
   $('#p-wipe').onclick = () => confirmSheet('Tout effacer (journées, tâches, mémos, coffre) ?', 'Tout effacer', () => withUndo('Données effacées', () => {
     live(state.todos).forEach(kill); liveNotes().forEach(kill);
     Object.values(state.days).forEach(d => { live(d.blocs).forEach(kill); d.subtitle = ''; touch(d); });

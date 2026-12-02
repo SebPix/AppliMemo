@@ -9,6 +9,7 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const TYPE_META = {
   checklist: { icon: '☑️', label: 'Check-listes', one: 'Check-liste', def: 'Check-liste' },
+  liste:     { icon: '🗒️', label: 'Listes', one: 'Liste', def: 'Liste' },
   todo:      { icon: '👁️', label: 'À faire', one: 'Note À faire', def: 'À faire' },
   password:  { icon: '🔐', label: 'Mots de passe', one: 'Coffre de mots de passe', def: 'Mots de passe' },
   divers:    { icon: '📝', label: 'Mémos divers', one: 'Mémo divers', def: '' },
@@ -72,7 +73,8 @@ function day(iso = state.current) {
 const dayIsEmpty = d => !d.subtitle && !live(d.blocs).length;
 const liveDays = () => Object.values(state.days).filter(d => !dayIsEmpty(d)).sort((a, b) => b.date.localeCompare(a.date));
 const liveNotes = () => live(state.notes);
-const MEMO_TYPES = Core.TYPES.filter(t => t !== 'checklist' && t !== 'todo');   // check-listes et notes À faire ont leur propre onglet
+const isListType = t => t === 'checklist' || t === 'liste';   // les deux types de l'onglet « Listes »
+const MEMO_TYPES = Core.TYPES.filter(t => !isListType(t) && t !== 'todo');   // listes et notes À faire ont leur propre onglet
 const noteById = id => liveNotes().find(n => n.id === id);
 
 let saveTimer = null;
@@ -127,7 +129,7 @@ function purgeExpired(t = Date.now()) {
   let n = 0;
   for (const d of Object.values(state.days)) if (!dayIsEmpty(d) && isExpired(d, t)) { wipeDay(d); n++; }
   for (const x of live(state.todos)) if (isExpired(x, t)) { wipeTodo(x); n++; }
-  for (const x of live(state.notes)) if (isExpired(x, t)) { wipeNote(x); n++; }
+  for (const x of live(state.notes)) if (isExpired(x, t) || (x.eph && t > x.eph)) { wipeNote(x); n++; }   // éphémère : 24 h après sa création, sauf si conservée
   for (const x of live(state.lists)) if (isExpired(x, t)) { wipeList(x); n++; }
   if (n) save();
   return n;
@@ -268,7 +270,7 @@ const VIEWS = {};            // rempli par les fichiers de vues : VIEWS[nom] = (
 let renderTok = 0;           // invalide les rendus asynchrones périmés
 let navCount = 0;            // nombre de navigations depuis le chargement (pour le bouton retour)
 const APP_VERSION = '1.1.6';
-const TITLES = { menu: `APPLI MEMO / version N° ${APP_VERSION}`, journee: 'JOURNÉES / PLANNING', afaire: 'À FAIRE', checklists: 'CHECK-LISTES', memos: 'MÉMOS', biblio: 'BIBLIOTHÈQUE', reglages: 'PRÉFÉRENCES' };
+const TITLES = { menu: `APPLI MEMO / version N° ${APP_VERSION}`, journee: 'JOURNÉES / PLANNING', afaire: 'À FAIRE', checklists: 'LISTES', memos: 'MÉMOS', biblio: 'BIBLIOTHÈQUE', reglages: 'PRÉFÉRENCES' };
 
 function parseRoute() {
   const parts = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
@@ -291,7 +293,7 @@ const PARENT = { cltype: '#/checklists', jtype: '#/journee', planning: '#/journe
 const tabLast = {};
 /* Page MENU d'accueil : tous les onglets en gros boutons, plus Préférences et ＋ Créer (barre du bas masquée sur cette page). */
 VIEWS.menu = app => {
-  const T = [['journee', '📅', 'Journées'], ['afaire', '👁️', 'À faire'], ['checklists', '☑️', 'Check-listes'], ['memos', '📝', 'Mémos'], ['biblio', '📚', 'Bibliothèque'], ['quick', '<b class="rb-star">★</b>', 'Accès rapide']];
+  const T = [['journee', '📅', 'Journées'], ['afaire', '👁️', 'À faire'], ['checklists', '☑️', 'Listes'], ['memos', '📝', 'Mémos'], ['biblio', '📚', 'Bibliothèque'], ['quick', '<b class="rb-star">★</b>', 'Accès rapide']];
   app.innerHTML = `<div class="menu-wrap"><div class="menu-all"><div class="menu-grid">${T.map(([v, ic, lab]) => `<button type="button" class="menu-btn" data-go="${v}"><span class="mi">${ic}</span><strong>${lab}</strong></button>`).join('')}</div>
     <div class="menu-low"><button type="button" class="menu-small" data-go="reglages" aria-label="Préférences"><span class="mi">⚙︎</span><span>Préférences</span></button>
     <button type="button" class="menu-small menu-create" id="menu-add" aria-label="Créer"><span class="mi">＋</span><span>Créer</span></button>
@@ -305,7 +307,7 @@ VIEWS.menu = app => {
   $('#menu-add', app).onclick = quickAddSheet;
   $('#menu-amelio', app).onclick = ameliToggle;
 };
-const tabOf = r => { const n = r.name === 'note' ? noteById(r.id) : null; return n && n.type === 'checklist' ? 'checklists' : n && n.type === 'todo' ? 'afaire' : TAB_OF[r.name]; };
+const tabOf = r => { const n = r.name === 'note' ? noteById(r.id) : null; return n && isListType(n.type) ? 'checklists' : n && n.type === 'todo' ? 'afaire' : TAB_OF[r.name]; };
 const rememberedHash = tab => {
   const h = tabLast[tab]; if (!h) return '#/' + tab;
   const parts = decodeURIComponent(h.replace(/^#\/?/, '')).split('/').filter(Boolean);
@@ -320,7 +322,7 @@ const SECT_BAR = { journee: '#ed1a1a', afaire: '#1a6bed', checklists: '#15cf5c',
 function sectionOf(r, n) {
   if (r.name === 'biblio') return libOverview ? 'quick' : 'lib';   // Accès rapide = page 2/2 de la Bibliothèque
   if (r.name === 'tag') return 'lib';
-  if (r.name === 'note') return !n ? 'memos' : n.type === 'checklist' ? 'checklists' : n.type === 'todo' ? 'afaire' : 'memos';
+  if (r.name === 'note') return !n ? 'memos' : isListType(n.type) ? 'checklists' : n.type === 'todo' ? 'afaire' : 'memos';
   const t = { journee: 'journee', jtype: 'journee', planning: 'journee', afaire: 'afaire', atheme: 'afaire', atout: 'afaire', checklists: 'checklists', cltype: 'checklists', memos: 'memos', type: 'memos' }[r.name];
   return t || '';
 }
@@ -338,7 +340,7 @@ function render() {
   const app = $('#app');
   renderTok++;
   const n = r.name === 'note' ? noteById(r.id) : null;
-  const tab = n && n.type === 'checklist' ? 'checklists' : n && n.type === 'todo' ? 'afaire' : TAB_OF[r.name];
+  const tab = n && isListType(n.type) ? 'checklists' : n && n.type === 'todo' ? 'afaire' : TAB_OF[r.name];
   $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === tab));
   if (tab) tabLast[tab] = location.hash || '#/' + tab;
   $('#view-title').textContent = TITLES[r.name] || '';
@@ -406,6 +408,10 @@ function bindActionHost(host, afterRun) {
 }
 bindActionHost($('#top-actions'));
 function updateTop() { document.documentElement.style.setProperty('--toph', $('.topbar').offsetHeight + 'px'); }
+// La hauteur de la barre change aussi sans re-rendu (lignes de mise en forme rétractées / dépliées, animation comprise) : le contenu doit toujours rester sous elle et défiler librement
+if (window.ResizeObserver) new ResizeObserver(updateTop).observe($('.topbar'));
+document.addEventListener('transitionend', e => { if (e.target.closest && e.target.closest('.topbar')) updateTop(); });
+document.addEventListener('fmtlayout', updateTop);   // émis par Rich.mountBar à chaque rétractation / dépliage d'une ligne
 window.addEventListener('resize', updateTop);
 function setTitle(t) { $('#view-title').textContent = t; }
 
@@ -413,12 +419,9 @@ function setTitle(t) { $('#view-title').textContent = t; }
  * une fenêtre au centre de l'écran, par un clic sur le titre (un deuxième clic sur le titre, ou un clic en dehors de la lucarne, la referme).
  * Sans bouton sur la page, le clic ne fait rien. État : 'none' | 'pop' (remis à zéro à chaque changement de page).
  * La mise en forme du texte n'est pas dans la lucarne : elle a sa propre bande (#fmt-strip, couleur intermédiaire entre la barre et le fond),
- * affichée d'office dès que la page contient un texte à remplir (.rte) et rétractable / dépliable par son bouton (#fmt-toggle).
+ * affichée d'office dès que la page contient un texte à remplir (.rte) ; sur 2 lignes, que l'on rétracte / déplie en glissant leur poignée (voir Rich.mountBar).
  * Tout est recalculé par syncTop() quand la page ou son contenu change. */
 let barState = 'none';
-let fmtRetracted = false;   // bande de mise en forme rétractée (préférence de l'appareil)
-let fmtMulti = false;       // appui long (1 s) sur « Mise en forme » : la bande passe sur 2 lignes ou plus ; une seule ligne par défaut (remis à zéro à chaque page)
-try { fmtRetracted = localStorage.getItem('applimemo.fmt.retracted') === '1'; } catch (e) {}
 function barLines() { return { has1a: topActions.length > 0, has1b: !!$('#app .rte') }; }
 function effBar(L) { return barState === 'pop' && L.has1a ? 'pop' : 'none'; }
 /** La lucarne : les boutons de la page (liste 1a), en grille, dans une fenêtre au centre. */
@@ -435,14 +438,9 @@ function syncTop() {
   $('.top-row2').hidden = true;
   renderBarPop(st === 'pop');
   // bande de mise en forme : visible d'office s'il y a un texte à remplir ; rétractée = fine ligne avec « Mise en forme ▾ »
-  const strip = $('#fmt-strip'), tg = $('#fmt-toggle');
+  const strip = $('#fmt-strip');
   strip.hidden = !L.has1b;
-  strip.classList.toggle('retracted', fmtRetracted);
-  strip.classList.toggle('multi', fmtMulti && !fmtRetracted && L.has1b);
-  tg.textContent = fmtRetracted ? 'Mise en forme ▾' : 'Mise en forme ▴';
-  tg.setAttribute('aria-expanded', String(!fmtRetracted));
-  tg.setAttribute('aria-label', fmtRetracted ? 'Déplier la mise en forme du texte' : 'Rétracter la mise en forme du texte');
-  if (!L.has1b || fmtRetracted) $('#fmt-pop').hidden = true;
+  if (!L.has1b) $('#fmt-pop').hidden = true;
   const sub = $('#top-sub'); sub.textContent = topSub; sub.className = 'top-sub k-' + topSubKeep + (topSubAlways ? ' always' : ''); sub.hidden = !(topSub && topSubAlways);
   document.body.toggleAttribute('data-sub', !sub.hidden);
   updateTop();
@@ -455,18 +453,6 @@ function barNext() {
 // lucarne : un clic en dehors la ferme ; un bouton lance son action puis ferme la lucarne
 bindActionHost($('.bp-grid', $('#bar-pop')), () => { barState = 'none'; syncTop(); });
 $('#bar-pop').addEventListener('click', e => { if (e.target === $('#bar-pop')) { barState = 'none'; syncTop(); } });
-{ // appui long (1 s) sur « Mise en forme » : une ligne ↔ plusieurs lignes ; le clic bref rétracte / déplie
-  const tgb = $('#fmt-toggle'); let t = 0, fired = false;
-  tgb.addEventListener('pointerdown', e => { if (e.button > 0) return; fired = false; clearTimeout(t); t = setTimeout(() => { fired = true; fmtMulti = !fmtMulti; if (fmtMulti) fmtRetracted = false; syncTop(); }, 1000); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => tgb.addEventListener(ev, () => clearTimeout(t)));
-  tgb.addEventListener('contextmenu', e => e.preventDefault());
-  tgb.addEventListener('click', e => { if (fired) { fired = false; e.stopImmediatePropagation(); } }, true);
-}
-$('#fmt-toggle').onclick = () => {
-  fmtRetracted = !fmtRetracted;
-  try { localStorage.setItem('applimemo.fmt.retracted', fmtRetracted ? '1' : '0'); } catch (e) {}
-  syncTop();
-};
 /* Le retour en arrière se fait par le bloc flèches + icône (#top-back), l'accueil par le bouton à 4 lignes (#btn-home). */
 const titleEl = $('#view-title');
 titleEl.addEventListener('contextmenu', e => e.preventDefault());
@@ -474,7 +460,7 @@ titleEl.addEventListener('click', e => { if (e.target.closest('.tt-pen')) { if (
 titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (e.target.closest('.tt-pen')) { if (titleEdit) titleEdit(); } else barNext(); } });
 // un éditeur de texte qui apparaît / disparaît change la disponibilité de la ligne 1b
 new MutationObserver(syncTop).observe($('#app'), { childList: true, subtree: true });   // callbacks déjà groupés par le navigateur
-window.addEventListener('hashchange', () => { navCount++; barState = 'none'; fmtMulti = false; render(); });
+window.addEventListener('hashchange', () => { navCount++; barState = 'none'; render(); });
 $('#tabbar').addEventListener('click', e => {
   const b = e.target.closest('button[data-view]'); if (!b) return;
   const v = b.dataset.view, cur = tabOf(parseRoute());
@@ -487,7 +473,7 @@ function parentHash(r) {
   if (r.name === 'journee') return r.date ? '#/journee' : null;
   if (r.name === 'note') {
     const n = noteById(r.id);
-    return !n ? '#/memos' : n.type === 'checklist' ? '#/checklists' : n.type === 'todo' ? '#/afaire' : `#/memos/type/${n.type}`;
+    return !n ? '#/memos' : isListType(n.type) ? '#/checklists' : n.type === 'todo' ? '#/afaire' : `#/memos/type/${n.type}`;
   }
   return PARENT[r.name] || null;
 }

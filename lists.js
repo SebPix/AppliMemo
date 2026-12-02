@@ -31,8 +31,8 @@ const dayCtx = date => ({
 });
 const checkCtx = n => ({
   scope: 'checklist', ref: n.id, label: noteTitle(n),
-  items: () => n.data.items.map(i => (i.blk ? { t: i.t, done: false, prio: 0, note: '', blk: true } : { t: i.t, done: i.done, prio: 0, note: '' })),
-  apply(items) { n.data.items = items.map(i => (i.blk ? { id: uid(), t: i.t, done: false, blk: true } : { id: uid(), t: i.t, done: !!i.done })); touch(n); },
+  items: () => n.data.items.map(i => (i.blk ? { t: i.t, done: !!i.done, prio: 0, note: '', blk: true } : { t: i.t, done: i.done, prio: 0, note: '' })),
+  apply(items) { n.data.items = items.map(i => (i.blk ? { id: uid(), t: i.t, done: !!i.done, blk: true } : { id: uid(), t: i.t, done: !!i.done })); touch(n); },
   refresh: () => render(),
   pdf: () => printKeys(['n:' + n.id]),
 });
