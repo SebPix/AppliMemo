@@ -168,7 +168,7 @@ const Rich = (() => {
   }
   // Ne pas voler le focus à l'éditeur (sinon la sélection est perdue)
   document.addEventListener('mousedown', e => { if (e.target.closest(SKIP_FOCUS)) e.preventDefault(); });
-  mountBar($('#fmt-bar'), $('#fmt-pop'), 'applimemo.fmt.rows');
+  mountBar($('#fmt-bar'), $('#fmt-pop'), 'applimemo2.fmt.rows');
 
   return { editor, read, bind, view, append, content, mountBar };
 })();

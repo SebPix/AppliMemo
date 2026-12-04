@@ -6,7 +6,7 @@
 const AudioStore = (() => {
   let dbp;
   const db = () => dbp || (dbp = new Promise((res, rej) => {
-    const r = indexedDB.open('applimemo-audio', 1);
+    const r = indexedDB.open('applimemo2-audio', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('audio');
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   }));

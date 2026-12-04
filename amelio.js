@@ -2,12 +2,12 @@
  *  - Activé / désactivé par le bouton « Améliorations » de la page d'accueil (MENU), à droite de « ＋ Créer ».
  *  - Activé : une languette verticale (80 % de la hauteur) reste visible sur toutes les pages, sans exception.
  *    Un clic la déploie de gauche à droite en une large fenêtre de texte ; ✕ (ou un nouveau clic sur la languette) la rétracte.
- *  - Le texte est mémorisé par page (clé = adresse de la page, ex. #/journee/2026-11-11) : en changeant de page, on change de texte.
+ *  - Le texte est mémorisé par page (clé = adresse de la page, ex. #/memos/type/listes) : en changeant de page, on change de texte.
  *  - Texte mis en forme (gras, puces, couleurs… : barre propre à la fenêtre, voir Rich.mountBar) : texte brut dans AM_NOTES_KEY, html nettoyé dans AM_HTML_KEY.
  *  - Bouton « Récap » de l'en-tête : liste TOUTES les notes Améliorations, classées par page ; un clic sur une page y mène.
  *  - Stockage : localStorage de cet appareil (non synchronisé) ; inclus dans les exports JSON (voir ameliExport / ameliImport). */
 'use strict';
-const AM_ON_KEY = 'applimemo.amelio.on', AM_NOTES_KEY = 'applimemo.amelio.notes', AM_HTML_KEY = 'applimemo.amelio.html';
+const AM_ON_KEY = 'applimemo2.amelio.on', AM_NOTES_KEY = 'applimemo2.amelio.notes', AM_HTML_KEY = 'applimemo2.amelio.html';
 const amStore = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -21,7 +21,8 @@ function amSave(key, text, html) {
   if (text.trim()) { n[key] = text; if (html) h[key] = html; else delete h[key]; } else { delete n[key]; delete h[key]; }
   amStore.set(AM_NOTES_KEY, JSON.stringify(n)); amStore.set(AM_HTML_KEY, JSON.stringify(h));
 }
-const amKey = () => { try { return decodeURIComponent(location.hash || '#/menu'); } catch (e) { return location.hash || '#/menu'; } };
+// une note ouverte depuis un classeur garde la même note Améliorations qu'ailleurs
+const amKey = () => { let h = location.hash || '#/menu'; try { h = decodeURIComponent(h); } catch (e) { /* ignoré */ } return h.replace(/^#\/classeur\/[^/]+\/note\//, '#/note/'); };
 let amOn = amStore.get(AM_ON_KEY) === '1', amOpen = false, amShownKey = null, amRecap = false;
 
 const ameliIsOn = () => amOn;
@@ -45,7 +46,7 @@ function ameliEl() {
       <div class="rte am-text is-empty" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" data-ph="Améliorations à apporter à cette page…"></div>
       <div class="am-recap" hidden></div></div>`;
   document.body.appendChild(el);
-  Rich.mountBar($('.am-fmt', el), $('.am-pop', el), 'applimemo.amelio.fmt.rows');
+  Rich.mountBar($('.am-fmt', el), $('.am-pop', el), 'applimemo2.amelio.fmt.rows');
   $('.am-tab', el).onclick = () => { amOpen = !amOpen; ameliApply(); if (amOpen && !amRecap) $('.am-text', el).focus(); };
   $('.am-off', el).onclick = () => { if (amOn) ameliToggle(); };   // ampoule : désactive « Améliorations » (se réactive depuis l'accueil)
   $('.am-close', el).onclick = () => { amOpen = false; ameliApply(); };
@@ -68,23 +69,22 @@ function ameliPageLabel() {
   const t = ($('#view-title') && $('#view-title').innerText || '').replace(/✏️/g, '').replace(/\s+/g, ' ').trim();
   return t || amKey();
 }
-const AM_ROOTS = { menu: 'Accueil', journee: 'Journées', afaire: 'À faire', checklists: 'Check-listes', memos: 'Mémos', biblio: 'Bibliothèque', quick: 'Accès rapide', reglages: 'Préférences' };
+const AM_ROOTS = { menu: 'Accueil', classeurs: 'Classeurs', memos: 'Mémos', biblio: 'Bibliothèque', reglages: 'Préférences' };
+/** Pages de la 1.1.7 qui n'existent plus ici (notes reprises par un import). */
+const AM_OLD = { journee: 'Journées', afaire: 'À faire', checklists: 'Listes' };
 /** Libellé + rang de classement d'une clé de page (pour le récap). */
 function amDescribe(key) {
   const p = key.replace(/^#\/?/, '').split('/').filter(Boolean), r = p[0] || 'menu';
   const safe = f => { try { return f(); } catch (e) { return ''; } };
   if (r === 'menu') return { label: 'Accueil', rank: 0 };
-  if (r === 'journee' && /^\d{4}-\d{2}-\d{2}$/.test(p[1] || '')) return { label: '📅 ' + new Date(p[1] + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), rank: 3, sort: p[1] };
-  if (r === 'journee' && p[1] === 'planning') return { label: '📅 ' + safe(planName), rank: 2 };
-  if (r === 'journee' && p[1] === 'type') return { label: '📅 Journées types', rank: 2 };
-  if (r === 'afaire' && p[1] === 'tout') return { label: '👁️ À faire · Toutes', rank: 4 };
-  if (r === 'afaire' && p[1] === 'theme') return { label: '👁️ À faire · ' + p.slice(2).join('/'), rank: 4 };
-  if (r === 'checklists' && p[1] === 'type') return { label: '☑️ Check-liste type', rank: 5 };
-  if (r === 'memos' && p[1] === 'type') return { label: '📝 Mémos · ' + (safe(() => TYPE_META[p[2]].label) || p[2] || ''), rank: 6 };
-  if (r === 'note') { const n = safe(() => noteById(p[1])); return { label: n ? safe(() => noteIcon(n)) + ' ' + safe(() => noteTitle(n)) : '📝 Mémo supprimé', rank: 7 }; }
-  if (r === 'tag') return { label: '# ' + (p[1] || ''), rank: 9 };
-  if (AM_ROOTS[r]) return { label: AM_ROOTS[r], rank: r === 'journee' ? 1 : r === 'afaire' ? 4 : r === 'checklists' ? 5 : r === 'memos' ? 6 : r === 'reglages' ? 10 : 8 };
-  return { label: key, rank: 11 };
+  if (r === 'memos' && p[1] === 'type') return { label: '📝 Mémos · ' + (safe(() => TYPE_META[p[2]].label) || p[2] || ''), rank: 2 };
+  if (r === 'memos' && p[1] === 'modele') return { label: '📑 Liste type', rank: 3 };
+  if (r === 'classeur') return { label: (safe(() => iconText(binderById(p[1]))) || '📁') + ' ' + (p[1] === UNFILED ? 'Non classé' : safe(() => binderPath(binderById(p[1]))) || 'Classeur supprimé'), rank: 1 };
+  if (r === 'note') { const n = safe(() => noteById(p[1])); return { label: n ? TYPE_META[n.type].icon + ' ' + noteTitle(n) : '📝 Mémo supprimé', rank: 4 }; }
+  if (r === 'tag') return { label: '# ' + (p[1] || ''), rank: 6 };
+  if (AM_ROOTS[r]) return { label: AM_ROOTS[r], rank: r === 'memos' || r === 'classeurs' ? 1 : r === 'biblio' ? 5 : 7 };
+  if (AM_OLD[r]) return { label: `Ancienne appli · ${AM_OLD[r]}${p.length > 1 ? ' (' + p.slice(1).join('/') + ')' : ''}`, rank: 8 };
+  return { label: key, rank: 9 };
 }
 /** Toutes les pages ayant une note Améliorations, classées. */
 function ameliList() {
@@ -126,14 +126,14 @@ function ameliApply() {
   } else $('.am-title', el).textContent = ameliPageLabel();
 }
 /* Export / import JSON : notes Améliorations (par page, texte + mise en forme) et état de l'interrupteur.
- *  - `only` (export d'une sélection) : liste de clés d'export de la Bibliothèque (d:AAAA-MM-JJ, n:id) → seules les notes de ces pages. */
+ *  - `only` (export d'une sélection) : liste de clés d'export de la Bibliothèque (n:id) → seules les notes de ces pages. */
 function ameliExport(only) {
   const all = amNotes(), allHtml = amHtmls(), notes = {}, html = {};
   for (const [k, v] of Object.entries(all)) {
     if (typeof v !== 'string' || !v.trim()) continue;
     if (only) {
-      const m = k.match(/^#\/(?:journee|note|liste|todo)\/(.+)$/), id = m && m[1];
-      if (!id || !only.some(x => x === 'd:' + id || x === 'n:' + id)) continue;
+      const m = k.match(/^#\/note\/(.+)$/), id = m && m[1];
+      if (!id || !only.includes('n:' + id)) continue;
     }
     notes[k] = v;
     if (typeof allHtml[k] === 'string' && Core.richOK(allHtml[k], v)) html[k] = allHtml[k];

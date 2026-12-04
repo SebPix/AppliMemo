@@ -3,14 +3,14 @@
  * L'appli reste « locale d'abord » : les données vivent dans localStorage ; Firestore sert de point de rencontre.
  * Rien n'est chargé ni envoyé tant qu'on ne s'est pas connecté (Préférences). La logique de fusion est dans sync-core.js.
  *
- *  - Documents : users/{uid}/data/{clé} = { j : élément en JSON, at }.
+ *  - Documents : users/{uid}/data121/{clé} = { j : élément en JSON, at }. La 1.1.7 utilise « data » : les deux applis ne se mélangent pas.
  *  - Envoi : une transaction par élément (relecture du serveur, fusion, écriture) : une version plus récente n'est jamais écrasée.
  *  - Pas de cache Firestore sur disque : après une coupure, l'état local est simplement re-comparé au serveur.
  *  - Réception : appliquée seulement quand rien n'est en cours (saisie, fenêtre ouverte, « Annuler » affiché…), puis la page est redessinée.
  *  - Effacement automatique : seulement après une synchronisation réussie (voir main.js). */
 'use strict';
 const Sync = (() => {
-  const META_KEY = 'applimemo.sync', SDK = '10.12.2';
+  const META_KEY = 'applimemo2.sync', SDK = '10.12.2', COLLECTION = 'data121';
   /* meta : { on : synchro voulue sur cet appareil, uid, email, done : premier échange réussi, vault, extras : dernières valeurs échangées } */
   let meta = {};
   try { meta = JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch (e) { /* ignoré */ }
@@ -26,9 +26,9 @@ const Sync = (() => {
   async function firebaseBackend() {
     const base = `https://www.gstatic.com/firebasejs/${SDK}`;
     const [{ initializeApp }, A, F] = await Promise.all([import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)]);
-    const app = initializeApp(FIREBASE_CONFIG, 'applimemo');
+    const app = initializeApp(FIREBASE_CONFIG, 'applimemo2');
     const auth = A.getAuth(app), db = F.getFirestore(app);
-    const col = () => F.collection(db, 'users', auth.currentUser.uid, 'data');
+    const col = () => F.collection(db, 'users', auth.currentUser.uid, COLLECTION);
     return {
       onAuth: cb => A.onAuthStateChanged(auth, u => cb(u ? { uid: u.uid, email: u.email } : null)),
       signIn: (email, pw) => A.signInWithEmailAndPassword(auth, email, pw),
@@ -107,7 +107,7 @@ const Sync = (() => {
     const a = document.activeElement;
     const typing = !document.hidden && a && (a.isContentEditable || /^(TEXTAREA|SELECT)$/.test(a.tagName)
       || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|color)$/.test(a.type)));
-    return !!(typing || !$('#sheet').hidden || !$('#pop').hidden || $('#toast:not([hidden]) button') || rec || dupMode
+    return !!(typing || !$('#sheet').hidden || !$('#pop').hidden || $('#toast:not([hidden]) button') || rec
       || $('.dragging, .lifting') || Date.now() - lastEdit < 1500);
   }
   const remoteEntities = () => {
@@ -121,21 +121,12 @@ const Sync = (() => {
 
   function readExtras() {
     const notes = amNotes(), html = amHtmls();
-    return SyncCore.cleanExtras({
-      planDates: planDates(), planName: planName() === 'Planning' ? '' : planName(),
-      notes: Object.fromEntries(Object.entries(notes).map(([k, t]) => [k, { t, h: html[k] || '' }])),
-      levelDays: prefs.levelDays || {}, themes: Array.isArray(prefs.themes) ? prefs.themes : null,
-    });
+    return SyncCore.cleanExtras({ notes: Object.fromEntries(Object.entries(notes).map(([k, t]) => [k, { t, h: html[k] || '' }])) });
   }
   function writeExtras(x) {
-    setPlanDates(x.planDates);
-    try { if (x.planName) localStorage.setItem(PLAN_NAME_KEY, x.planName); else localStorage.removeItem(PLAN_NAME_KEY); } catch (e) { /* ignoré */ }
     const t = {}, h = {};
     for (const [k, v] of Object.entries(x.notes)) { t[k] = v.t; if (v.h) h[k] = v.h; }
     amStore.set(AM_NOTES_KEY, JSON.stringify(t)); amStore.set(AM_HTML_KEY, JSON.stringify(h));
-    prefs.levelDays = { ...x.levelDays };
-    if (x.themes) prefs.themes = [...x.themes]; else delete prefs.themes;
-    savePrefs();
     amShownKey = null; ameliApply();
   }
   /** Renvoie true si quelque chose a changé sur cet appareil. */
@@ -183,13 +174,12 @@ const Sync = (() => {
       }
       if (!remote) return;
       // 2. envoi
-      const first = !meta.done;
-      const keys = [...SyncCore.reconcile(state, remoteEntities(), first).push.keys()];
+      const keys = [...SyncCore.reconcile(state, remoteEntities()).push.keys()];
       let error = null;
       if (keys.length) setStatus('sending', `${keys.length} élément${keys.length > 1 ? 's' : ''}`);
       for (let i = 0; i < keys.length && remote; i += 10) {
         const results = await Promise.allSettled(keys.slice(i, i + 10).map(key => send(key, old => {
-          const r = old === undefined ? null : SyncCore.decode(key, old), m = SyncCore.mergeEntity(key, SyncCore.split(state).get(key), r, first);
+          const r = old === undefined ? null : SyncCore.decode(key, old), m = SyncCore.mergeEntity(key, SyncCore.split(state).get(key), r);
           return !m || (r && SyncCore.sig(key, m) === SyncCore.sig(key, r)) ? null : JSON.stringify(m);
         })));
         const bad = results.find(x => x.status === 'rejected');
@@ -198,7 +188,7 @@ const Sync = (() => {
       if (!remote) return;
       // 3. réception
       entities = remoteEntities();
-      const pull = SyncCore.reconcile(state, entities, first).pull, vstep = vaultPlan(entities);
+      const pull = SyncCore.reconcile(state, entities).pull, vstep = vaultPlan(entities);
       if (vstep === 'conflict') { setStatus('conflict'); return; }
       if (pull.size || vstep === 'pull') {
         if (busy()) waiting = true;
@@ -208,12 +198,12 @@ const Sync = (() => {
             if (!v || !state.vault || v.salt !== state.vault.salt) lockVault(true);
             state.vault = v;
           }
-          for (const date of SyncCore.apply(state, pull)) delete dayHist[date];   // « annuler » d'une journée reçue : périmé
+          SyncCore.apply(state, pull);
           changed = true;
         }
       }
       if (vstep === 'same' || (vstep === 'pull' && !waiting)) { meta.vault = SyncCore.vsig(state.vault); saveMeta(); }
-      // 4. Planning, Améliorations, thématiques
+      // 4. notes Améliorations
       if (changed || !busy()) { if (await syncExtras()) changed = true; }
       else if (extrasPending()) waiting = true;
       if (changed) { flush(); redraw(); }
@@ -321,7 +311,7 @@ const Sync = (() => {
     if (document.hidden) cycle(); else { needPurge = true; start(); }
   });
   window.addEventListener('online', start);
-  // Planning, Améliorations et thématiques ne passent pas par save() : on les surveille
+  // les notes Améliorations ne passent pas par save() : on les surveille
   setInterval(() => { if (user && remote && !running && meta.done && !SyncCore.same(readExtras(), meta.extras)) cycle(); }, 4000);
   setInterval(() => { if (meta.on && (status === 'offline' || status === 'error')) start(); }, 30000);
 

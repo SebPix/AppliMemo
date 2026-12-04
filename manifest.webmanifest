@@ -1,7 +1,7 @@
 {
   "name": "AppliMémo",
   "short_name": "AppliMémo",
-  "description": "Ma journée en blocs : planning, à faire, mémos et thématiques.",
+  "description": "Mes mémos, check-listes et listes.",
   "lang": "fr",
   "start_url": "./index.html",
   "scope": "./",

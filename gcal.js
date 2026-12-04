@@ -1,22 +1,20 @@
-/* Google Agenda (facultatif) : envoie dans l'agenda une journée, une tâche datée ou un mémo daté.
+/* Google Agenda (facultatif) : envoie une note dans l'agenda, à la date de ton choix.
  *
- * Principe : l'app reste « locale d'abord ». Rien n'est envoyé tant qu'on n'a pas renseigné un identifiant client Google
- * (Préférences) et accepté la fenêtre d'autorisation de Google. Pas de serveur : la connexion se fait dans le navigateur
- * (Google Identity Services, jeton valable ~1 h, gardé en mémoire seulement ; se reconnecter = un clic).
+ * Principe : l'app reste « locale d'abord ». Rien n'est envoyé tant qu'on n'a pas accepté la fenêtre d'autorisation de Google.
+ * Pas de serveur : la connexion se fait dans le navigateur (Google Identity Services, jeton valable ~1 h, gardé en mémoire seulement).
  *
- * Chaque événement a un identifiant DÉTERMINISTE déduit de l'élément (evId) : envoyer deux fois met à jour, ne duplique pas,
+ * Chaque événement a un identifiant DÉTERMINISTE déduit de la note (evId) : envoyer deux fois met à jour, ne duplique pas,
  * et deux appareils retombent sur le même événement. Chaque événement contient un lien (champ « source » + description)
- * qui rouvre l'élément dans l'app : #/note/<id> ou #/journee/<date>.
+ * qui rouvre la note dans l'app : #/note/<id>.
  *
- * Données : journée → d.cal = true ; tâche → t.cal = 'AAAA-MM-JJ' (+ t.calTime) ; mémo → n.cal (+ n.calTime).
- * Ici, desired() calcule les événements voulus ; syncAll() ne renvoie que ce qui a changé (empreintes, par appareil)
- * et supprime de l'agenda ce qui n'est plus voulu. */
+ * Données : n.cal = 'AAAA-MM-JJ' (+ n.calTime). desired() calcule les événements voulus ; syncAll() ne renvoie que ce qui a changé
+ * (empreintes, par appareil) et supprime de l'agenda ce qui n'est plus voulu (note supprimée ou date retirée). */
 'use strict';
 
 const Gcal = (() => {
   const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
   const API = 'https://www.googleapis.com/calendar/v3/calendars/';
-  const HASH_KEY = 'applimemo.gcalsync';
+  const HASH_KEY = 'applimemo2.gcalsync';
   let token = '', expires = 0, loading = null, syncing = false, again = false, lastSync = 0, lastError = '';
 
   /** Identifiant client OAuth du projet Google Cloud « AppliMemo » (public, pas un secret). Projet en mode Test : seuls les comptes
@@ -25,7 +23,7 @@ const Gcal = (() => {
   const clientId = () => (prefs.gClient || '').trim() || DEFAULT_CLIENT_ID;
   const configured = () => !!clientId();
   const connected = () => !!token && Date.now() < expires;
-  /** Par défaut, seul le titre part chez Google (jamais le texte des tâches, blocs ou mémos) ; désactivable dans les Préférences. */
+  /** Par défaut, seul le titre part chez Google (jamais le texte des notes) ; désactivable dans les Préférences. */
   const titleOnly = () => prefs.gTitleOnly !== false;
   const calId = () => (prefs.gCal || 'primary').trim() || 'primary';
   const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } };
@@ -33,7 +31,6 @@ const Gcal = (() => {
   /* ---------- Liens vers l'app ---------- */
   const appLink = hash => location.origin + location.pathname + hash;
   const linkNote = id => appLink('#/note/' + id);
-  const linkDay = date => appLink('#/journee/' + date);
 
   /* ---------- Identifiants d'événements : base32hex (a-v, 0-9), 2 signes par caractère de la clé ---------- */
   const B32 = '0123456789abcdefghijklmnopqrstuv';
@@ -44,7 +41,6 @@ const Gcal = (() => {
     const [y, mo, d] = date.split('-').map(Number), [h, mi] = time.split(':').map(Number), t = new Date(y, mo - 1, d, h, mi + m);
     return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}:00`;
   };
-  const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
   const clip = (s, n) => String(s || '').trim().slice(0, n);
   /** Description : texte entier ; au-delà de la limite de Google (~8 000 caractères), coupé AVEC une mention visible. */
   const MAX_DESC = 7500;
@@ -57,37 +53,18 @@ const Gcal = (() => {
     return { summary: clip(title, 300) || '(sans titre)', description: [cut(desc), `↗ Ouvrir dans AppliMémo : ${url}`].filter(Boolean).join('\n\n'),
       source: { title: 'AppliMémo', url }, ...when, status: 'confirmed', extendedProperties: { private: { applimemo: key } } };
   }
-  /** Texte d'un mémo pour la description de l'événement (le coffre n'envoie jamais rien). */
+  /** Texte d'une note pour la description de l'événement (le coffre n'envoie jamais rien). */
   function noteBody(n) {
-    const d = n.data, box = i => (i.done ? '☑ ' : '☐ ');
     if (n.type === 'password') return '';
-    if (n.type === 'divers' || n.type === 'ecritures') return d.text;
-    if (n.type === 'checklist') return d.items.map(i => (i.blk ? i.t : box(i) + i.t)).join('\n');
-    if (n.type === 'todo') return d.items.map(i => (i.cl ? '☑️ ' + (i.t || 'Check-liste') + '\n' + i.cl.items.map(c => '   ' + (c.blk ? c.t : box(c) + c.t)).join('\n')   // check-liste insérée : son contenu en retrait
-      : box(i) + (i.t || '') + (i.note && i.note.trim() ? '\n   ' + i.note.trim().replace(/\n/g, '\n   ') : ''))).join('\n');
+    if (n.type === 'divers' || n.type === 'ecritures') return n.data.text;
+    if (n.type === 'checklist') return n.data.items.map(i => (i.blk ? i.t : (i.done ? '☑ ' : '☐ ') + i.t)).join('\n');
     return noteText(n);
   }
   /** Tous les événements que l'état actuel demande : Map clé → événement. */
   function desired() {
-    const out = new Map(), D = s => (titleOnly() ? '' : s);   // D : texte qui n'est envoyé que si « titre seulement » est désactivé
+    const out = new Map();
     for (const n of liveNotes()) {
-      if (n.type === 'todo') {
-        for (const i of n.data.items) if (i.cal && !i.cl) out.set('t:' + i.id, mk({ key: 't:' + i.id, title: (i.done ? '✓ ' : '') + (i.t || '(tâche)'), date: i.cal, time: i.calTime, desc: D(i.note), url: linkNote(n.id) }));
-      }
-      if (n.cal) out.set('n:' + n.id, mk({ key: 'n:' + n.id, title: noteTitle(n), date: n.cal, time: n.calTime, desc: D(noteBody(n)), url: linkNote(n.id) }));
-    }
-    for (const d of Object.values(state.days)) {
-      if (!d.cal || dayIsEmpty(d)) continue;
-      const url = linkDay(d.date), blocs = blocsOf(d), timed = blocs.filter(b => b.horaire).sort((a, b) => a.horaire.localeCompare(b.horaire)), rest = blocs.filter(b => !b.horaire);
-      timed.forEach((b, k) => {
-        const s = toMin(b.horaire), nx = timed.slice(k + 1).map(x => toMin(x.horaire)).find(m => m > s);
-        const minutes = Math.max(1, Math.min(24 * 60 - 1 - s, Math.max(15, Math.min(60, nx ? nx - s : 60))));   // 15 min à 1 h, jamais après 23:59
-        out.set('b:' + b.id, mk({ key: 'b:' + b.id, title: b.titre || (titleOnly() ? '' : clip(b.texte.split('\n')[0], 80)) || 'Bloc', date: d.date, time: b.horaire, minutes, desc: D(b.texte), url }));
-      });
-      if (d.subtitle || rest.length) {
-        const lines = rest.map(b => '• ' + (titleOnly() ? b.titre || 'Bloc' : [b.titre, (b.texte || '').trim()].filter(Boolean).join('\n   ')));
-        out.set('d:' + d.date, mk({ key: 'd:' + d.date, title: '📅 ' + (d.subtitle || 'Ma journée'), date: d.date, desc: lines.join('\n'), url }));
-      }
+      if (n.cal) out.set('n:' + n.id, mk({ key: 'n:' + n.id, title: noteTitle(n), date: n.cal, time: n.calTime, desc: titleOnly() ? '' : noteBody(n), url: linkNote(n.id) }));
     }
     return out;
   }
@@ -206,7 +183,7 @@ const Gcal = (() => {
       <form class="form"><label>Date<input type="date" name="d" value="${esc(o.cur.cal || todayISO())}" required></label>
         <label>Heure (facultative — sinon « toute la journée »)<input type="time" name="t" value="${esc(o.cur.calTime || '')}"></label>
         ${contentToggle()}
-        <p class="meta">${configured() ? 'L’événement contiendra un lien qui rouvre cet élément dans AppliMémo.' : 'Google Agenda n’est pas encore relié (⚙︎ Préférences) : la date est enregistrée et sera envoyée après la connexion.'}</p>
+        <p class="meta">${configured() ? 'L’événement contiendra un lien qui rouvre cette note dans AppliMémo.' : 'Google Agenda n’est pas encore relié (⚙︎ Préférences) : la date est enregistrée et sera envoyée après la connexion.'}</p>
         <div class="btn-list"><button class="btn-gold" type="submit">${has ? 'Mettre à jour' : 'Ajouter'} dans Google Agenda</button>
           ${has ? '<button type="button" class="btn-red" data-clear>Retirer de l’agenda</button>' : ''}
           <button type="button" data-link>🔗 Copier le lien AppliMémo</button><button type="button" data-no>Annuler</button></div></form>`, c => {
@@ -218,47 +195,21 @@ const Gcal = (() => {
       if (cl) cl.onclick = () => { o.clear(); closeSheet(); if (connected()) pushNow('Retiré de Google Agenda ✓'); else toast('Retiré (l’événement sera supprimé à la prochaine connexion).'); };
     });
   }
-  function taskSheet(e, after) {
-    const t = e.t;
-    dateSheet({ title: 'Tâche dans Google Agenda', cur: t, url: linkNote(e.n.id),
-      set: (d, h) => { t.cal = d; if (h) t.calTime = h; else delete t.calTime; touch(e.n); save(); after && after(); },
-      clear: () => { delete t.cal; delete t.calTime; touch(e.n); save(); after && after(); } });
-  }
   function noteSheet(n, after) {
-    dateSheet({ title: n.type === 'todo' ? 'Note À faire dans Google Agenda' : 'Mémo dans Google Agenda', cur: n, url: linkNote(n.id),
+    dateSheet({ title: 'Note dans Google Agenda', cur: n, url: linkNote(n.id),
       set: (d, h) => { n.cal = d; if (h) n.calTime = h; else delete n.calTime; touch(n); save(); after && after(); },
       clear: () => { delete n.cal; delete n.calTime; touch(n); save(); after && after(); } });
   }
-  function daySheet(d, after) {
-    preload();
-    const on = !!d.cal, timed = blocsOf(d).filter(b => b.horaire).length;
-    openSheet(`<h3>📆 Journée dans Google Agenda</h3>
-      <p>${esc(longDate(d.date))}</p>
-      <p class="meta">Chaque bloc avec un <b>horaire</b> devient un événement horaire (${timed} actuellement) ; le sous-titre et les blocs sans horaire forment un événement « toute la journée ». Les modifications faites ensuite dans l’app sont renvoyées automatiquement tant que tu es connecté.</p>
-      ${contentToggle()}
-      ${configured() ? '' : '<p class="meta">Google Agenda n’est pas encore relié (⚙︎ Préférences) : le choix est enregistré et sera envoyé après la connexion.</p>'}
-      <div class="btn-list"><button class="btn-gold" data-on>${on ? 'Renvoyer maintenant' : 'Envoyer cette journée'} dans Google Agenda</button>
-        ${on ? '<button class="btn-red" data-off>Retirer cette journée de l’agenda</button>' : ''}
-        <button data-link>🔗 Copier le lien de la journée</button><button data-no>Fermer</button></div>`, c => {
-      bindContent(c);
-      $('[data-no]', c).onclick = closeSheet;
-      $('[data-link]', c).onclick = () => copyLink(linkDay(d.date));
-      $('[data-on]', c).onclick = () => { d.cal = true; touch(d); save(); closeSheet(); after && after(); pushNow(); };
-      const off = $('[data-off]', c);
-      if (off) off.onclick = () => { delete d.cal; touch(d); save(); closeSheet(); after && after(); if (connected()) pushNow('Journée retirée de Google Agenda ✓'); else toast('Retirée (les événements seront supprimés à la prochaine connexion).'); };
-    });
-  }
-
   /* ---------- Carte des Préférences ---------- */
   const statusText = () => connected() ? `Connecté ✓${lastSync ? ' · dernière synchro ' + new Date(lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''}${lastError ? ' · ⚠ ' + lastError : ''}`
     : `Non connecté (la connexion dure ~1 h, un clic suffit pour la renouveler).${lastError ? ' ⚠ ' + lastError : ''}`;
   function settingsCard() {
     return `<div class="card"><h3>📆 Google Agenda</h3>
-      <p class="meta">Facultatif. Envoie une journée, une tâche datée ou un mémo daté dans ton agenda ; chaque événement contient un lien qui rouvre l’élément dans l’app. Aucune donnée ne part tant que tu n’es pas connecté.</p>
+      <p class="meta">Facultatif. Envoie une note dans ton agenda à la date de ton choix ; l’événement contient un lien qui rouvre la note dans l’app. Aucune donnée ne part tant que tu n’es pas connecté.</p>
       <label>Adresse Gmail <input id="g-mail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="prenom.nom@gmail.com" value="${esc(prefs.gmail)}"></label>
       <label style="display:block;margin-top:8px">Agenda cible <input id="g-cal" autocapitalize="off" placeholder="primary (agenda principal)" value="${esc(prefs.gCal === 'primary' ? '' : prefs.gCal)}"></label>
       <label class="row" style="margin-top:10px;align-items:flex-start"><input type="checkbox" id="g-title" style="width:22px;flex:none;margin-top:2px" ${titleOnly() ? 'checked' : ''}>
-        <span class="grow"><b>Titre seulement</b> <span class="meta">(recommandé) — n’envoie à Google que le titre, la date et le lien, jamais le texte des tâches, blocs ou mémos. Pourquoi : l’agenda n’est pas chiffré, Google peut le lire, et il est visible de toute personne ou appli ayant accès à ton agenda (partage, rappels sur écran verrouillé…). Décoche pour envoyer aussi le texte.</span></span></label>
+        <span class="grow"><b>Titre seulement</b> <span class="meta">(recommandé) — n’envoie à Google que le titre, la date et le lien, jamais le texte des notes. Pourquoi : l’agenda n’est pas chiffré, Google peut le lire, et il est visible de toute personne ou appli ayant accès à ton agenda (partage, rappels sur écran verrouillé…). Décoche pour envoyer aussi le texte.</span></span></label>
       <p class="meta" style="margin-top:8px">Origine de cette page vue par Google : <code>${esc(location.origin)}</code> — elle doit figurer à l’identique dans les « Origines JavaScript autorisées » du client Google.</p>
       <p class="meta" id="g-status" style="margin-top:8px">${esc(statusText())}</p>
       <div class="btn-list"><button id="g-connect" class="btn-gold">Se connecter à Google</button><button id="g-sync">⟳ Synchroniser maintenant</button><button id="g-out">Se déconnecter</button></div>
@@ -292,5 +243,5 @@ const Gcal = (() => {
     $('#g-out', root).onclick = () => { disconnect(); st(); toast('Déconnecté de Google.'); };
   }
 
-  return { configured, connected, desired, evId, linkNote, linkDay, dateSheet, taskSheet, noteSheet, daySheet, settingsCard, bindSettings, syncAll, preload, ensure };
+  return { configured, connected, desired, evId, linkNote, noteSheet, settingsCard, bindSettings, syncAll, preload, ensure };
 })();

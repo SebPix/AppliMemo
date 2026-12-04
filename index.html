@@ -26,26 +26,14 @@
           </svg></span>
         <span id="top-ico" class="top-ico" aria-hidden="true" hidden></span>
       </button>
-      <h1 id="view-title" role="button" tabindex="0" aria-label="Replier ou déplier l’en-tête">MA
-        JOURNÉE</h1>
+      <h1 id="view-title" role="button" tabindex="0" aria-label="Boutons de la page">APPLI MEMO</h1>
       <span id="save-state" class="save-state" aria-live="polite"></span>
-      <button id="btn-home" class="icon-btn home" aria-label="Accueil" title="Accueil"><svg viewBox="0 0 22 22"
-          aria-hidden="true">
-          <rect x="1.5" y="2" width="19" height="2.8" rx="1.4" />
-          <rect x="1.5" y="7.4" width="19" height="2.8" rx="1.4" />
-          <rect x="1.5" y="12.8" width="19" height="2.8" rx="1.4" />
-          <rect x="1.5" y="18.2" width="19" height="2.8" rx="1.4" />
-        </svg></button>
     </div>
     <div id="top-sub" class="top-sub" hidden></div>
-    <div class="top-row2">
-      <div id="top-actions" class="top-actions" hidden></div>
-    </div>
     <div id="fmt-strip" class="fmt-strip" hidden>
       <div id="fmt-bar" class="fmt-host"></div>
     </div>
     <div id="filter-rows" class="filter-rows" hidden></div>
-    <div id="day-strip" class="day-strip" hidden></div>
     <div id="fmt-pop" class="fmt-pop" hidden></div>
     <div id="bar-pop" class="bar-pop" hidden>
       <div class="bar-pop-card" role="dialog" aria-label="Boutons de la page">
@@ -58,12 +46,16 @@
   <main id="app"></main>
 
   <nav class="tabbar" id="tabbar">
-    <button id="tab-add" class="tab-plus" aria-label="Créer"><span>＋</span>Créer</button>
-    <button data-view="journee"><span>📅</span>Journées</button>
-    <button data-view="afaire"><span>👁️</span>À faire</button>
-    <button data-view="checklists"><span>☑️</span>Listes</button>
+    <button data-view="menu"><span class="menu-ico"><svg viewBox="0 0 22 22" aria-hidden="true">
+          <rect x="1.5" y="2" width="19" height="2.8" rx="1.4" />
+          <rect x="1.5" y="7.4" width="19" height="2.8" rx="1.4" />
+          <rect x="1.5" y="12.8" width="19" height="2.8" rx="1.4" />
+          <rect x="1.5" y="18.2" width="19" height="2.8" rx="1.4" />
+        </svg></span>Menu</button>
+    <button data-view="classeurs"><span>🗂️</span>Classeurs</button>
     <button data-view="memos"><span>📝</span>Mémos</button>
     <button data-view="biblio"><span>📚</span>Bibliothèque</button>
+    <button id="tab-add" class="tab-plus" aria-label="Créer"><span>＋</span>Créer</button>
   </nav>
 
   <div id="print-root"></div>
@@ -73,16 +65,25 @@
   <div id="toast" class="toast" hidden></div>
   <input type="file" id="file-import" accept="application/json,.json" hidden>
 
+  <!-- données -->
   <script src="core.js"></script>
   <script src="config.js"></script>
   <script src="sync-core.js"></script>
   <script src="vault.js"></script>
+  <!-- socle -->
   <script src="app.js"></script>
+  <script src="duree.js"></script>
   <script src="rich.js"></script>
-  <script src="journee.js"></script>
-  <script src="lists.js"></script>
-  <script src="notes.js"></script>
+  <!-- mémos -->
+  <script src="checklist.js"></script>
+  <script src="liste.js"></script>
+  <script src="fiches.js"></script>
+  <script src="coffre.js"></script>
   <script src="voice.js"></script>
+  <script src="notes.js"></script>
+  <script src="lists.js"></script>
+  <script src="classeurs.js"></script>
+  <!-- autres pages et services -->
   <script src="quickadd.js"></script>
   <script src="library.js"></script>
   <script src="gcal.js"></script>
