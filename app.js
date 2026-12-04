@@ -127,12 +127,18 @@ function cycleKeep(x, after) {
 /** Efface (pierre tombale, contenu vidé) tout ce qui a dépassé sa durée d'archivage. Renvoie le nombre d'éléments. */
 function purgeExpired(t = Date.now()) {
   let n = 0;
-  for (const d of Object.values(state.days)) if (!dayIsEmpty(d) && isExpired(d, t)) { wipeDay(d); n++; }
-  for (const x of live(state.todos)) if (isExpired(x, t)) { wipeTodo(x); n++; }
-  for (const x of live(state.notes)) if (isExpired(x, t) || (x.eph && t > x.eph)) { wipeNote(x); n++; }   // éphémère : 24 h après sa création, sauf si conservée
-  for (const x of live(state.lists)) if (isExpired(x, t)) { wipeList(x); n++; }
+  for (const d of Object.values(state.days)) if (!dayIsEmpty(d) && isExpired(d, t)) { expire(d, wipeDay); n++; }
+  for (const x of live(state.todos)) if (isExpired(x, t)) { expire(x, wipeTodo); n++; }
+  for (const x of live(state.notes)) if (isExpired(x, t) || (x.eph && t > x.eph)) { expire(x, wipeNote); n++; }   // éphémère : 24 h après sa création, sauf si conservée
+  for (const x of live(state.lists)) if (isExpired(x, t)) { expire(x, wipeList); n++; }
   if (n) save();
   return n;
+}
+/** Effacement automatique : daté juste après la dernière modification CONNUE (et non « maintenant »),
+ *  pour qu'une modification faite entre-temps sur un autre appareil l'emporte à la synchronisation. */
+function expire(x, wipe) {
+  const at = lastActivity(x) + 1, wiped = x.blocs ? [x, ...live(x.blocs)] : [x];
+  wipe(x); wiped.forEach(y => (y.updatedAt = at));
 }
 function wipeDay(d) { live(d.blocs).forEach(b => { b.titre = ''; b.texte = ''; delete b.html; kill(b); }); d.subtitle = ''; touch(d); }
 const wipeTodo = x => { x.text = ''; x.note = ''; delete x.noteHtml; kill(x); };
@@ -269,7 +275,7 @@ function promptSheet(title, { label = '', value = '', okLabel = 'OK', type = 'te
 const VIEWS = {};            // rempli par les fichiers de vues : VIEWS[nom] = (app, params) => …
 let renderTok = 0;           // invalide les rendus asynchrones périmés
 let navCount = 0;            // nombre de navigations depuis le chargement (pour le bouton retour)
-const APP_VERSION = '1.1.6';
+const APP_VERSION = '1.1.7';
 const TITLES = { menu: `APPLI MEMO / version N° ${APP_VERSION}`, journee: 'JOURNÉES / PLANNING', afaire: 'À FAIRE', checklists: 'LISTES', memos: 'MÉMOS', biblio: 'BIBLIOTHÈQUE', reglages: 'PRÉFÉRENCES' };
 
 function parseRoute() {

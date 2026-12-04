@@ -13,6 +13,21 @@ Barre du bas : **Journée · À faire · Check-listes · Mémos · Bibliothèque
 - *Mémos* : divers, mots de passe (coffre chiffré ; une **indication** obligatoire à la création, lisible coffre verrouillé via le bouton 💡 Indice, modifiable dans Préférences — elle est en clair, donc jamais le mot de passe lui-même), anniversaires, web, mails, lieux, photos (Bunny), **mémos vocaux** (enregistrement au micro ; les sons restent dans IndexedDB sur l’appareil, ils ne sont pas dans les exports JSON).
 - *Bibliothèque* : arborescence de tout le contenu, recherche plein texte et `#thèmes`.
 
+## Synchronisation entre appareils (Firebase, facultative)
+Préférences → **🔄 Synchronisation entre appareils** : adresse e-mail et mot de passe du compte. Sans connexion, rien n'est chargé ni envoyé.
+- **Local d'abord** : l'appli fonctionne hors ligne ; les changements partent au retour du réseau. Voir `sync.js` (Firebase, écran) et `sync-core.js` (fusion, sans dépendance).
+- **Synchronisé** : journées, à faire, listes, mémos, versions et listes types, coffre (toujours chiffré), Planning, notes Améliorations, thématiques, durées par niveau. **Non synchronisé** : sons des mémos vocaux, préférences de l'appareil (thème, verrouillage, Bunny, Google).
+- **Conflits** : chaque élément est envoyé séparément, la version la plus récente gagne (bloc par bloc dans une journée). Deux appareils qui modifient le **même** mémo en même temps : seule la dernière version reste. Améliorations : les deux textes sont mis à la suite.
+- **Deux coffres créés séparément** : la synchro se met en pause ; Préférences → « Réunir les coffres » (les deux mots de passe sont demandés).
+- Une nouveauté reçue pendant une saisie ou une fenêtre ouverte ne s'affiche qu'ensuite. L'effacement automatique attend d'avoir reçu les nouveautés (hors ligne, un appareil synchronisé n'efface donc rien).
+- Suppressions, « Tout effacer » et import « Remplacer » **s'appliquent à tous les appareils**. Se déconnecter laisse les données sur l'appareil.
+- Hors coffre, les données sont lisibles par l'hébergeur (Google). Garder des exports JSON de temps en temps.
+
+### Configuration du projet Firebase
+1. Authentication : activer *Adresse e-mail / Mot de passe*, créer le compte, puis désactiver la création de comptes (*Settings → User actions*).
+2. Firestore Database : base en mode production ; onglet *Règles* : coller [`firestore.rules`](firestore.rules) (UID du compte), *Publier*.
+3. Paramètres du projet → application Web : recopier `firebaseConfig` dans [`config.js`](config.js) (valeurs publiques, pas des secrets).
+
 ## Export / import JSON
 Le fichier contient l'état (journées, à faire, mémos, check-listes, coffre) **et une section `local`** : notes **Améliorations** (par page + interrupteur), **Planning** (dates + nom), durées d'archivage par niveau, liste des thématiques. Export d'une sélection : seules les notes Améliorations des pages cochées. À l'import, « Fusionner » garde les notes locales (une note différente sur la même page est ajoutée à la suite), « Remplacer » les écrase. Hors export : préférences propres à l'appareil (thème, verrouillage, Bunny, Google), mémos vocaux (IndexedDB).
 
@@ -38,8 +53,8 @@ Chaque journée, note, check-liste, tâche et version a une durée d'archivage, 
 
 ## Fonctionnement
 - HTML/CSS/JS purs, **aucune étape de build**, aucune dépendance.
-- Les données restent **sur l'appareil** (localStorage). Sauvegarde et synchronisation entre appareils :
-  menu ☰ → *Exporter* / *Importer* (`.json`). L'import **fusionne** : la version la plus récente de chaque élément gagne.
+- Les données sont **sur l'appareil** (localStorage), et en copie dans Firestore si la synchronisation est activée. Sauvegarde :
+  Préférences → *Exporter* / *Importer* (`.json`). L'import **fusionne** : la version la plus récente de chaque élément gagne.
 - Chaque élément a un `id`, un `updatedAt` et, s'il est supprimé, un `deletedAt` (voir `core.js`).
 
 ## Lancer en local
@@ -48,7 +63,8 @@ python3 -m http.server 8000     # puis http://localhost:8000
 node tests/core.test.js         # tests de migration / fusion / annulation
 node tests/vault.test.js        # tests du chiffrement du coffre
 node tests/gcal.test.js         # événements Google Agenda (identifiants, horaires, liens)
-# tests d'interface : ouvrir http://localhost:8000/tests/ui.html et tests/gcal-ui.html (résultats affichés sur la page)
+node tests/sync.test.js         # fusion entre appareils (synchronisation)
+# tests d'interface : ouvrir http://localhost:8000/tests/ui.html, tests/gcal-ui.html et tests/sync-ui.html (résultats affichés sur la page)
 ```
 
 ## Publier sur GitHub Pages
@@ -65,4 +81,4 @@ Modifier `CACHE` dans `sw.js` (`applimemo-vN` → `vN+1`…) à chaque publicati
 Safari → Partager → *Sur l'écran d'accueil*.
 
 ## À venir
-Synchronisation optionnelle via Supabase, sur invitation (code d'invitation + approbation manuelle).
+Ouvrir la synchronisation à d'autres personnes, sur invitation.

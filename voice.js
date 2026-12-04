@@ -104,6 +104,7 @@ function bodyVoice(box, n, refreshTags) {
 
 /** Nettoyage (au démarrage) : sons qui n'appartiennent plus à aucun mémo vocal (supprimé depuis plus de 30 jours, expiré, remplacé). */
 async function cleanAudio() {
+  if (Sync.enabled()) return;   // synchronisé : une liste reçue en retard ne doit pas faire détruire un son, qui n'existe que sur cet appareil
   try {
     const keep = new Set(), limit = Date.now() - 30 * 86400000;
     for (const n of state.notes) if (n.type === 'voice' && (!n.deletedAt || n.deletedAt > limit)) n.data.items.forEach(i => keep.add(i.id));

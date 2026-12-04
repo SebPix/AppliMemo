@@ -163,7 +163,8 @@ $('#file-import').onchange = async e => {
         const a = b.dataset.a; closeSheet(); if (a === 'no') return;
         withUndo(a === 'merge' ? 'Sauvegarde fusionnée' : 'Sauvegarde importée', () => {
           const cur = state.current;
-          state = a === 'merge' ? Core.merge(state, incoming, cur) : incoming;
+          // synchronisé : « remplacer » doit dater les changements et marquer les suppressions, sinon le serveur rétablirait tout
+          state = a === 'merge' ? Core.merge(state, incoming, cur) : Sync.enabled() ? Core.restoreFrom(incoming, state, now()) : incoming;
           state.current = cur; importExtras(data.local, a === 'merge'); lockVault(true); render();
         });
       }));
@@ -174,7 +175,7 @@ $('#file-import').onchange = async e => {
 /* ===================== Mise à jour de l'appli =====================
  * L'appli est servie « cache d'abord » par le service worker (sw.js) : une nouvelle version n'apparaît qu'après un relancement,
  * et un iPhone peut rester bloqué sur l'ancienne. « Forcer » : recharge chaque fichier depuis le serveur (en contournant le cache
- * HTTP), désinscrit le service worker, vide ses caches, puis recharge l'appli. Les données (localStorage, IndexedDB) ne sont pas touchées. */
+ * HTTP), désinscrit le service worker de l'appli, vide ses caches (pas ceux des autres applis de la même adresse), puis recharge l'appli. Les données (localStorage, IndexedDB) ne sont pas touchées. */
 async function onlineVersion() {
   const r = await fetch('app.js?v=' + Date.now(), { cache: 'no-store' });
   if (!r.ok) throw new Error('http ' + r.status);
@@ -196,8 +197,9 @@ async function forceUpdate(setMsg) {
     const res = await Promise.all(files.map(f => fetch(f, { cache: 'reload' }).then(r => r.ok).catch(() => false)));
     if (!res.some(Boolean)) throw new Error('hors ligne');
     setMsg('Nettoyage…');
-    if ('serviceWorker' in navigator) (await navigator.serviceWorker.getRegistrations()).forEach(r => r.unregister());
-    if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+    // seulement ce qui appartient à AppliMémo : d'autres applis partagent la même adresse (sebpix.github.io)
+    if ('serviceWorker' in navigator) { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.unregister(); }
+    if (window.caches) await Promise.all((await caches.keys()).filter(k => k.startsWith('applimemo')).map(k => caches.delete(k)));
     setMsg('Rechargement…');
     location.replace(location.pathname + '?maj=' + Date.now() + (location.hash || ''));
   } catch (e) { setMsg('Impossible : vérifie ta connexion internet, puis réessaie.'); }
@@ -290,12 +292,10 @@ VIEWS.reglages = app => {
       <div class="btn-list"><button id="p-upd-chk">Vérifier la version en ligne</button><button class="btn-gold" id="p-upd-force">Forcer la mise à jour</button></div>
       <p class="meta" id="p-upd-msg" role="status"></p></div>
 
-    <div class="card"><h3>👤 Compte</h3>
-      <p class="meta">La connexion et la synchronisation automatique entre appareils arriveront plus tard, sur invitation.</p>
-      <button disabled>Se connecter (bientôt)</button></div>
+    ${Sync.card()}
 
     <div class="card"><h3>⚠️ Zone sensible</h3><button class="btn-red" id="p-wipe">Tout effacer</button></div>
-    <p class="meta" style="text-align:center">AppliMémo ${APP_VERSION} · données stockées sur cet appareil</p>`;
+    <p class="meta" style="text-align:center">AppliMémo ${APP_VERSION} · données ${Sync.enabled() ? 'synchronisées avec ton compte' : 'stockées sur cet appareil'}</p>`;
   $('#p-theme').value = prefs.theme; $('#p-theme').onchange = e => { prefs.theme = e.target.value; savePrefs(); };
   $('#p-lock').value = String(prefs.lockMin); $('#p-lock').onchange = e => { prefs.lockMin = +e.target.value; savePrefs(); armLock(); };
   $$('[data-ld]').forEach(i => (i.onchange = () => {
@@ -319,6 +319,7 @@ VIEWS.reglages = app => {
     prefs.bunny = u.replace(/\/+$/, ''); e.target.value = prefs.bunny; savePrefs(); toast('Adresse Bunny enregistrée ✓');
   };
   Gcal.bindSettings(app);
+  Sync.bind();
   const updMsg = t => { $('#p-upd-msg').textContent = t; };
   $('#p-upd-chk').onclick = async () => {
     updMsg('Vérification…');
@@ -328,7 +329,7 @@ VIEWS.reglages = app => {
     } catch (e) { updMsg('Impossible de joindre le serveur (hors ligne ?).'); }
   };
   $('#p-upd-force').onclick = () => confirmSheet('Retélécharger l’appli et la recharger ? Tes données sont conservées.', 'Mettre à jour', () => forceUpdate(updMsg));
-  $('#p-wipe').onclick = () => confirmSheet('Tout effacer (journées, tâches, mémos, coffre) ?', 'Tout effacer', () => withUndo('Données effacées', () => {
+  $('#p-wipe').onclick = () => confirmSheet(`Tout effacer (journées, tâches, mémos, coffre)${Sync.enabled() ? ' SUR TOUS TES APPAREILS synchronisés' : ''} ?`, 'Tout effacer', () => withUndo('Données effacées', () => {
     live(state.todos).forEach(kill); liveNotes().forEach(kill);
     Object.values(state.days).forEach(d => { live(d.blocs).forEach(kill); d.subtitle = ''; touch(d); });
     state.vault = null; lockVault(true); nav('#/journee');

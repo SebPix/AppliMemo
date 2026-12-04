@@ -361,7 +361,7 @@ function bodyChecklist(box, n) {
       $('input[type=checkbox]', el).onchange = e => { it.done = e.target.checked; touch(n); save(); draw(); };
       $('.cl-t', el).onclick = () => linePop(it, {
         onEdit: v => { it.t = v; touch(n); save(); draw(); },
-        onDelete: () => withUndo('Ligne supprimée', () => { items.splice(items.indexOf(it), 1); draw(); }),
+        onDelete: () => withUndo('Ligne supprimée', () => { items.splice(items.indexOf(it), 1); touch(n); draw(); }),
       });
     });
     // blocs de texte : déployés par défaut (la fenêtre s'étire à chaque retour à la ligne) ; flèche = replier (première ligne seulement) / déplier.
@@ -377,7 +377,7 @@ function bodyChecklist(box, n) {
       ck.onchange = () => { it.done = ck.checked; el.classList.toggle('done', it.done); touch(n); save(); draw(); };
       $('[data-tg]', el).onclick = () => { closedBlk.has(it.id) ? closedBlk.delete(it.id) : closedBlk.add(it.id); draw(); if (!closedBlk.has(it.id)) { const t2 = $(`.cl-row[data-id="${it.id}"] textarea`, box); t2.focus(); } };
       const del = $('[data-bdel]', el);
-      if (del) del.onclick = () => withUndo('Bloc supprimé', () => { items.splice(items.indexOf(it), 1); draw(); });
+      if (del) del.onclick = () => withUndo('Bloc supprimé', () => { items.splice(items.indexOf(it), 1); touch(n); draw(); });
     });
     // clic sur une ligne vide : un bloc de texte pleine largeur est créé (à la suite), les autres éléments se réagencent
     $$('[data-empty]', box).forEach(el => (el.onclick = () => {

@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// Règles de sécurité Firestore — à coller dans la console Firebase
+// (Firestore Database > Règles), puis « Publier ».
+// Seul le compte ci-dessous peut lire ou écrire ses données ; tout le reste est interdit.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == uid
+        && uid == 'b1lazQblkjhhoL7vsTMQI9aZt673';
+    }
+  }
+}
