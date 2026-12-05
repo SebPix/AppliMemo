@@ -5,7 +5,7 @@
 let libQuery = '';
 let libSelect = false;
 const libSel = new Set();                                   // clés : 'n:<id>'
-const libOpen = new Set(['binders', 'memos', 'themes']);
+const libOpen = new Set(['binders', 'coffres', 'memos', 'themes']);
 
 /* ---------- Index de tout le contenu ---------- */
 function buildIndex() {
@@ -49,7 +49,7 @@ function runSearch(E, q) {
 /** Couleur d'une ligne ou d'une rubrique : vert pour les check-listes et les listes, orange pour les autres mémos. */
 const sectClass = type => (isListType(type) ? 's-listes' : 's-memos');
 const row = (e, snip, inBinder) => {
-  const inner = `<span>${e.icon}</span><span class="grow"><strong>${esc(e.title)}</strong>${binderLabels(e.note, inBinder)}${snip ? `<div class="meta">${esc(snip)}</div>` : ''}</span><span class="meta">${esc(e.meta || '')}</span>`;
+  const inner = `<span>${e.icon}</span><span class="grow"><strong>${esc(e.title)}</strong>${binderLabels(e.note, inBinder)}${snip ? `<div class="meta">${esc(snip)}</div>` : ''}</span><span class="meta">${esc(e.meta || '')}</span>${lockBadge(e.note)}`;
   return libSelect
     ? `<label class="lrow item ${e.cls} ${sectClass(e.type)}"><input type="checkbox" data-sel="${e.key}" ${libSel.has(e.key) ? 'checked' : ''}> ${inner}</label>`
     : `<a class="lrow item ${e.cls} ${sectClass(e.type)}" href="${e.href}">${inner}</a>`;
@@ -85,8 +85,9 @@ function drawLibrary() {
     const unfiled = section('binder:' + UNFILED, '📄', 'Non classé', loose.length, loose.map(e => row(e, '', UNFILED)).join('') || '<p class="empty small">Vide.</p>', loose.map(e => e.key));
     body.innerHTML = [
       section('binders', '🗂️', 'Classeurs', binders.length, childrenOf('').map(folder).join('') + unfiled, null, 's-classeurs'),
-      section('memos', '🧾', 'Par type', E.length, MEMO_CATS.map(t => {
-        const l = E.filter(e => catOf(e.type) === t);
+      coffresSection(E),
+      section('memos', '🧾', 'Par type', E.length, MEMO_CATS.filter(t => t !== 'password').map(t => {
+        const l = E.filter(e => inCat(e.note, t));
         return section('type:' + t, TYPE_META[t].icon, TYPE_META[t].label, l.length, l.length ? l.map(e => row(e)).join('') : '<p class="empty small">Vide.</p>', l.map(e => e.key));
       }).join(''), E.map(e => e.key), 's-memos'),
       section('themes', '#', 'Thèmes', tags.length, tags.length ? `<div class="tags" style="padding:6px 10px">${tags.map(t =>
@@ -103,6 +104,14 @@ function drawLibrary() {
     e.preventDefault(); const keys = b.dataset.all.split(',');
     const all = keys.every(k => libSel.has(k)); keys.forEach(k => (all ? libSel.delete(k) : libSel.add(k))); drawLibrary(); drawSelBar();
   }));
+}
+/** Rubrique « Coffres-forts » de la Bibliothèque : les documents protégés (seuls ou par coffre) et l'accès à « Mes mots de passe ». */
+function coffresSection(E) {
+  const docs = E.filter(e => e.note.lock);
+  const folder = c => { const mine = docs.filter(e => coffreOf(e.note) === c); return section('coffre:' + c.id, '🔒', c.name, mine.length, mine.map(e => row(e)).join('') || '<p class="empty small">Vide.</p>', mine.map(e => e.key)); };
+  const alone = docs.filter(e => !coffreOf(e.note));
+  const perso = libSelect ? '' : '<a class="lrow item" href="#/mdp"><span>🔑</span><span class="grow"><strong>Mes mots de passe</strong></span><span class="meta">›</span></a>';
+  return section('coffres', '🔐', 'Coffres-forts', docs.length, perso + alone.map(e => row(e)).join('') + coffres().map(folder).join(''), docs.map(e => e.key));
 }
 function drawSelBar() {
   const bar = $('#sel-bar'); if (!bar) return;
@@ -236,6 +245,6 @@ VIEWS.tag = (app, r) => {
   res.forEach(e => { if (!groups.has(e.kind)) groups.set(e.kind, []); groups.get(e.kind).push(e); });
   app.innerHTML = res.length ? `<div class="meta" style="margin:0 4px 6px">${res.length} page${res.length > 1 ? 's' : ''} contiennent <strong>#${esc(tag.label)}</strong></div>
     ${[...groups].map(([k, list]) => `<div class="h2">${esc(k)}</div>${list.map(e => `<a class="lrow item" href="${e.href}"><span>${e.icon}</span>
-      <span class="grow"><strong>${esc(e.title)}</strong><div class="meta">${esc(snippet(e, [], [r.key]))}</div></span></a>`).join('')}`).join('')}`
+      <span class="grow"><strong>${esc(e.title)}</strong><div class="meta">${esc(snippet(e, [], [r.key]))}</div></span>${lockBadge(e.note)}</a>`).join('')}`).join('')}`
     : '<p class="empty">Plus aucune note ne contient ce thème.</p>';
 };

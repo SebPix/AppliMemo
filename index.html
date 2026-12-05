@@ -31,7 +31,26 @@
     </div>
     <div id="top-sub" class="top-sub" hidden></div>
     <div id="fmt-strip" class="fmt-strip" hidden>
-      <div id="fmt-bar" class="fmt-host"></div>
+      <div class="fmt-head">
+        <button type="button" id="ft-fmt" class="fmt-tab tab-fmt" aria-controls="fmt-bar">Mise en forme<i
+            aria-hidden="true"></i></button>
+        <button type="button" id="ft-add" class="fmt-tab tab-aj" aria-controls="add-bar">Ajouts<i
+            aria-hidden="true"></i></button>
+        <div id="hist" class="hist">
+          <button type="button" id="h-undo" aria-label="Annuler" title="Annuler" disabled><svg viewBox="0 0 24 24"
+              aria-hidden="true">
+              <path d="M4 4v6h6" />
+              <path d="M4.6 10a8 8 0 1 1 .6 6" />
+            </svg></button>
+          <button type="button" id="h-redo" aria-label="Rétablir" title="Rétablir" disabled><svg viewBox="0 0 24 24"
+              aria-hidden="true">
+              <path d="M20 4v6h-6" />
+              <path d="M19.4 10a8 8 0 1 0-.6 6" />
+            </svg></button>
+        </div>
+      </div>
+      <div id="fmt-bar" class="fmt-host g-fmt"></div>
+      <div id="add-bar" class="fmt-host g-add"></div>
     </div>
     <div id="filter-rows" class="filter-rows" hidden></div>
     <div id="fmt-pop" class="fmt-pop" hidden></div>
@@ -74,15 +93,19 @@
   <script src="app.js"></script>
   <script src="duree.js"></script>
   <script src="rich.js"></script>
+  <script src="annuler.js"></script>
   <!-- mémos -->
   <script src="checklist.js"></script>
   <script src="liste.js"></script>
   <script src="fiches.js"></script>
   <script src="coffre.js"></script>
+  <script src="mdp.js"></script>
+  <script src="mfa.js"></script>
   <script src="voice.js"></script>
   <script src="notes.js"></script>
   <script src="lists.js"></script>
   <script src="classeurs.js"></script>
+  <script src="ajouts.js"></script>
   <!-- autres pages et services -->
   <script src="quickadd.js"></script>
   <script src="library.js"></script>

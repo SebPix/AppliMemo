@@ -13,17 +13,16 @@ function newNote(type, title, binders = []) {
 function noteText(n) {
   const d = n.data;
   if (n.type === 'divers' || n.type === 'ecritures') return d.text;
-  if (n.type === 'password') return '';
   if (n.type === 'liste') return d.parts.map(p => (p.k === 'cl' ? [p.title, ...p.items.map(i => i.t)] : p.k === 'blk' ? [p.title, p.text] : [p.text]).filter(Boolean).join('\n')).filter(Boolean).join('\n');
   if (n.type === 'voice') return d.items.map(i => [i.titre, i.note].filter(Boolean).join(' ')).join('\n');
   return d.items.map(it => Object.entries(it).filter(([k, v]) => k !== 'id' && k !== 'done' && v !== null && v !== '').map(([, v]) => v).join(' ')).join('\n');
 }
 function noteMeta(n) {
   const d = n.data, ratio = its => `${its.filter(i => i.done).length}/${its.length}`;
+  if (n.lock) return '';   // protégé : le cadenas suffit (voir lockBadge)
   if (n.type === 'checklist') return ratio(clReal(d.items));
   if (n.type === 'liste') { const its = d.parts.filter(p => p.k === 'cl').flatMap(p => clReal(p.items)); return its.length ? ratio(its) : ''; }
   if (n.type === 'divers' || n.type === 'ecritures') return '';   // le nom seulement, pas le début du texte
-  if (n.type === 'password') return '🔒';
   if (n.type === 'voice') return `${d.items.length} enregistrement${d.items.length > 1 ? 's' : ''}`;
   return `${d.items.length} élément${d.items.length > 1 ? 's' : ''}`;
 }
@@ -36,7 +35,7 @@ const titleHTML = t => esc(t).replace(/\s(\d{2}:\d{2})$/, ' <small class="t-hm">
 const ephName = type => { const d = new Date(); return `${TYPE_META[type].one} du ${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 /** Ligne d'une note dans une liste : meta = texte à droite ; under = HTML sous le titre. */
 const noteRow = (n, meta = '', cls = '', { href = '#/note/' + n.id, under = '' } = {}) => `<a class="card item lrow ${keepClass(n)} ${cls}" href="${href}"><span>${n.fav ? '★' : keepOf(n) === 'eph' ? '⏳' : noteIcon(n)}</span>
-  <span class="grow">${titleHTML(noteTitle(n))}${under}</span>${meta ? `<span class="meta">${esc(meta)}</span>` : ''}</a>`;
+  <span class="grow">${titleHTML(noteTitle(n))}${under}</span>${meta ? `<span class="meta">${esc(meta)}</span>` : ''}${lockBadge(n)}</a>`;
 
 function createNoteFlow(type, { eph = false } = {}) {
   const m = TYPE_META[type], divers = type === 'divers', here = currentBinder(), pre = presetBinder(), loose = parseRoute().id === UNFILED;
@@ -65,6 +64,9 @@ function cloneNote(src) {
   state.notes.push(c); return c;
 }
 
+/** Rubrique « Mots de passe » : tout document protégé par mot de passe (il reste aussi dans sa rubrique). */
+const inCat = (n, t) => catOf(n.type) === t || (t === 'password' && !!n.lock);
+
 /* ---------- Accueil Mémos ---------- */
 let mmQ = '';
 VIEWS.memos = app => {
@@ -73,7 +75,7 @@ VIEWS.memos = app => {
   const list = arr => arr.map(n => noteRow(n)).join('');   // favoris et récents : le titre seulement
   app.innerHTML = `
     <div class="tiles">${MEMO_CATS.map(t => `<a class="tile" href="#/memos/type/${t}"><span class="ti">${TYPE_META[t].icon}</span>
-      <strong>${TYPE_META[t].label}</strong><span class="meta">${notes.filter(n => catOf(n.type) === t).length}</span></a>`).join('')}</div>
+      <strong>${TYPE_META[t].label}</strong><span class="meta">${notes.filter(n => inCat(n, t)).length}</span></a>`).join('')}</div>
     ${searchHTML('mm-q', 'Rechercher un mémo…', mmQ)}<div id="mm-res" hidden></div>
     <div id="mm-body">${favs.length ? `<div class="h2">★ Favoris</div>${list(favs)}` : ''}
     ${recents.length ? `<div class="h2">Récents</div>${list(recents)}` : '<p class="empty">Aucun mémo pour l’instant.<br>Choisis un type ci-dessus pour commencer.</p>'}</div>`;
@@ -125,7 +127,7 @@ function notesPage(app, key) {
     $('#pg-cnt', app).textContent = picked.length ? `${picked.length} sélectionné${lists ? 'e' : ''}${picked.length > 1 ? 's' : ''}` : 'Tout sélectionner';
     $$('[data-act]', app).forEach(b => {
       const a = b.dataset.act;
-      b.disabled = a === 'file' || a === 'dup' || a === 'del' ? !picked.length : picked.length !== 1 || ((a === 'save' || a === 'ver') && picked[0].type !== 'checklist');   // archives : check-listes seulement
+      b.disabled = a === 'file' || a === 'dup' || a === 'del' ? !picked.length : picked.length !== 1 || ((a === 'save' || a === 'ver') && (picked[0].type !== 'checklist' || !!picked[0].lock));   // archives : check-listes non protégées
     });
   };
   $('#pg-q', app).oninput = debounce(e => { pageQ[key] = e.target.value; sync(); }, 120);
@@ -158,6 +160,7 @@ function notesPage(app, key) {
 VIEWS.type = (app, r) => {
   const t = r.type;
   if (t === 'divers' || t === 'listes') return notesPage(app, t);
+  if (t === 'password') return coffresPage(app);
   if (!TYPE_META[t] || isListType(t)) return nav(isListType(t) ? '#/memos/type/listes' : '#/memos');
   setTitle(TYPE_META[t].label.toUpperCase());
   const notes = liveNotes().filter(n => n.type === t).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
@@ -168,7 +171,7 @@ VIEWS.type = (app, r) => {
 
 /* ---------- Page d'une note ---------- */
 const favStar = on => `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.9-4.7 4.5 1.2 6.4L12 17.4 6.3 20.5l1.2-6.4L2.8 9.6l6.4-.9z" fill="${on ? '#fff' : 'none'}" stroke="#fff" stroke-width="1" stroke-linejoin="round"/></svg>`;
-const BODY = { checklist: (...a) => bodyChecklist(...a), liste: (...a) => bodyListe(...a), divers: bodyDivers, ecritures: bodyDivers, password: (...a) => bodyPassword(...a), voice: (...a) => bodyVoice(...a) };
+const BODY = { checklist: (...a) => bodyChecklist(...a), liste: (...a) => bodyListe(...a), divers: bodyDivers, ecritures: bodyDivers, voice: (...a) => bodyVoice(...a) };
 
 VIEWS.note = (app, r) => {
   const n = noteById(r.id);
@@ -182,31 +185,33 @@ VIEWS.note = (app, r) => {
   const file = () => fileSheet([n], render);
   $('#n-file', app).onclick = file;
   const keepBtn = $('#n-keep', app); if (keepBtn) keepBtn.onclick = () => keepSheet(n, render);
-  const refreshTags = () => { $('#n-tags').innerHTML = tagChips(n.title + ' ' + noteText(n), 12); };
+  const refreshTags = () => { const el = $('#n-tags'); if (el) el.innerHTML = tagChips(n.title + ' ' + noteText(n), 12); };   // différé : la page a pu changer entre-temps
   refreshTags();
   const rename = () => promptSheet('Renommer', { label: 'Nom', value: n.title || '', okLabel: 'OK' }, v => { n.title = v.trim() || TYPE_META[n.type].def; touch(n); save(); render(); });
   const fav = `<button type="button" id="n-fav" class="title-fav" aria-label="Favori">${favStar(n.fav)}</button>`;
   if (isCL) {
     // check-liste et liste : le nom dans une pastille, à la couleur de la durée de conservation
-    $('#view-title').innerHTML = `<span class="cl-tabic" title="${TYPE_META[n.type].one}">${noteIcon(n)}</span><span class="title-pill cl-pill k-${keepOf(n)}"><span class="cl-pname">${keepOf(n) === 'eph' ? '⏳ ' : ''}${titleHTML(noteTitle(n))}</span></span>${PEN}${fav}`;
-    titleEdit = rename;
+    $('#view-title').innerHTML = `<span class="cl-tabic" title="${TYPE_META[n.type].one}">${noteIcon(n)}</span><span class="title-pill cl-pill k-${keepOf(n)}"><span class="cl-pname">${keepOf(n) === 'eph' ? '⏳ ' : ''}${titleHTML(noteTitle(n))}</span></span>${lockBadge(n)}${fav}`;
+    titleEdit = { name: noteTitle(n), fn: rename };
   } else {
-    setNoteTitle({ icon: noteIcon(n), name: noteTitle(n), sub: n.title ? TYPE_META[n.type].one : '', onEdit: rename, extra: fav });
+    setNoteTitle({ icon: noteIcon(n), name: noteTitle(n), sub: n.title ? TYPE_META[n.type].one : '', onEdit: rename, extra: lockBadge(n) + fav });
   }
   const star = $('#n-fav');
   star.onclick = e => { e.stopPropagation(); n.fav = !n.fav; touch(n); save(); star.innerHTML = favStar(n.fav); };
   // boutons de la page (lucarne : clic sur le titre). Check-listes et listes : renommer / dupliquer / supprimer sont aussi sur la page « Liste ».
   const delNote = () => confirmSheet(`Supprimer « ${noteTitle(n)} » ?`, 'Supprimer', () => { const up = parentHash(r); withUndo('Supprimé', () => kill(n)); nav(r.binder ? up : '#/memos/type/' + catOf(n.type)); });
+  const secured = !!n.lock;
   setActions([
     keepAction(n, render),
     { icon: '📁', label: 'Classeurs', fn: file },
     { icon: n.cal ? '📆✓' : '📆', label: 'Google Agenda', fn: () => Gcal.noteSheet(n, render) },
-    ...(n.type !== 'password' ? [{ icon: '📄', label: 'PDF', fn: () => printKeys(['n:' + n.id]) }] : []),
-    ...(n.type === 'checklist' ? [{ icon: '⭐', label: 'Définir comme type', fn: () => defineTemplate(n) }] : []),
+    ...(!secured ? [{ icon: '📄', label: 'PDF', fn: () => printKeys(['n:' + n.id]) }] : []),
+    ...(n.type === 'checklist' && !n.lock ? [{ icon: '⭐', label: 'Définir comme type', fn: () => defineTemplate(n) }] : []),
     ...(!isCL ? [{ icon: '⧉', label: 'Dupliquer', fn: () => { const c = cloneNote(n); save(); toast('Note dupliquée.'); nav(noteHref(c.id, r.binder)); } }] : []),
+    secured ? { icon: '🔐', label: 'Protection', fn: () => protectionSheet(n) } : { icon: '🔐', label: 'Protéger par mot de passe', fn: () => protectNote(n) },
     { icon: '🗑', label: 'Supprimer', fn: delNote, cls: 'danger' },
   ]);
-  (BODY[n.type] || bodyItems)($('#n-body'), n, refreshTags);
+  (n.lock ? bodyLocked : BODY[n.type] || bodyItems)($('#n-body'), n, refreshTags);
 };
 
 /* ---------- Mémo divers et écriture : un texte mis en forme ---------- */

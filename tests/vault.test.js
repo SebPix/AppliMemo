@@ -13,6 +13,9 @@ const Vault = require('../vault.js');
   assert.equal(await Vault.unlock('mauvais', vault), null);                    // mauvais mot de passe
   const e2 = await Vault.encrypt(key, data); assert.notEqual(e2.iv, enc.iv);   // IV unique
   enc.ct = enc.ct.slice(0, -4) + 'AAAA'; await assert.rejects(Vault.decrypt(key, enc)); // altération détectée
-  const pw = Vault.generate(20); assert.equal(pw.length, 20); assert.notEqual(pw, Vault.generate(20));
+  const son = new Uint8Array([1, 2, 3, 250]), s = await Vault.sealBytes(key, son);
+  assert.deepEqual(new Uint8Array(await Vault.openBytes(key, s.iv, s.ct)), son);   // sons : aller-retour
+  assert.notDeepEqual(new Uint8Array(s.ct).slice(0, 4), son);
+  const g = Vault.generate(20); assert.equal(g.length, 20); assert.notEqual(g, Vault.generate(20));
   console.log('COFFRE OK');
 })();

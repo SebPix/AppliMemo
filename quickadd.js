@@ -11,11 +11,12 @@ function quickAddSheet() {
     ${group('mm', 'Mémos', [item('m-divers', '📝', 'Nouveau Mémo')])}
     ${group('listes', 'Liste', [item('m-checklist', '☑️', 'Check-liste'), item('e-checklist', '⏳', 'Check-liste éphémère'),
       item('m-liste', '🗒️', 'Liste'), item('e-liste', '⏳', 'Liste éphémère'), item('tpl', '📑', 'Check-liste depuis une liste type')])}
-    ${group('memos', 'Autres mémos', MEMO_CATS.filter(t => t !== 'divers' && t !== 'listes').map(t => item('m-' + t, TYPE_META[t].icon, TYPE_META[t].one)))}</div>`, c => {
+    ${group('memos', 'Autres mémos', [item('mdp-new', '🔑', 'Mot de passe personnel'), ...MEMO_CATS.filter(t => t !== 'divers' && t !== 'listes' && t !== 'password').map(t => item('m-' + t, TYPE_META[t].icon, TYPE_META[t].one))])}</div>`, c => {
     $$('[data-qa]', c).forEach(b => (b.onclick = () => {
       const [kind, type] = b.dataset.qa.split('-');
       closeSheet();
       if (kind === 'binder') createBinderFlow();
+      else if (kind === 'mdp') mdpAdd();
       else if (kind === 'tpl') checklistFromTemplate();
       else createNoteFlow(type, { eph: kind === 'e' });
     }));

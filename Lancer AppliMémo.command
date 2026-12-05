@@ -7,7 +7,7 @@ URL="http://localhost:$PORT"
 
 fin() { echo; read -r -n 1 -p "Appuie sur une touche pour fermer."; exit 1; }
 
-if curl -s --max-time 2 "$URL/app.js" | grep -q "APP_VERSION = '1.2.1'"; then
+if curl -s --max-time 2 "$URL/app.js" | grep -q "APP_VERSION = '1.2.2'"; then
   echo "AppliMémo tourne déjà : ouverture de $URL"
   open "$URL"
   exit 0

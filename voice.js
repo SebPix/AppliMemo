@@ -1,8 +1,11 @@
 /* Mémos vocaux : enregistrement au micro (MediaRecorder), sons conservés dans IndexedDB sur l'appareil.
  * La note ne contient que les métadonnées {id, titre, dur, at, mime, note} (voir core.js) ; le son est stocké sous la même clé id.
- * Les sons ne sont PAS dans les exports JSON (trop volumineux) : un mémo importé d'un autre appareil affiche « son absent ». */
+ * Les sons voyagent avec les exports JSON (settings.js) et la synchronisation (sync.js). Hors de l'appareil, un son de document protégé
+ * est chiffré avec son mot de passe ; arrivé sur un autre appareil il reste « scellé » jusqu'à la saisie de ce mot de passe. */
 'use strict';
 
+/** Son scellé (chiffré) : { sealed: true, kid, iv, ct, mime }. */
+const isSealed = r => !!r && r.sealed === true;
 const AudioStore = (() => {
   let dbp;
   const db = () => dbp || (dbp = new Promise((res, rej) => {
@@ -17,9 +20,57 @@ const AudioStore = (() => {
       t.oncomplete = () => res(rq && rq.result); t.onerror = t.onabort = () => rej(t.error);
     });
   };
-  return { put: (id, blob) => tx('readwrite', s => s.put(blob, id)), get: id => tx('readonly', s => s.get(id)),
+  const raw = id => tx('readonly', s => s.get(id));
+  return { put: (id, v) => tx('readwrite', s => s.put(v, id)), raw, get: id => raw(id).then(r => (isSealed(r) ? undefined : r)),   // get : seulement un son lisible
     del: id => tx('readwrite', s => s.delete(id)), keys: () => tx('readonly', s => s.getAllKeys()) };
 })();
+
+/* ---------- Sons hors de l'appareil (export, synchronisation) ---------- */
+/** Sons utilisés par ces notes : Map id → empreinte du mot de passe qui doit le chiffrer ('' : il sert dans un document non protégé). */
+function soundIndex(notes = liveNotes()) {
+  const m = new Map();
+  for (const n of notes) for (const id of Core.audioIds(n)) if (!m.has(id) || !n.lock) m.set(id, n.lock ? kidOf(n) : '');
+  return m;
+}
+async function openSound(rec, key) { return new Blob([await Vault.openBytes(key, rec.iv, rec.ct)], { type: rec.mime }); }
+/** Rend lisibles les sons reçus chiffrés avec ce mot de passe. */
+async function unsealSounds(salt, key) {
+  try {
+    for (const id of await AudioStore.keys()) {
+      const r = await AudioStore.raw(id);
+      if (isSealed(r) && r.kid === salt) await AudioStore.put(id, await openSound(r, key));
+    }
+  } catch (e) { /* IndexedDB indisponible : rien à ouvrir */ }
+}
+/** Son à transporter : { mime, data, kid, iv } ; null s'il est absent ; { locked: true } s'il faut d'abord saisir un mot de passe. */
+async function packSound(id, kid) {
+  let r = await AudioStore.raw(id);
+  if (!r) return null;
+  if (isSealed(r)) {
+    if (r.kid === kid) return { mime: r.mime, kid, iv: r.iv, data: r.ct };
+    if (!keys.has(r.kid)) return { locked: true };
+    r = await openSound(r, keys.get(r.kid));
+  }
+  const bytes = await r.arrayBuffer();
+  if (!kid) return { mime: r.type, kid: '', iv: '', data: bytes };
+  if (!keys.has(kid)) return { locked: true };
+  const s = await Vault.sealBytes(keys.get(kid), bytes);
+  return { mime: r.type, kid, iv: s.iv, data: s.ct };
+}
+/** Range sur l'appareil un son reçu (fichier ou serveur). */
+async function unpackSound(id, p) {
+  const mime = /^audio\/[\w.+-]+(;[\w=.+ -]*)?$/.test(p.mime) ? p.mime : 'audio/webm';
+  if (!p.kid) return AudioStore.put(id, new Blob([p.data], { type: mime }));
+  const rec = { sealed: true, kid: String(p.kid), iv: String(p.iv), ct: p.data, mime };
+  if (keys.has(rec.kid)) { try { return await AudioStore.put(id, await openSound(rec, keys.get(rec.kid))); } catch (e) { /* gardé scellé */ } }
+  return AudioStore.put(id, rec);
+}
+function toB64(buf) {
+  const u = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+const fromB64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u.buffer; };
 
 /** Copie un son (duplication d'un mémo vocal). */
 const copyAudio = (from, to) => AudioStore.get(from).then(b => b && AudioStore.put(to, b)).catch(() => {});
@@ -102,12 +153,12 @@ function bodyVoice(box, n, refreshTags) {
   draw();
 }
 
-/** Nettoyage (au démarrage) : sons qui n'appartiennent plus à aucun mémo vocal (supprimé depuis plus de 30 jours, expiré, remplacé). */
+/** Nettoyage (au démarrage) : sons qui n'appartiennent plus à aucun mémo vocal ni à aucun texte (supprimé depuis plus de 30 jours, expiré, remplacé). */
 async function cleanAudio() {
   if (Sync.enabled()) return;   // synchronisé : une liste reçue en retard ne doit pas faire détruire un son, qui n'existe que sur cet appareil
   try {
     const keep = new Set(), limit = Date.now() - 30 * 86400000;
-    for (const n of state.notes) if (n.type === 'voice' && (!n.deletedAt || n.deletedAt > limit)) n.data.items.forEach(i => keep.add(i.id));
+    for (const n of state.notes) if (!n.deletedAt || n.deletedAt > limit) Core.audioIds(n).forEach(id => keep.add(id));
     for (const k of await AudioStore.keys()) if (!keep.has(k)) await AudioStore.del(k);
   } catch (e) { /* IndexedDB indisponible : rien à nettoyer */ }
 }

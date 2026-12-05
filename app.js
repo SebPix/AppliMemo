@@ -2,7 +2,7 @@
  * Les pages sont dans notes.js, lists.js, library.js, settings.js ; le démarrage dans main.js. */
 'use strict';
 
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.2.2';
 // clés propres à la 1.2 : les données de la 1.1.7 ne sont ni lues ni modifiées (reprise par export / import .json)
 const STORE_KEY = 'applimemo2.data';
 const PREFS_KEY = 'applimemo2.prefs';   // préférences propres à l'appareil
@@ -12,7 +12,7 @@ const TYPE_META = {
   listes:    { icon: '📋', label: 'Liste', one: 'Liste', def: 'Liste' },   // rubrique, pas un type : check-listes et listes
   checklist: { icon: '☑️', label: 'Check-listes', one: 'Check-liste', def: 'Check-liste' },
   liste:     { icon: '🗒️', label: 'Listes', one: 'Liste', def: 'Liste' },
-  password:  { icon: '🔐', label: 'Mots de passe', one: 'Coffre de mots de passe', def: 'Mots de passe' },
+  password:  { icon: '🔐', label: 'Coffres-forts', one: 'Coffre-fort', def: 'Coffres-forts' },   // rubrique : documents protégés et « Mes mots de passe », pas un type
   ecritures: { icon: '✍️', label: 'Écritures', one: 'Écriture', def: 'Écriture' },
   birthdays: { icon: '🎂', label: 'Anniversaires', one: 'Anniversaires', def: 'Anniversaires' },
   links:     { icon: '🌐', label: 'Adresses web', one: 'Adresses web', def: 'Adresses web' },
@@ -23,7 +23,7 @@ const TYPE_META = {
 const isListType = t => t === 'checklist' || t === 'liste';
 /** Rubrique d'un type dans l'onglet Mémos : les check-listes et les listes sont réunies dans « Liste ». */
 const catOf = t => (isListType(t) ? 'listes' : t);
-const MEMO_CATS = ['divers', 'listes', ...Core.TYPES.filter(t => t !== 'divers' && !isListType(t))];
+const MEMO_CATS = ['divers', 'listes', 'password', ...Core.TYPES.filter(t => t !== 'divers' && !isListType(t))];   // listes et password : rubriques, pas des types
 
 /* ---------- Utilitaires ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -46,7 +46,9 @@ async function copyText(text, what = 'Copié') {
 function loadPrefs() {
   let p = {};
   try { p = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) { /* ignoré */ }
-  return Object.assign({ theme: 'auto', lockMin: 2, gmail: '', gClient: '', gCal: 'primary', gTitleOnly: true }, p);
+  if (p.autoLock === undefined && p.lockMin !== undefined && p.lockMin !== 2) p.autoLock = p.lockMin;   // réglage choisi auparavant (2 = ancienne valeur par défaut)
+  delete p.lockMin;
+  return Object.assign({ theme: 'auto', autoLock: -1, gmail: '', gClient: '', gCal: 'primary', gTitleOnly: true }, p);
 }
 let prefs = loadPrefs();
 function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* ignoré */ } applyTheme(); }
@@ -84,12 +86,13 @@ window.addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
 /* ---------- Annuler ---------- */
-function withUndo(message, action) {
+function withUndo(message, action, onUndo) {   // onUndo : ce qui est hors de « state »
   const snap = JSON.stringify(state);
   action();
   save();
   toast(message, 'Annuler', () => {
     state = Core.restoreFrom(Core.migrate(JSON.parse(snap)), state, now());
+    if (onUndo) onUndo();
     save(); render();
   });
 }
@@ -158,12 +161,12 @@ function promptSheet(title, { label = '', value = '', okLabel = 'OK', prefix = '
 
 /* ---------- Routeur (hash) ----------
  * #/menu  #/classeurs  #/classeur/<id>  #/classeur/<id>/note/<id>  #/memos  #/memos/type/<type>  #/memos/modele/<id>
- * #/note/<id>  #/biblio  #/tag/<clé>  #/reglages */
+ * #/note/<id>  #/biblio  #/tag/<clé>  #/reglages  #/mdp  #/mdp/<dossier> (Mes mots de passe) */
 const VIEWS = {};            // rempli par les fichiers de pages : VIEWS[nom] = (app, params) => …
 let renderTok = 0;           // invalide les rendus asynchrones périmés
 const TITLES = { menu: `APPLI MEMO / version N° ${APP_VERSION}`, classeurs: 'CLASSEURS', memos: 'MÉMOS', biblio: 'BIBLIOTHÈQUE', reglages: 'PRÉFÉRENCES' };
-const TAB_OF = { classeurs: 'classeurs', classeur: 'classeurs', memos: 'memos', type: 'memos', modele: 'memos', note: 'memos', biblio: 'biblio', tag: 'biblio' };
-const PARENT = { type: '#/memos', modele: '#/memos/type/listes', tag: '#/biblio', reglages: '#/menu' };
+const TAB_OF = { mdp: 'memos', classeurs: 'classeurs', classeur: 'classeurs', memos: 'memos', type: 'memos', modele: 'memos', note: 'memos', biblio: 'biblio', tag: 'biblio' };
+const PARENT = { mdp: '#/memos/type/password', type: '#/memos', modele: '#/memos/type/listes', tag: '#/biblio', reglages: '#/menu' };
 /** Onglet d'une page : une note ouverte depuis un classeur reste dans l'onglet Classeurs. */
 const tabOf = r => (r.name === 'note' && r.binder ? 'classeurs' : TAB_OF[r.name]);
 
@@ -175,10 +178,12 @@ function parseRoute(hash = location.hash) {
   if (name === 'classeur') return parts[2] === 'note' ? { name: 'note', id: parts[3], binder: parts[1] } : { name: 'classeur', id: parts[1] };
   if (name === 'note') return { name: 'note', id: parts[1] };
   if (name === 'tag') return { name: 'tag', key: parts[1] };
+  if (name === 'mdp') return { name, id: parts[1] || '' };
   return { name: VIEWS[name] ? name : 'menu' };
 }
 /** Page « au-dessus » dans l'arborescence (null : page racine). */
 function parentHash(r) {
+  if (r.name === 'mdp' && r.id) { const up = mdpParent(r.id); return up ? '#/mdp/' + up : '#/mdp'; }
   if (r.name === 'classeur') { const b = binderById(r.id), up = b && parentOf(b); return up ? '#/classeur/' + up : '#/classeurs'; }
   if (r.name !== 'note') return PARENT[r.name] || null;
   if (r.binder) return binderExists(r.binder) ? '#/classeur/' + r.binder : '#/classeurs';
@@ -263,6 +268,7 @@ function render() {
   }
   setActions(null);
   VIEWS[r.name](app, r);
+  Hist.open();
   syncTop();
   window.scrollTo(0, 0);
   if (slideDir) { app.removeAttribute('data-slide'); void app.offsetWidth; app.setAttribute('data-slide', slideDir > 0 ? 'next' : 'prev'); slideDir = 0; } else app.removeAttribute('data-slide');
@@ -270,35 +276,39 @@ function render() {
 
 /* ---------- Barre du haut ----------
  * Les boutons d'une page s'ouvrent dans la LUCARNE, une fenêtre au centre de l'écran, par un clic sur le titre (un second clic sur le titre,
- * ou en dehors, la referme). La mise en forme du texte a sa propre bande (#fmt-strip), affichée dès que la page contient un texte à remplir
- * (.rte) ; sur 2 lignes, que l'on rétracte / déplie en glissant leur poignée (voir Rich.mountBar). Tout est recalculé par syncTop(). */
+ * ou en dehors, la referme). Sous la barre, une bande (#fmt-strip) : « Mise en forme » et « Ajouts » (dès que la page contient un texte à
+ * remplir, .rte ; chacun 2 lignes que l'on rétracte / déplie, voir Rich.mountRows) et « annuler / rétablir » (pages modifiables, voir annuler.js). */
 let topActions = [];
 let barOpen = false;
-let titleEdit = null;   // action du stylo ✏️ du titre (renommer)
+let titleEdit = null;   // { name, fn } : la page peut être renommée (ligne « nom ✏️ » en haut de la lucarne)
 let topSub = '';        // petite ligne sous le titre (type d'un mémo nommé)
-/** Titre d'une page de mémo : « icône + nom ✏️ » dans la barre du haut. */
+/** Titre d'une page de mémo : « icône + nom » dans la barre du haut ; onEdit : renommer. */
 function setNoteTitle({ icon, name, sub, onEdit, extra = '' }) {
-  titleEdit = onEdit || null;
+  titleEdit = onEdit ? { name, fn: onEdit } : null;
   const t = $('#view-title');
   t.classList.add('tt');
-  t.innerHTML = `<span class="tt-ico">${icon}</span><span class="tt-name">${esc(name)}</span>${onEdit ? PEN : ''}${extra}`;
+  t.innerHTML = `<span class="tt-ico">${icon}</span><span class="tt-name">${esc(name)}</span>${extra}`;
   topSub = sub || ''; syncTop();
 }
-const PEN = '<span class="tt-pen" role="button" tabindex="0" aria-label="Modifier le nom" title="Modifier le nom">✏️</span>';
 const setTitle = t => { $('#view-title').textContent = t; };
 /** Boutons de la page : [{ icon, label, fn, cls }]. */
 function setActions(list) { topActions = list || []; if (!topActions.length) barOpen = false; syncTop(); }
 function renderBarPop(show) {
   const bp = $('#bar-pop'); bp.hidden = !show;
   if (!show) return;
-  $('.bp-title', bp).textContent = ($('#view-title').innerText || '').replace(/✏️|\s+/g, ' ').trim();
+  const head = $('.bp-title', bp);
+  head.classList.toggle('rn', !!titleEdit);
+  if (titleEdit) head.innerHTML = `<button type="button" class="bp-rename" data-rename title="Renommer"><span class="bp-name">${esc(titleEdit.name)}</span><span class="bp-pen" aria-label="Renommer">✏️</span></button>`;
+  else head.textContent = ($('#view-title').innerText || '').replace(/\s+/g, ' ').trim();
   $('.bp-grid', bp).innerHTML = topActions.map((a, i) => `<button type="button" data-i="${i}" class="${a.cls || ''}"><span>${a.icon}</span>${esc(a.label)}</button>`).join('');
 }
 function updateTop() { document.documentElement.style.setProperty('--toph', $('.topbar').offsetHeight + 'px'); }
 function syncTop() {
   renderBarPop(barOpen && topActions.length > 0);
-  const hasText = !!$('#app .rte');
-  $('#fmt-strip').hidden = !hasText;
+  const hasText = !!$('#app .rte'), editable = typeof Hist !== 'undefined' && !!Hist.target();
+  $('#fmt-strip').hidden = !hasText && !editable;
+  ['#ft-fmt', '#ft-add', '#fmt-bar', '#add-bar'].forEach(s => { $(s).hidden = !hasText; });
+  $('#hist').hidden = !editable;
   if (!hasText) $('#fmt-pop').hidden = true;
   const sub = $('#top-sub'); sub.textContent = topSub; sub.hidden = !topSub;
   document.body.toggleAttribute('data-sub', !!topSub);
@@ -308,6 +318,7 @@ const toggleBar = open => { barOpen = open; syncTop(); };
 // lucarne : un clic en dehors la ferme ; un bouton la ferme puis lance son action
 $('#bar-pop').addEventListener('click', e => {
   if (e.target === $('#bar-pop')) return toggleBar(false);
+  if (e.target.closest('[data-rename]')) { const t = titleEdit; toggleBar(false); if (t) t.fn(); return; }
   const b = e.target.closest('button[data-i]'), a = b && topActions[+b.dataset.i];
   if (a) { toggleBar(false); a.fn(); }
 });
@@ -317,7 +328,7 @@ document.addEventListener('transitionend', e => { if (e.target.closest && e.targ
 document.addEventListener('fmtlayout', updateTop);   // émis par Rich.mountBar à chaque rétractation / dépliage d'une ligne
 window.addEventListener('resize', updateTop);
 const titleEl = $('#view-title');
-const titleClick = e => { if (e.target.closest('.tt-pen')) { if (titleEdit) titleEdit(); return; } if (!e.target.closest('button, a')) toggleBar(!barOpen); };
+const titleClick = e => { if (!e.target.closest('button, a')) toggleBar(!barOpen); };
 titleEl.addEventListener('contextmenu', e => e.preventDefault());
 titleEl.addEventListener('click', titleClick);
 titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); titleClick(e); } });

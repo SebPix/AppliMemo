@@ -69,7 +69,7 @@ function ameliPageLabel() {
   const t = ($('#view-title') && $('#view-title').innerText || '').replace(/✏️/g, '').replace(/\s+/g, ' ').trim();
   return t || amKey();
 }
-const AM_ROOTS = { menu: 'Accueil', classeurs: 'Classeurs', memos: 'Mémos', biblio: 'Bibliothèque', reglages: 'Préférences' };
+const AM_ROOTS = { mdp: 'Mes mots de passe', menu: 'Accueil', classeurs: 'Classeurs', memos: 'Mémos', biblio: 'Bibliothèque', reglages: 'Préférences' };
 /** Pages de la 1.1.7 qui n'existent plus ici (notes reprises par un import). */
 const AM_OLD = { journee: 'Journées', afaire: 'À faire', checklists: 'Listes' };
 /** Libellé + rang de classement d'une clé de page (pour le récap). */

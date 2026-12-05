@@ -14,12 +14,12 @@ const Rich = (() => {
   const content = (html, text) => (Core.richOK(html, text || '') ? Core.cleanHtml(html) : plainHtml(text || ''));
   /** Balisage d'un éditeur riche (à placer dans un innerHTML). */
   const editor = (html, text, ph, cls = '') =>
-    `<div class="rte ${cls} ${text ? '' : 'is-empty'}" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" data-ph="${esc(ph)}">${content(html, text)}</div>`;
-  /** Lit un éditeur → { html, text } (html vide si pas de texte). */
+    `<div class="rte ${cls} ${text || Core.hasWidget(html) ? '' : 'is-empty'}" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" data-ph="${esc(ph)}">${content(html, text)}</div>`;
+  /** Lit un éditeur → { html, text } (html vide si ni texte ni élément ajouté). */
   function read(el) {
-    const html = Core.cleanHtml(el.innerHTML), text = Core.htmlText(html);
-    el.classList.toggle('is-empty', !text);
-    return { html: text ? html : '', text };
+    const html = Core.cleanHtml(el.innerHTML), text = Core.htmlText(html), full = !!text || Core.hasWidget(html);
+    el.classList.toggle('is-empty', !full);
+    return { html: full ? html : '', text };
   }
   /** Affecte à obj[textKey] / obj[htmlKey] le contenu de l'éditeur (htmlKey absent si pas de mise en forme utile). */
   function bind(obj, textKey, htmlKey, el) {
@@ -90,35 +90,36 @@ const Rich = (() => {
     ['bold', 'italic', 'underline', '|', 'size', 'color', 'mark'],
     ['align', '|', 'insertUnorderedList', 'insertOrderedList', '|', 'removeFormat'],
   ];
-  const SKIP_FOCUS = '.fmt-host, .fmt-bar, .fmt-pop';
+  const SKIP_FOCUS = '.fmt-strip, .fmt-host, .fmt-bar, .fmt-pop';
   const UP1 = 24, UP2 = 64, DOWN1 = 24, DOWN2 = 64;   // seuils de glissement (px)
-  /** Monte la barre de mise en forme dans `host` (+ sa fenêtre de choix `pop`). Plusieurs barres possibles : la principale (#fmt-bar) et celle d'Améliorations.
-   *  Deux lignes défilables horizontalement, chacune avec une poignée à gauche :
+  /** Deux lignes rétractables, défilables horizontalement, chacune avec une poignée à gauche :
    *   - glisser une poignée vers le haut rétracte sa ligne (poignée de la ligne 2, plus haut encore : les deux lignes) ;
-   *   - quand tout est rétracté, une fine zone « glisse vers le bas » fait réapparaître la ligne 1, puis la ligne 2 en glissant plus loin ;
+   *   - quand tout est rétracté, on déploie par la « commande » : glisser vers le bas fait réapparaître la ligne 1, puis la ligne 2 en glissant plus loin ;
    *   - glisser une poignée vers le bas fait réapparaître les lignes rétractées.
-   *  `key` : clé localStorage où mémoriser les lignes visibles (« 11 » par défaut = les deux). */
-  function mountBar(host, pop, key) {
-    let popFor = '', shown = [true, true];
-    try { const v = localStorage.getItem(key); if (/^[01]{2}$/.test(v || '')) shown = [v[0] === '1', v[1] === '1']; } catch (e) { /* ignoré */ }
-    host.classList.add('fmt-host'); host.setAttribute('role', 'toolbar'); host.setAttribute('aria-label', 'Mise en forme du texte');
-    host.innerHTML = ROWS.map((row, r) => `<div class="fmt-row" data-r="${r}"><div class="fmt-grip" data-r="${r}" role="separator" aria-label="Glisser vers le haut pour rétracter cette ligne, vers le bas pour afficher les lignes cachées"></div><div class="fmt-bar" data-r="${r}">${
-      row.map(id => (id === '|' ? '<i class="vsep"></i>' : `<button type="button" data-c="${id}"><span>${BTN[id][0]}</span>${BTN[id][1]}</button>`)).join('')}</div></div>`).join('')
-      + '<div class="fmt-reveal" role="button" tabindex="0" aria-label="Afficher la mise en forme (glisser vers le bas)"><i aria-hidden="true"></i><span>Mise en forme</span></div>';
-    const rowEls = [...host.querySelectorAll('.fmt-row')], reveal = host.querySelector('.fmt-reveal');
-    const closePopup = () => { pop.hidden = true; popFor = ''; };
+   *  La commande est soit une fine zone « glisse vers le bas » ajoutée sous les lignes, soit l'onglet `tab` (bande du haut),
+   *  qui reste visible : un toucher y déploie les deux lignes, ou rétracte tout.
+   *  `rows` : html des 2 lignes ; `key` : clé localStorage des lignes visibles ; `def` : état initial (« 11 » = les deux) ; `onChange` : à chaque changement. */
+  function mountRows(host, rows, { key, def = '11', tab = null, label = '', onChange }) {
+    let v = def;
+    try { const s = localStorage.getItem(key); if (/^[01]{2}$/.test(s || '')) v = s; } catch (e) { /* ignoré */ }
+    let shown = [v[0] === '1', v[1] === '1'];
+    host.classList.add('fmt-host'); host.setAttribute('role', 'toolbar'); host.setAttribute('aria-label', label);
+    host.innerHTML = rows.map((row, r) => `<div class="fmt-row" data-r="${r}"><div class="fmt-grip" data-r="${r}" role="separator" aria-label="Glisser vers le haut pour rétracter cette ligne, vers le bas pour afficher les lignes cachées"></div><div class="fmt-bar" data-r="${r}">${row}</div></div>`).join('')
+      + (tab ? '' : `<div class="fmt-reveal" role="button" tabindex="0" aria-label="Afficher : ${esc(label)} (glisser vers le bas)"><i aria-hidden="true"></i><span>${esc(label)}</span></div>`);
+    const rowEls = [...host.querySelectorAll('.fmt-row')], reveal = host.querySelector('.fmt-reveal'), handle = tab || reveal;
     function apply(st, save) {
       shown = st.slice();
       rowEls.forEach((el, i) => { el.classList.toggle('off', !shown[i]); el.setAttribute('aria-hidden', String(!shown[i])); if (shown[i]) el.removeAttribute('inert'); else el.setAttribute('inert', ''); });
       const none = !shown[0] && !shown[1];
-      reveal.hidden = !none;
       host.classList.toggle('all-off', none);
-      if (host.parentElement) host.parentElement.classList.toggle('fmt-allhidden', none);
-      if (!none || save) closePopup();
+      if (tab) { tab.classList.toggle('open', !none); tab.setAttribute('aria-expanded', String(!none)); }
+      else { reveal.hidden = !none; if (host.parentElement) host.parentElement.classList.toggle('fmt-allhidden', none); }
+      if (onChange) onChange(none, save);
       host.dispatchEvent(new CustomEvent('fmtlayout', { bubbles: true }));   // la hauteur de la barre change : la page doit suivre (voir updateTop)
       if (save) { try { localStorage.setItem(key, shown.map(x => (x ? '1' : '0')).join('')); } catch (e) { /* ignoré */ } }
     }
-    /** Glissement sur une poignée (r = 0 / 1) ou sur la zone « glisse vers le bas » (r = -1). */
+    const toggle = () => { const open = !shown[0] && !shown[1]; apply([open, open], true); };
+    /** Glissement sur une poignée (r = 0 / 1) ou sur la commande (r = -1). */
     function drag(el, r) {
       let y0 = null, init = null, id = 0, moved = false;
       el.addEventListener('pointerdown', e => {
@@ -138,13 +139,20 @@ const Rich = (() => {
         }
         if (st[0] !== shown[0] || st[1] !== shown[1]) apply(st, false);
       });
-      const end = () => { if (y0 === null) return; y0 = null; try { el.releasePointerCapture(id); } catch (x) { /* ignoré */ } apply(shown, true); if (!moved && r < 0) apply([true, true], true); };
+      const end = e => { if (y0 === null) return; y0 = null; try { el.releasePointerCapture(id); } catch (x) { /* ignoré */ } if (!moved && r < 0 && e.type === 'pointerup') toggle(); else apply(shown, true); };
       el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     }
     host.querySelectorAll('.fmt-grip').forEach(g => drag(g, +g.dataset.r));
-    drag(reveal, -1);
-    reveal.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apply([true, true], true); } });
+    drag(handle, -1);
+    handle.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
     apply(shown, false);
+  }
+  /** Monte la barre de mise en forme dans `host` (+ sa fenêtre de choix `pop`). Plusieurs barres possibles : la principale (#fmt-bar, onglet `tab`) et celle d'Améliorations. */
+  function mountBar(host, pop, key, tab) {
+    let popFor = '';
+    const closePopup = () => { pop.hidden = true; popFor = ''; };
+    mountRows(host, ROWS.map(row => row.map(id => (id === '|' ? '<i class="vsep"></i>' : `<button type="button" data-c="${id}"><span>${BTN[id][0]}</span>${BTN[id][1]}</button>`)).join('')),
+      { key, tab, label: 'Mise en forme', onChange: (none, save) => { if (!none || save) closePopup(); } });
 
     function openPopup(kind, btn) {
       if (popFor === kind) return closePopup();
@@ -168,7 +176,7 @@ const Rich = (() => {
   }
   // Ne pas voler le focus à l'éditeur (sinon la sélection est perdue)
   document.addEventListener('mousedown', e => { if (e.target.closest(SKIP_FOCUS)) e.preventDefault(); });
-  mountBar($('#fmt-bar'), $('#fmt-pop'), 'applimemo2.fmt.rows');
+  mountBar($('#fmt-bar'), $('#fmt-pop'), 'applimemo2.fmt.rows', $('#ft-fmt'));
 
-  return { editor, read, bind, view, append, content, mountBar };
+  return { editor, read, bind, view, append, content, mountBar, mountRows };
 })();

@@ -127,12 +127,11 @@ VIEWS.modele = (app, r) => {
     get title() { return l.name; }, set title(v) { l.name = v; }, get data() { return l; },
     get updatedAt() { return l.updatedAt; }, set updatedAt(v) { l.updatedAt = v; } };
   document.body.classList.add('tpl-page');
-  $('#view-title').innerHTML = `<span class="cl-tabic" title="Liste type">📑</span><span class="title-pill cl-pill tpl-pill"><span class="cl-pname">${esc(l.name)}</span></span>${PEN}`;
+  $('#view-title').innerHTML = `<span class="cl-tabic" title="Liste type">📑</span><span class="title-pill cl-pill tpl-pill"><span class="cl-pname">${esc(l.name)}</span></span>`;
   const rename = () => promptSheet('Renommer la liste type', { label: 'Nom', value: l.name, okLabel: 'Renommer' }, v => { l.name = v.trim() || l.name; touch(l); save(); render(); });
-  titleEdit = rename;
+  titleEdit = { name: l.name, fn: rename };
   setActions([
     { icon: '＋', label: 'Créer une check-liste', fn: () => promptSheet('Nom de la nouvelle check-liste', { label: 'Nom', value: l.name, okLabel: 'Créer', extra: binderChecks() }, (v, fields) => noteFromTemplate(l, v.trim() || l.name, fields.getAll('b'))) },
-    { icon: '✎', label: 'Renommer', fn: rename },
   ]);
   app.innerHTML = '<div id="n-body"></div>';
   bodyChecklist($('#n-body'), pn);

@@ -264,7 +264,7 @@ function pickNotesSheet(b) {
   const notes = liveNotes().sort((x, y) => noteTitle(x).localeCompare(noteTitle(y), 'fr'));
   if (!notes.length) return toast('Aucune note à ranger pour l’instant.');
   openSheet(`<h3>Notes du classeur « ${esc(b.name)} »</h3><input type="search" id="pk-q" placeholder="Rechercher…" autocomplete="off">
-    <div class="pick-list">${notes.map(n => `<label class="pick" data-id="${n.id}"><input type="checkbox" ${(n.binders || []).includes(b.id) ? 'checked' : ''}><span>${noteIcon(n)}</span><span class="grow">${esc(noteTitle(n))}</span></label>`).join('')}</div>
+    <div class="pick-list">${notes.map(n => `<label class="pick" data-id="${n.id}"><input type="checkbox" ${(n.binders || []).includes(b.id) ? 'checked' : ''}><span>${noteIcon(n)}</span><span class="grow">${esc(noteTitle(n))}</span>${lockBadge(n)}</label>`).join('')}</div>
     <div class="row" style="margin-top:12px"><button class="grow" data-no>Annuler</button><button class="grow btn-gold" data-ok>Valider</button></div>`, c => {
     $('#pk-q', c).oninput = e => {
       const words = norm(e.target.value).split(/\s+/).filter(Boolean);
@@ -309,7 +309,6 @@ VIEWS.classeur = (app, r) => {
     const up = binderById(parentOf(b));
     setNoteTitle({ icon: binderIcon(b), name: b.name, sub: up ? 'Dans ' + binderPath(up) : 'Classeur', onEdit: () => renameBinder(b) });
     setActions([
-      { icon: '✎', label: 'Renommer', fn: () => renameBinder(b) },
       { icon: '🎨', label: 'Couleur et icône', fn: () => lookSheet(b) },
       { icon: '🗂️', label: 'Nouveau sous-classeur', fn: () => createBinderFlow(b.id) },
       { icon: '📂', label: 'Déplacer', fn: () => moveBinder(b) },

@@ -38,9 +38,37 @@ test('notes Améliorations : deux textes différents sont mis à la suite', () =
   const e = t => SyncCore.cleanExtras({ notes: { '#/menu': { t, h: '' } } });
   assert.strictEqual(SyncCore.mergeExtras(undefined, e('local'), e('distant')).notes['#/menu'].t, 'distant\n\nlocal');
 });
-test('deux coffres différents avec des secrets locaux : conflit', () => {
-  const v = salt => ({ salt, updatedAt: 1 });
-  assert.strictEqual(SyncCore.vaultStep(undefined, v('A'), v('B'), true), 'conflict');
-  assert.strictEqual(SyncCore.vaultStep(undefined, v('A'), v('B'), false), 'pull');
+const coffre = (o = {}) => ({ id: 'k1', updatedAt: 5, name: 'Banque', salt: 'QUJD', iter: 310000, check: { iv: 'AAAA', ct: 'BBBB' }, ...o });
+test('un coffre-fort est envoyé et reçu', () => {
+  const s = Core.migrate({ vaults: [coffre()] });
+  assert.deepStrictEqual([...SyncCore.reconcile(s, new Map()).push.keys()], ['k_k1']);
+  SyncCore.apply(s, new Map([['k_k2', SyncCore.decode('k_k2', JSON.stringify(coffre({ id: 'k2', name: 'Famille', salt: 'REVG' })))]]));
+  assert.deepStrictEqual(s.vaults.map(c => c.name), ['Banque', 'Famille']);
 });
+test('mot de passe changé de deux côtés : le plus récent gagne, l’autre reste connu, et la fusion converge', () => {
+  const a = Core.migrate({ vaults: [coffre({ salt: 'QQ==', updatedAt: 8 })] }).vaults[0], b = Core.migrate({ vaults: [coffre({ salt: 'Qg==', updatedAt: 7 })] }).vaults[0];
+  const m = SyncCore.mergeEntity('k_k1', a, b);
+  assert.deepStrictEqual([m.salt, m.old.map(p => p.salt), m.updatedAt], ['QQ==', ['Qg=='], 9]);
+  assert.deepStrictEqual(SyncCore.mergeEntity('k_k1', b, m), m);
+});
+test('ancien coffre unique du serveur : lu comme un coffre-fort', () => {
+  const [key, c] = SyncCore.decodeLegacyVault(JSON.stringify({ salt: 'QUJD', updatedAt: 3, check: { iv: 'AAAA', ct: 'BBBB' }, hint: 'chat' }));
+  assert.deepStrictEqual([key, c.name, c.hint], ['k_kQUJD', 'Coffre principal', 'chat']);
+  assert.strictEqual(SyncCore.decodeLegacyVault('null'), null);
+});
+test('réglages Google : une valeur saisie l’emporte sur la valeur d’origine, ensuite le dernier qui change gagne', () => {
+  const d = SyncCore.cleanSettings({}), a = SyncCore.cleanSettings({ gmail: 'a@b.fr', gCal: 'x', gTitleOnly: false });
+  assert.deepStrictEqual(SyncCore.mergeSettings(undefined, a, d), a);
+  assert.deepStrictEqual(SyncCore.mergeSettings(undefined, d, a), a);
+  const b = { ...a, gCal: 'y' };
+  assert.strictEqual(SyncCore.mergeSettings(a, a, b).gCal, 'y');
+  assert.strictEqual(SyncCore.mergeSettings(a, b, a).gCal, 'y');
+  assert.strictEqual(SyncCore.cleanSettings({ gmail: 'pas un mail', gCal: 4 }).gmail, '');
+});
+test('un élément de « Mes mots de passe » est envoyé et reçu', () => {
+  const item = { id: 'p1', updatedAt: 3, enc: { iv: 'AAAA', ct: 'BBBB' }, kid: 'QUJD' };
+  assert.deepStrictEqual([...SyncCore.reconcile(Core.migrate({ secrets: [item] }), new Map()).push.keys()], ['s_p1']);
+  assert.deepStrictEqual(SyncCore.decode('s_p1', JSON.stringify(item)), item);
+});
+
 console.log(`\n${n} tests réussis.`);

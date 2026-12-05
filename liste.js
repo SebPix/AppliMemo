@@ -24,7 +24,7 @@ function htmlLines(html, text) {
 }
 const joinLines = lines => lines.map((l, i) => l.h + (!l.b && lines[i + 1] && !lines[i + 1].b ? '<br>' : '')).join('');
 /** Remplace le contenu d'un morceau de texte (le texte brut est recalculé : html et texte restent cohérents). */
-function setSeg(p, h) { h = Core.cleanHtml(h); p.text = Core.htmlText(h); if (p.text) p.html = h; else delete p.html; }
+function setSeg(p, h) { h = Core.cleanHtml(h); p.text = Core.htmlText(h); if (p.text || Core.hasWidget(h)) p.html = h; else delete p.html; }
 const newSeg = () => ({ id: uid(), k: 'text', text: '' });
 /** Ramène les parties à la forme attendue (anciennes listes comprises) : textes voisins fusionnés, textes vides retirés (sauf le dernier), un texte en dernier. */
 function normalizeParts(parts) {
@@ -34,7 +34,7 @@ function normalizeParts(parts) {
     if (!isWidget(p) && last && !isWidget(last)) setSeg(last, joinLines([...htmlLines(last.html, last.text), ...htmlLines(p.html, p.text)]));
     else out.push(p);
   });
-  for (let k = out.length - 2; k >= 0; k--) if (!isWidget(out[k]) && !(out[k].text || '').trim()) out.splice(k, 1);
+  for (let k = out.length - 2; k >= 0; k--) if (!isWidget(out[k]) && !(out[k].text || '').trim() && !Core.hasWidget(out[k].html)) out.splice(k, 1);
   if (!out.length || isWidget(out[out.length - 1])) out.push(newSeg());
   parts.splice(0, parts.length, ...out);
 }

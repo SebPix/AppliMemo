@@ -53,9 +53,8 @@ const Gcal = (() => {
     return { summary: clip(title, 300) || '(sans titre)', description: [cut(desc), `↗ Ouvrir dans AppliMémo : ${url}`].filter(Boolean).join('\n\n'),
       source: { title: 'AppliMémo', url }, ...when, status: 'confirmed', extendedProperties: { private: { applimemo: key } } };
   }
-  /** Texte d'une note pour la description de l'événement (le coffre n'envoie jamais rien). */
+  /** Texte d'une note pour la description de l'événement (un document protégé n'envoie rien : son contenu n'est pas lisible ici). */
   function noteBody(n) {
-    if (n.type === 'password') return '';
     if (n.type === 'divers' || n.type === 'ecritures') return n.data.text;
     if (n.type === 'checklist') return n.data.items.map(i => (i.blk ? i.t : (i.done ? '☑ ' : '☐ ') + i.t)).join('\n');
     return noteText(n);

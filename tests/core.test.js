@@ -85,4 +85,74 @@ test('photos favorites retirées : écartées et comptées à l’import', () =>
   assert.deepStrictEqual(Core.migrate(old).notes.map(x => x.id), ['a1']);
   assert.strictEqual(Core.leftOut(old).photos, 1);
 });
+test('ajouts : puces, fenêtres, vocaux et liens conservés ; valeurs et adresses douteuses retirées', () => {
+  const h = '<div data-ck="1" data-del="1" data-col="3"><a href="https://exemple.fr/?a=1&amp;b=2">lien</a></div><div data-fold="1" data-bg="2" data-shut="1" class="dec shut" contenteditable="false"><div>x <span data-voc="abc12" data-dur="4" contenteditable="false">vocal</span></div></div>';
+  const c = Core.cleanHtml(h);
+  assert.strictEqual(c, '<div data-ck="1" data-del="1" data-col="3"><a href="https://exemple.fr/?a=1&amp;b=2">lien</a></div><div data-fold="1" data-bg="2" data-shut="1"><div>x <span data-voc="abc12" data-dur="4">vocal</span></div></div>');
+  assert.strictEqual(Core.cleanHtml(c), c);
+  assert.strictEqual(Core.htmlText(c), 'lien\nx vocal');
+  const bad = Core.cleanHtml('<a href="javascript:alert(1)" onclick="x()">a</a><div data-ck="9" data-bg="url(x)" data-voc="a">b</div><span data-voc="a b">c</span>');
+  assert.strictEqual(bad, '<a>a</a><div>b</div><span>c</span>');
+});
+test('ajouts : un texte qui ne contient qu’une puce vide garde sa mise en forme ; ses sons sont retrouvés', () => {
+  const html = '<div data-ck="0"><br></div>';
+  assert.strictEqual(Core.migrate({ notes: [note({ data: { text: '', html } })] }).notes[0].data.html, html);
+  const x = Core.migrate({ notes: [note({ data: { text: 'vocal', html: '<span data-voc="s1">vocal</span>' } })] }).notes[0];
+  assert.deepStrictEqual(Core.audioIds(x), ['s1']);
+});
+test('document protégé : jamais de contenu en clair, option gardée, effacé à échéance', () => {
+  const lock = { enc: { iv: 'AAAA', ct: 'BBBB' }, kid: 'k', aud: ['s1', 's1', 'x y'] };
+  const x = Core.migrate({ notes: [note({ lock, ask: true, data: { text: 'secret' } })] }).notes[0];
+  assert.deepStrictEqual([x.data.text, x.lock.aud, x.ask], ['', ['s1'], true]);
+  assert.deepStrictEqual(Core.audioIds(x), ['s1']);
+  const gone = Core.expireNote(x);
+  assert.deepStrictEqual([gone.lock, gone.ask], [undefined, undefined]);
+});
+test('anciennes fiches de mots de passe : mémos protégés du « Coffre principal », rien n’est perdu', () => {
+  const enc = { iv: 'AAAA', ct: 'BBBB' };
+  const old = { vault: { salt: 'QUJD', check: enc, updatedAt: 4, hint: 'chat' }, notes: [note({ type: 'password', ask: true, data: { enc, kid: 'QUJD' } }), note({ id: 'a2', type: 'password', data: { enc } }), note({ id: 'a3', type: 'password', data: { enc: null, kid: '' } })] };
+  const s = Core.migrate(old);
+  assert.deepStrictEqual([s.vaults.length, s.vaults[0].name, s.vaults[0].salt, s.vaults[0].hint, s.vault], [1, 'Coffre principal', 'QUJD', 'chat', undefined]);
+  assert.deepStrictEqual(s.notes.map(n => [n.type, n.lock && n.lock.kid, !!n.ask]), [['divers', 'QUJD', true], ['divers', 'QUJD', false], ['divers', undefined, false]]);
+  assert.deepStrictEqual(Core.migrate(JSON.parse(JSON.stringify(s))), s);
+  assert.strictEqual(Core.merge(s, Core.migrate(old)).vaults.length, 1);
+});
+test('contenu déchiffré d’une ancienne fiche → texte d’un mémo', () => {
+  const d = Core.cleanData('divers', { items: [{ id: 'e1', site: 'banque', login: 'moi', pwd: 'p@ss', tip: 'chat', note: '' }, { id: 'e2', site: '', pwd: 'x' }] });
+  assert.strictEqual(d.text, 'banque\nIdentifiant : moi\nMot de passe : p@ss\nIndice : chat\n\n(sans nom)\nMot de passe : x');
+});
+test('mot de passe propre à un document : gardé avec son indice, il fixe le kid', () => {
+  const own = { salt: 'REVG', iter: 310000, check: { iv: 'AAAA', ct: 'BBBB' }, hint: ' chien ', intrus: 1 };
+  const x = Core.migrate({ notes: [note({ lock: { enc: { iv: 'AAAA', ct: 'BBBB' }, kid: 'autre', own } })] }).notes[0];
+  assert.deepStrictEqual([x.lock.kid, x.lock.own.hint, x.lock.own.intrus], ['REVG', 'chien', undefined]);
+});
+test('adresses web : un port est accepté ; une adresse refusée à l’import reste dans la note', () => {
+  assert.strictEqual(Core.safeUrl('monsite.fr:8080/x'), 'https://monsite.fr:8080/x');
+  assert.strictEqual(Core.safeUrl('mailto:a@b.fr'), '');
+  assert.strictEqual(Core.safeUrl('javascript:alert(1)'), '');
+  const it = Core.migrate({ notes: [note({ type: 'links', data: { items: [{ id: 'a', url: 'mailto:a@b.fr', note: 'n' }] } })] }).notes[0].data.items[0];
+  assert.deepStrictEqual([it.url, it.note], ['', 'n\nAdresse non reconnue : mailto:a@b.fr']);
+  const again = Core.migrate({ notes: [note({ type: 'links', data: { items: [it] } })] }).notes[0].data.items[0];
+  assert.strictEqual(again.note, it.note);
+});
+test('Mes mots de passe : rien en clair, suppression sans contenu, coffre « perso » redemandé par défaut', () => {
+  const enc = { iv: 'AAAA', ct: 'BBBB' };
+  const s = Core.migrate({ secrets: [{ id: 's1', updatedAt: 1, enc, kid: 'QUJD', pwd: 'clair' }, { id: 's2', updatedAt: 2, deletedAt: 2, enc, kid: 'QUJD' }, { id: 's3', updatedAt: 1 }],
+    vaults: [{ id: 'perso', updatedAt: 1, name: 'Mes mots de passe', salt: 'QUJD', check: enc }] });
+  assert.deepStrictEqual(s.secrets, [{ id: 's1', updatedAt: 1, enc, kid: 'QUJD' }, { id: 's2', updatedAt: 2, deletedAt: 2 }]);
+  assert.strictEqual(s.vaults[0].ask, true);
+  assert.strictEqual(Core.migrate({ vaults: [{ ...s.vaults[0], ask: false }] }).vaults[0].ask, false);
+  const newer = Core.migrate({ secrets: [{ id: 's1', updatedAt: 5, deletedAt: 5 }] });
+  assert.ok(Core.merge(s, newer).secrets.find(x => x.id === 's1').deletedAt);
+});
+
+test('double vérification : gardée sur le coffre « perso » seulement, et jamais sans code de secours', () => {
+  const enc = { iv: 'AAAA', ct: 'BBBB' }, c = (id, mfa) => Core.migrate({ vaults: [{ id, updatedAt: 1, name: 'x', salt: 'QUJD', check: enc, mfa }] }).vaults[0];
+  const good = { mail: 'a@b.fr', creds: [{ id: 'QUJD', rp: 'exemple.fr', x: 1 }, { id: '<script>', rp: 'x' }], both: 1, grace: 24, rec: { salt: 'QUJD', hash: 'REVG' }, intrus: 1 };
+  assert.deepStrictEqual(c('perso', good).mfa, { mail: 'a@b.fr', creds: [{ id: 'QUJD', rp: 'exemple.fr' }], both: true, grace: 24, rec: { salt: 'QUJD', hash: 'REVG' } });
+  assert.strictEqual(c('perso', { ...good, rec: null }).mfa, undefined);
+  assert.strictEqual(c('perso', { ...good, mail: 'pas un mail', creds: [] }).mfa, undefined);
+  assert.strictEqual(c('k1', good).mfa, undefined);
+});
+
 console.log(`\n${n} tests réussis.`);

@@ -1,19 +1,27 @@
 /* AppliMémo — cœur des données (pur, sans DOM) : nettoyage, fusion, durée de conservation, hashtags.
  *
- * Modèle (v4) :
+ * Modèle (v6) :
  *   notes : mémos typés. divers = « Mémos » ; checklist et liste = rubrique « Liste » ;
- *           les autres types : password, ecritures, birthdays, links, emails, places, voice.
+ *           les autres types : ecritures, birthdays, links, emails, places, voice.
+ *           Les anciennes « fiches de mots de passe » (type password) deviennent des mémos protégés.
  *   binders : classeurs { name, parent, color, icon } (un classeur peut en contenir d'autres) ; une note peut en avoir plusieurs (note.binders = [id, …]).
  *   lists : listes types (kind 'template') et versions archivées (kind 'version') de check-listes.
- *   vault : paramètres de chiffrement du coffre à mots de passe (jamais le mot de passe lui-même).
+ *   vaults : coffres-forts { name, salt, iter, check, hint (indice, EN CLAIR), old : paramètres d'avant les changements de mot de passe }
+ *           (jamais un mot de passe). L'ancien coffre unique (« vault ») devient le premier coffre-fort.
+ *           Le coffre spécial id 'perso' protège « Mes mots de passe » (ask : redemander le mot de passe à chaque ouverture ;
+ *           mfa : double vérification, voir mfa.js).
+ *   secrets : « Mes mots de passe » : chaque entrée et chaque dossier chiffré à part { enc, kid } (rien en clair, voir mdp.js).
  * Chaque élément porte id, updatedAt (ms) et, s'il est supprimé, deletedAt (« pierre tombale »)
  * pour que la suppression se propage à la fusion. La version la plus récente de chaque id gagne.
  * Conservation d'une note : sans limite (rien) · keep:'eph' (24 h) · keep:'date' ; until = instant (ms) de suppression.
- * Les # (hashtags) ne sont pas stockés : ils sont déduits du texte des notes. */
+ * Les # (hashtags) ne sont pas stockés : ils sont déduits du texte des notes.
+ * Document protégé par mot de passe : data est vide, le contenu chiffré est dans lock { enc, kid, aud : sons qu'il utilise, own }.
+ *   Rangé dans un coffre-fort : kid = salt du coffre. Protégé séparément : own { salt, iter, check, hint } = son propre mot de passe, kid = own.salt.
+ *   ask : redemander le mot de passe à chaque ouverture. */
 (function (root) {
   'use strict';
-  const SCHEMA = 4;
-  const TYPES = ['divers', 'checklist', 'liste', 'password', 'ecritures', 'birthdays', 'links', 'emails', 'places', 'voice'];
+  const SCHEMA = 6;
+  const TYPES = ['divers', 'checklist', 'liste', 'ecritures', 'birthdays', 'links', 'emails', 'places', 'voice'];
   const KEEPS = ['never', 'eph', 'date'];
   const EPH_MS = 24 * 36e5;
   const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -33,7 +41,7 @@
   function safeUrl(u) {
     u = str(u, 2000).trim();
     if (!u) return '';
-    if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) { if (/\s/.test(u) || !u.includes('.')) return ''; u = 'https://' + u; }
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(u) || /^[^\s/:]+\.[^\s/:]+:\d{1,5}([/?#]|$)/.test(u)) { if (/\s/.test(u) || !u.includes('.')) return ''; u = 'https://' + u; }   // « site.fr:8080 » : un port, pas un protocole
     try { const p = new URL(u); return /^https?:$/.test(p.protocol) ? p.href : ''; } catch (e) { return ''; }
   }
   const validEmail = e => /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(e || '');
@@ -55,7 +63,7 @@
    * Les champs de texte long gardent leur texte BRUT (data.text : recherche, #thèmes, aperçus) et,
    * en plus, un champ HTML nettoyé (data.html) quand l'utilisateur a mis en forme.
    * Si le texte brut a été modifié ailleurs (html périmé), richOK() est faux et on retombe sur le texte brut. */
-  const RICH_TAG = { b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', br: 'br', div: 'div', p: 'div', ul: 'ul', ol: 'ol', li: 'li', span: 'span', font: 'font' };
+  const RICH_TAG = { a: 'a', b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', br: 'br', div: 'div', p: 'div', ul: 'ul', ol: 'ol', li: 'li', span: 'span', font: 'font' };
   const CSS_COLOR = /^(#[0-9a-f]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*[01]?(\.\d+)?\s*)?\))$/i;
   const CSS_OK = {
     color: v => CSS_COLOR.test(v),
@@ -77,7 +85,15 @@
     return out.length ? ` style="${out.join(';')}"` : '';
   }
   const attrOf = (attrs, name) => { const m = new RegExp('(?:^|\\s)' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s"\'>]+))', 'i').exec(attrs); return m ? (m[1] ?? m[2] ?? m[3] ?? '') : null; };
-  /** HTML d'éditeur → HTML sûr (liste blanche : gras, italique, souligné, listes, alignement, couleur, surlignage, taille). */
+  /* Éléments ajoutés dans un texte (voir ajouts.js) : puce à cocher et fenêtre déroulante (div), vocal (span). Valeurs imposées. */
+  const WIDGET_ATTRS = {
+    div: [['data-ck', /^[01]$/], ['data-strike', /^0$/], ['data-del', /^1$/], ['data-box', /^[134]$/], ['data-col', /^[1-7]$/], ['data-fold', /^1$/], ['data-bg', /^[1-8]$/], ['data-shut', /^1$/]],
+    span: [['data-voc', ID_RE], ['data-dur', /^\d{1,5}$/]],
+  };
+  /** Le html contient-il un de ces éléments ? (un texte « vide » doit alors quand même garder son html) */
+  const hasWidget = h => /<(div|span)\b[^>]*\sdata-(ck|fold|voc)=/.test(h || '');
+  const attrEsc = v => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  /** HTML d'éditeur → HTML sûr (liste blanche : gras, italique, souligné, listes, alignement, couleur, surlignage, taille, liens http, éléments ajoutés). */
   function cleanHtml(h) {
     h = str(h, 400000);
     let out = '', last = 0; const stack = [];
@@ -96,10 +112,14 @@
           const sz = attrOf(m[3], 'size'), col = attrOf(m[3], 'color');
           if (sz !== null && /^[1-7]$/.test(sz.trim())) a += ` size="${sz.trim()}"`;
           if (col !== null && CSS_COLOR.test(col.trim())) a += ` color="${col.trim().toLowerCase()}"`;
+        } else if (tag === 'a') {
+          const u = safeUrl(decodeEnt(attrOf(m[3], 'href') || ''));
+          if (u) a += ` href="${attrEsc(u)}"`;
         } else {
+          for (const [name, ok] of WIDGET_ATTRS[tag] || []) { const v = attrOf(m[3], name); if (v !== null && ok.test(v)) a += ` ${name}="${v}"`; }
           let st = attrOf(m[3], 'style') || '';
           const al = attrOf(m[3], 'align'); if (al !== null && /^(left|center|right|justify)$/i.test(al.trim())) st += `;text-align:${al.trim()}`;
-          a = richStyle(st.replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+          a += richStyle(st.replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
         }
         out += `<${tag}${a}>`; stack.push(tag);
         if (stack.length > 40) break;
@@ -133,7 +153,7 @@
   }
   const richOK = (html, plain) => !!html && htmlText(html) === plain;
   /** Ajoute o.html = html nettoyé seulement s'il est valide (les données sans mise en forme gardent leur forme simple). */
-  const withRich = (o, html, plain) => { const h = cleanHtml(html); if (h.length <= 100000 && richOK(h, plain)) o.html = h; return o; };
+  const withRich = (o, html, plain) => { const h = cleanHtml(html); if (h.length <= 400000 && richOK(h, plain)) o.html = h; return o; };
 
   /* ---------- Normalisation ---------- */
   function base(x) {
@@ -145,9 +165,16 @@
   const iid = (x, i) => (isId(x.id) ? x.id : 'i' + i);
   /** Ligne de check-liste ; blk : bloc de texte pleine largeur. */
   const checkRow = (x, i) => { x = obj(x); return x.blk ? { id: iid(x, i), t: str(x.t, 20000), done: !!x.done, blk: true } : { id: iid(x, i), t: str(x.t, 1000), done: !!x.done }; };
+  /** Adresse web : une adresse refusée (import) n'est pas perdue, elle passe dans la note de la fiche. */
+  function linkItem(x, i) {
+    const url = safeUrl(x.url), raw = str(x.url, 2000).trim();
+    let note = str(x.note, 2000);
+    if (raw && !url) note = (note ? note + '\n' : '') + 'Adresse non reconnue : ' + raw;
+    return { id: iid(x, i), titre: str(x.titre, 300), url, cat: str(x.cat, 80), note: note.slice(0, 4000) };
+  }
   const ITEM_NORM = {
     birthdays: (x, i) => ({ id: iid(x, i), nom: str(x.nom, 200), j: int(x.j, 1, 31) || 1, m: int(x.m, 1, 12) || 1, a: int(x.a, 1000, 3000), note: str(x.note, 2000) }),
-    links: (x, i) => ({ id: iid(x, i), titre: str(x.titre, 300), url: safeUrl(x.url), cat: str(x.cat, 80), note: str(x.note, 2000) }),
+    links: (x, i) => linkItem(x, i),
     emails: (x, i) => ({ id: iid(x, i), nom: str(x.nom, 200), email: str(x.email, 200), cat: str(x.cat, 80), note: str(x.note, 2000) }),
     places: (x, i) => ({ id: iid(x, i), nom: str(x.nom, 200), adresse: str(x.adresse, 500), cat: str(x.cat, 80), note: str(x.note, 2000) }),
     voice: (x, i) => ({ id: iid(x, i), titre: str(x.titre, 300), dur: Math.max(0, Math.min(86400, Math.round(num(x.dur)))), at: num(x.at),
@@ -168,19 +195,46 @@
   /** Contenu vide d'une note de ce type. */
   function emptyData(type) {
     if (type === 'divers' || type === 'ecritures') return { text: '' };
-    if (type === 'password') return { enc: null, kid: '' };
     if (type === 'liste') return { parts: [] };
     if (type === 'checklist') return { items: [], cols: 2 };
     return { items: [] };
   }
   function normData(type, d) {
+    if (type === 'divers' && d.text === undefined && Array.isArray(d.items)) return { text: str(ficheText(d.items)) };   // contenu d'une ancienne fiche
     if (type === 'divers' || type === 'ecritures') return withRich({ text: str(d.text) }, d.html, str(d.text));
-    if (type === 'password') return { enc: normEnc(d.enc), kid: str(d.kid, 100) };
     if (type === 'checklist') return { items: arr(d.items).map(checkRow), cols: cols(d.cols) };
     if (type === 'liste') return { parts: arr(d.parts).slice(0, 500).map(normPart).filter(Boolean) };
     return { items: arr(d.items).map((it, i) => ITEM_NORM[type](obj(it), i)) };
   }
+  /** Contenu protégé d'une note : { enc, kid, aud, own } ou null. */
+  function normLock(l) {
+    const enc = normEnc(obj(l).enc); if (!enc) return null;
+    const out = { enc, kid: str(l.kid, 100), aud: [...new Set(arr(l.aud).filter(isId))].slice(0, 500) };
+    const own = normParams(l.own);   // mot de passe propre au document
+    if (own) { const hint = str(l.own.hint, 200).trim(); out.own = hint ? { ...own, hint } : own; out.kid = own.salt; }
+    if (l.fiche) out.fiche = true;   // contenu d'une ancienne fiche de mots de passe : peut être repris dans « Mes mots de passe »
+    return out;
+  }
+  /** Entrées d'une ancienne fiche de mots de passe → texte d'un mémo. */
+  const ficheText = items => arr(items).map(x => {
+    const i = obj(x);
+    return [str(i.site, 300) || '(sans nom)', ...[['Identifiant', i.login], ['Mot de passe', i.pwd], ['Indice', i.tip], ['Note', i.note]]
+      .filter(([, v]) => str(v)).map(([k, v]) => `${k} : ${str(v, 2000)}`)].join('\n');
+  }).join('\n\n');
+  /** Ancienne fiche de mots de passe → mémo ; son contenu chiffré devient celui d'un document protégé du même coffre. */
+  function fromFiche(x) {
+    const d = obj(x.data), enc = normEnc(d.enc);
+    return { ...x, type: 'divers', data: {}, lock: enc ? { enc, kid: d.kid, aud: [], fiche: true } : undefined };
+  }
+  /** Sons utilisés par une note : mémos vocaux, vocaux insérés dans un texte, et contenu protégé. */
+  function audioIds(n) {
+    const out = new Set(arr(obj(n.lock).aud));
+    if (n.type === 'voice') arr(obj(n.data).items).forEach(i => out.add(i.id));
+    for (const m of JSON.stringify(n.data || {}).matchAll(/data-voc=\\"([A-Za-z0-9_-]{1,40})\\"/g)) out.add(m[1]);
+    return [...out];
+  }
   function normNote(x) {
+    if (x && x.type === 'password') x = fromFiche(x);
     const o = base(x);
     if (!o || !TYPES.includes(x.type)) return null;
     Object.assign(o, { type: x.type, title: str(x.title, 200), fav: !!x.fav });
@@ -189,7 +243,10 @@
     if (DATE_RE.test(x.cal)) { o.cal = x.cal; if (TIME_RE.test(x.calTime)) o.calTime = x.calTime; }   // date (et heure) dans Google Agenda
     const binders = [...new Set(arr(x.binders).filter(isId))].slice(0, 100);
     if (binders.length) o.binders = binders;
-    o.data = normData(x.type, obj(x.data));
+    const lock = !o.deletedAt && normLock(x.lock);
+    if (lock) o.lock = lock;
+    if (lock && x.ask) o.ask = true;
+    o.data = lock ? emptyData(x.type) : normData(x.type, obj(x.data));
     return o;
   }
   /** Liste type ou version archivée d'une check-liste. ref : id de la check-liste (versions seulement). */
@@ -233,14 +290,59 @@
     }
     return first;
   }
-  function normVault(v) {
-    if (!v || typeof v !== 'object' || typeof v.salt !== 'string' || !B64_RE.test(v.salt) || v.salt.length > 100) return null;
+  /* ---------- Coffres-forts ---------- */
+  /** Paramètres de chiffrement { salt, iter, check } ou null. */
+  function normParams(v) {
+    if (!v || typeof v !== 'object' || typeof v.salt !== 'string' || !v.salt || !B64_RE.test(v.salt) || v.salt.length > 100) return null;
     const check = normEnc(v.check);
-    const iter = Math.min(2000000, Math.max(100000, Math.round(num(v.iter)) || 310000));
-    return check ? { salt: v.salt, iter, check, updatedAt: num(v.updatedAt), ...(str(v.hint, 200).trim() ? { hint: str(v.hint, 200).trim() } : {}) } : null;   // hint : indication EN CLAIR (lisible coffre verrouillé), jamais le mot de passe
+    return check ? { salt: v.salt, iter: Math.min(2000000, Math.max(100000, Math.round(num(v.iter)) || 310000)), check } : null;
+  }
+  /** Double vérification de « Mes mots de passe » : { mail, creds, both, grace, rec } ; null si aucun moyen ou pas de code de secours. */
+  function normMfa(m) {
+    m = obj(m);
+    const b = v => typeof v === 'string' && v.length > 0 && v.length <= 1400 && B64_RE.test(v);
+    const mail = validEmail(m.mail) ? str(m.mail, 200) : '';
+    const creds = arr(m.creds).filter(c => c && b(c.id) && typeof c.rp === 'string' && /^[A-Za-z0-9.-]{1,253}$/.test(c.rp)).slice(0, 20).map(c => ({ id: c.id, rp: c.rp }));
+    const rec = obj(m.rec);
+    if (!(mail || creds.length) || !b(rec.salt) || !b(rec.hash)) return null;
+    return { mail, creds, both: !!m.both, grace: [0, 24, 168].includes(+m.grace) ? +m.grace : 0, rec: { salt: rec.salt, hash: rec.hash } };
+  }
+  function normCoffre(x) {
+    const o = base(x), p = o && normParams(x);
+    if (!p) return null;
+    Object.assign(o, { name: str(x.name, 80).trim() || 'Coffre-fort' }, p);
+    if (str(x.hint, 200).trim()) o.hint = str(x.hint, 200).trim();   // indice EN CLAIR (lisible coffre verrouillé), jamais le mot de passe
+    const old = arr(x.old).map(normParams).filter(Boolean).slice(0, 10);
+    if (old.length) o.old = old;
+    if (o.id === 'perso') {
+      o.ask = x.ask !== false;   // « Mes mots de passe » : redemandé à chaque ouverture, sauf choix contraire
+      const mfa = normMfa(x.mfa); if (mfa) o.mfa = mfa;
+    }
+    return o;
+  }
+  /** L'ancien coffre unique → un coffre-fort ; identifiant tiré de son salt : le même sur tous les appareils. */
+  function legacyCoffre(v) {
+    const p = normParams(v);
+    return p && normCoffre({ id: 'k' + p.salt.replace(/[^A-Za-z0-9]/g, '').slice(0, 30), updatedAt: num(v.updatedAt) || 1, name: 'Coffre principal', hint: v.hint, ...p });
+  }
+  /** Deux versions d'un coffre : la plus récente gagne (à égalité : b) ; les mots de passe que l'autre connaissait sont gardés dans « old »,
+   *  pour qu'un document chiffré avec l'un d'eux reste ouvrable. */
+  function mergeCoffre(a, b) {
+    const [w, l] = a.updatedAt > b.updatedAt ? [a, b] : [b, a];
+    const known = new Set([w.salt, ...(w.old || []).map(p => p.salt)]);
+    const extra = [{ salt: l.salt, iter: l.iter, check: l.check }, ...(l.old || [])].filter(p => !known.has(p.salt));
+    return extra.length ? { ...w, old: [...(w.old || []), ...extra].slice(0, 10), updatedAt: w.updatedAt + 1 } : w;
   }
 
-  const emptyState = () => ({ v: SCHEMA, notes: [], lists: [], binders: [], vault: null });
+  /** Élément chiffré de « Mes mots de passe » ; supprimé, il ne garde aucun contenu. */
+  function normSecret(x) {
+    const o = base(x);
+    if (!o || o.deletedAt) return o;
+    const enc = normEnc(x.enc), kid = str(x.kid, 100);
+    return enc && kid ? Object.assign(o, { enc, kid }) : null;
+  }
+
+  const emptyState = () => ({ v: SCHEMA, notes: [], lists: [], binders: [], vaults: [], secrets: [] });
 
   /** Accepte n'importe quelle donnée (état enregistré, fichier importé de la 1.2 ou de la 1.1.7) et renvoie un état sain. */
   function migrate(s) {
@@ -249,7 +351,13 @@
     out.notes = arr(s.notes).map(normNote).filter(Boolean);
     out.lists = arr(s.lists).map(normList).filter(Boolean);
     out.binders = arr(s.binders).map(normBinder).filter(Boolean);
-    out.vault = normVault(s.vault);
+    out.vaults = arr(s.vaults).map(normCoffre).filter(Boolean);
+    out.secrets = arr(s.secrets).map(normSecret).filter(Boolean);
+    const first = legacyCoffre(s.vault);
+    if (first) {
+      if (!out.vaults.some(c => c.id === first.id)) out.vaults.push(first);
+      out.notes.forEach(n => { if (n.lock && !n.lock.kid) n.lock.kid = first.salt; });
+    }
     return out;
   }
 
@@ -269,7 +377,7 @@
   function expireNote(n) {
     const at = (n.updatedAt || 0) + 1;
     Object.assign(n, { title: '', data: emptyData(n.type), updatedAt: at, deletedAt: at });
-    delete n.keep; delete n.until; delete n.cal; delete n.calTime; delete n.binders;
+    delete n.keep; delete n.until; delete n.cal; delete n.calTime; delete n.binders; delete n.lock; delete n.ask;
     return n;
   }
 
@@ -285,8 +393,9 @@
   /** Fusionne deux états (déjà passés par migrate). Ne modifie pas ses arguments. */
   function merge(local, remote) {
     const a = JSON.parse(JSON.stringify(local)), b = JSON.parse(JSON.stringify(remote));
-    return { v: SCHEMA, notes: mergeById(a.notes, b.notes), lists: mergeById(a.lists, b.lists), binders: mergeById(a.binders, b.binders),
-      vault: !b.vault || (a.vault && a.vault.updatedAt >= b.vault.updatedAt) ? a.vault : b.vault };
+    const vaults = new Map();
+    for (const c of [...a.vaults, ...b.vaults]) vaults.set(c.id, vaults.has(c.id) ? mergeCoffre(vaults.get(c.id), c) : c);
+    return { v: SCHEMA, notes: mergeById(a.notes, b.notes), lists: mergeById(a.lists, b.lists), binders: mergeById(a.binders, b.binders), vaults: [...vaults.values()], secrets: mergeById(a.secrets, b.secrets) };
   }
   /**
    * Annuler : `snap` est l'état d'avant l'action, `cur` l'état actuel.
@@ -303,12 +412,13 @@
     list(snap.notes, cur.notes);
     list(snap.lists, cur.lists);
     list(snap.binders, cur.binders);
-    if (snap.vault && JSON.stringify(snap.vault) !== JSON.stringify(cur.vault)) snap.vault.updatedAt = t;
+    list(snap.vaults, cur.vaults);
+    list(snap.secrets, cur.secrets);
     return snap;
   }
 
   const Core = { SCHEMA, TYPES, KEEPS, EPH_MS, migrate, merge, restoreFrom, emptyState, emptyData, leftOut, binderParent, safeColor, safeIcon, isExpired, expireNote,
-    safeUrl, validEmail, extractTags, tagKey, cleanHtml, htmlText, richOK };
+    safeUrl, validEmail, mergeCoffre, legacyCoffre, extractTags, tagKey, cleanHtml, htmlText, richOK, hasWidget, audioIds, cleanData: (type, d) => normData(type, obj(d)) };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;
 })(typeof globalThis !== 'undefined' ? globalThis : self);
