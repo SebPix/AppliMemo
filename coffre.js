@@ -353,9 +353,7 @@ function protectNote(note) {
   const id = note.id, n = noteById(id);
   if (!n || n.lock) return;
   if (!Vault.available()) return toast('Le chiffrement n’est pas disponible ici (il faut HTTPS ou localhost).');
-  const versions = n.type === 'checklist' ? versionsOf(n).length : 0;
-  openSheet(`<h3>🔐 Protéger par mot de passe</h3><p class="meta">Les exports .json et copies faits auparavant restent en clair.</p>
-    ${versions ? `<p class="meta">⚠️ ${countLabel(versions, 'version archivée')} de cette check-liste ${versions > 1 ? 'restent' : 'reste'} en clair.</p>` : ''}<div data-box></div>`, card => {
+  openSheet(`<h3>🔐 Protéger par mot de passe</h3><p class="meta">Les exports .json et copies faits auparavant restent en clair.</p><div data-box></div>`, card => {
     protectionChooser($('[data-box]', card), { okLabel: 'Protéger', extra: askField(n), onCancel: closeSheet }, async (target, f) => {
       const x = noteById(id); if (!x || x.lock) return;
       const ask = f.ask.checked, enc = await Vault.encrypt(target.key, x.data);

@@ -26,8 +26,10 @@ const AudioStore = (() => {
 })();
 
 /* ---------- Sons hors de l'appareil (export, synchronisation) ---------- */
+/** Les mémos types peuvent contenir des vocaux : vus ici comme des notes. */
+const templateSounds = (lists = state.lists) => live(lists).filter(l => l.html).map(l => ({ data: { html: l.html } }));
 /** Sons utilisés par ces notes : Map id → empreinte du mot de passe qui doit le chiffrer ('' : il sert dans un document non protégé). */
-function soundIndex(notes = liveNotes()) {
+function soundIndex(notes = [...liveNotes(), ...templateSounds()]) {
   const m = new Map();
   for (const n of notes) for (const id of Core.audioIds(n)) if (!m.has(id) || !n.lock) m.set(id, n.lock ? kidOf(n) : '');
   return m;
@@ -159,6 +161,7 @@ async function cleanAudio() {
   try {
     const keep = new Set(), limit = Date.now() - 30 * 86400000;
     for (const n of state.notes) if (!n.deletedAt || n.deletedAt > limit) Core.audioIds(n).forEach(id => keep.add(id));
+    for (const n of templateSounds()) Core.audioIds(n).forEach(id => keep.add(id));
     for (const k of await AudioStore.keys()) if (!keep.has(k)) await AudioStore.del(k);
   } catch (e) { /* IndexedDB indisponible : rien à nettoyer */ }
 }

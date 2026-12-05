@@ -46,13 +46,12 @@ function runSearch(E, q) {
 }
 
 /* ---------- Vue Bibliothèque ---------- */
-/** Couleur d'une ligne ou d'une rubrique : vert pour les check-listes et les listes, orange pour les autres mémos. */
-const sectClass = type => (isListType(type) ? 's-listes' : 's-memos');
 const row = (e, snip, inBinder) => {
-  const inner = `<span>${e.icon}</span><span class="grow"><strong>${esc(e.title)}</strong>${binderLabels(e.note, inBinder)}${snip ? `<div class="meta">${esc(snip)}</div>` : ''}</span><span class="meta">${esc(e.meta || '')}</span>${lockBadge(e.note)}`;
+  const color = docColor(e.note, inBinder), eph = (isEph(e.note) ? 'eph' : '') + (color ? ' bcol' : '');
+  const inner = `<span>${eph ? ephGlass : e.icon}</span><span class="grow"><strong class="nm">${esc(e.title)}</strong>${binderLabels(e.note, inBinder)}${snip ? `<div class="meta">${esc(snip)}</div>` : ''}</span><span class="meta">${esc(e.meta || '')}</span>${lockBadge(e.note)}`;
   return libSelect
-    ? `<label class="lrow item ${e.cls} ${sectClass(e.type)}"><input type="checkbox" data-sel="${e.key}" ${libSel.has(e.key) ? 'checked' : ''}> ${inner}</label>`
-    : `<a class="lrow item ${e.cls} ${sectClass(e.type)}" href="${e.href}">${inner}</a>`;
+    ? `<label class="lrow item ${e.cls} ${eph} s-memos" style="${colorVars(color)}"><input type="checkbox" data-sel="${e.key}" ${libSel.has(e.key) ? 'checked' : ''}> ${inner}</label>`
+    : `<a class="lrow item ${e.cls} ${eph} s-memos" style="${colorVars(color)}" href="${e.href}">${inner}</a>`;
 };
 const section = (k, icon, title, count, body, keys, cls = '', style = '') => `<details data-k="${k}" ${libOpen.has(k) ? 'open' : ''} class="tree ${cls}" style="${style}">
   <summary><span>${icon} ${esc(title)}</span><span class="meta">${count}</span>${libSelect && keys && keys.length ? `<button class="mini" data-all="${esc(keys.join(','))}">tout</button>` : ''}</summary>${body}</details>`;
@@ -84,7 +83,7 @@ function drawLibrary() {
     const loose = E.filter(e => !e.binders.length);
     const unfiled = section('binder:' + UNFILED, '📄', 'Non classé', loose.length, loose.map(e => row(e, '', UNFILED)).join('') || '<p class="empty small">Vide.</p>', loose.map(e => e.key));
     body.innerHTML = [
-      section('binders', '🗂️', 'Classeurs', binders.length, childrenOf('').map(folder).join('') + unfiled, null, 's-classeurs'),
+      section('binders', FAN_ICON, 'Classeurs', binders.length, childrenOf('').map(folder).join('') + unfiled, null, 's-classeurs'),
       coffresSection(E),
       section('memos', '🧾', 'Par type', E.length, MEMO_CATS.filter(t => t !== 'password').map(t => {
         const l = E.filter(e => inCat(e.note, t));
@@ -140,7 +139,7 @@ function libChrome() {
 }
 
 /* ---------- Accès rapide ---------- */
-const quickRow = n => noteRow(n, TYPE_META[n.type].one, sectClass(n.type), { under: binderLabels(n) });
+const quickRow = n => noteRow(n, TYPE_META[n.type].one, 's-memos', { under: binderLabels(n) });
 /** Toutes les notes avec de quoi filtrer : classeur, catégorie, durée de conservation, thèmes (#). */
 function fullItems() {
   return liveNotes().map(n => {
@@ -189,9 +188,13 @@ function fullFilterBar() {
 }
 const qMore = { fav: false, rec: false };   // « Afficher plus » déployé ?
 function libraryOverview(app) {
-  // titre + deux boutons côte à côte (le mode actif est en surbrillance)
-  $('#view-title').innerHTML = `ACCÈS RAPIDE<span class="vt-tgl"><button type="button" data-vt="full" class="${libFull ? 'on' : ''}">Liste complète</button><button type="button" data-vt="short" class="${libFull ? '' : 'on'}">Liste réduite</button></span>`;
-  $$('#view-title [data-vt]').forEach(b => (b.onclick = e => { e.stopPropagation(); libFull = b.dataset.vt === 'full'; render(); }));
+  // titre (le toucher : Menu) + deux boutons côte à côte (le mode actif est en surbrillance ; liste complète : le retoucher ouvre les filtres)
+  $('#view-title').innerHTML = `ACCÈS RAPIDE<span class="vt-tgl"><button type="button" data-vt="full" class="${libFull ? 'on' : ''}">Liste complète${libFull ? ' ▾' : ''}</button><button type="button" data-vt="short" class="${libFull ? '' : 'on'}">Liste réduite</button></span>`;
+  $$('#view-title [data-vt]').forEach(b => (b.onclick = e => {
+    e.stopPropagation();
+    if (libFull && b.dataset.vt === 'full') return toggleBar(!barOpen);   // « Liste complète ▾ » déjà affichée : ses filtres
+    libFull = b.dataset.vt === 'full'; barOpen = false; render();
+  }));
   $('.top-row').classList.add('has-tgl');
   if (libFull) {
     fullFilterBar();
@@ -244,7 +247,7 @@ VIEWS.tag = (app, r) => {
   const groups = new Map();
   res.forEach(e => { if (!groups.has(e.kind)) groups.set(e.kind, []); groups.get(e.kind).push(e); });
   app.innerHTML = res.length ? `<div class="meta" style="margin:0 4px 6px">${res.length} page${res.length > 1 ? 's' : ''} contiennent <strong>#${esc(tag.label)}</strong></div>
-    ${[...groups].map(([k, list]) => `<div class="h2">${esc(k)}</div>${list.map(e => `<a class="lrow item" href="${e.href}"><span>${e.icon}</span>
-      <span class="grow"><strong>${esc(e.title)}</strong><div class="meta">${esc(snippet(e, [], [r.key]))}</div></span>${lockBadge(e.note)}</a>`).join('')}`).join('')}`
+    ${[...groups].map(([k, list]) => `<div class="h2">${esc(k)}</div>${list.map(e => `<a class="lrow item ${isEph(e.note) ? 'eph' : ''} ${docColor(e.note) ? 'bcol' : ''}" style="${colorVars(docColor(e.note))}" href="${e.href}"><span>${isEph(e.note) ? ephGlass : e.icon}</span>
+      <span class="grow"><strong class="nm">${esc(e.title)}</strong><div class="meta">${esc(snippet(e, [], [r.key]))}</div></span>${lockBadge(e.note)}</a>`).join('')}`).join('')}`
     : '<p class="empty">Plus aucune note ne contient ce thème.</p>';
 };

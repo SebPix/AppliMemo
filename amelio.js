@@ -2,7 +2,7 @@
  *  - Activé / désactivé par le bouton « Améliorations » de la page d'accueil (MENU), à droite de « ＋ Créer ».
  *  - Activé : une languette verticale (80 % de la hauteur) reste visible sur toutes les pages, sans exception.
  *    Un clic la déploie de gauche à droite en une large fenêtre de texte ; ✕ (ou un nouveau clic sur la languette) la rétracte.
- *  - Le texte est mémorisé par page (clé = adresse de la page, ex. #/memos/type/listes) : en changeant de page, on change de texte.
+ *  - Le texte est mémorisé par page (clé = adresse de la page, ex. #/memos/type/divers) : en changeant de page, on change de texte.
  *  - Texte mis en forme (gras, puces, couleurs… : barre propre à la fenêtre, voir Rich.mountBar) : texte brut dans AM_NOTES_KEY, html nettoyé dans AM_HTML_KEY.
  *  - Bouton « Récap » de l'en-tête : liste TOUTES les notes Améliorations, classées par page ; un clic sur une page y mène.
  *  - Stockage : localStorage de cet appareil (non synchronisé) ; inclus dans les exports JSON (voir ameliExport / ameliImport). */
@@ -78,7 +78,7 @@ function amDescribe(key) {
   const safe = f => { try { return f(); } catch (e) { return ''; } };
   if (r === 'menu') return { label: 'Accueil', rank: 0 };
   if (r === 'memos' && p[1] === 'type') return { label: '📝 Mémos · ' + (safe(() => TYPE_META[p[2]].label) || p[2] || ''), rank: 2 };
-  if (r === 'memos' && p[1] === 'modele') return { label: '📑 Liste type', rank: 3 };
+  if (r === 'memos' && p[1] === 'modele') return { label: '📑 Mémo type', rank: 3 };
   if (r === 'classeur') return { label: (safe(() => iconText(binderById(p[1]))) || '📁') + ' ' + (p[1] === UNFILED ? 'Non classé' : safe(() => binderPath(binderById(p[1]))) || 'Classeur supprimé'), rank: 1 };
   if (r === 'note') { const n = safe(() => noteById(p[1])); return { label: n ? TYPE_META[n.type].icon + ' ' + noteTitle(n) : '📝 Mémo supprimé', rank: 4 }; }
   if (r === 'tag') return { label: '# ' + (p[1] || ''), rank: 6 };

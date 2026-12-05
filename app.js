@@ -2,16 +2,16 @@
  * Les pages sont dans notes.js, lists.js, library.js, settings.js ; le démarrage dans main.js. */
 'use strict';
 
-const APP_VERSION = '1.2.2';
+const APP_VERSION = '1.2.3';
 // clés propres à la 1.2 : les données de la 1.1.7 ne sont ni lues ni modifiées (reprise par export / import .json)
 const STORE_KEY = 'applimemo2.data';
 const PREFS_KEY = 'applimemo2.prefs';   // préférences propres à l'appareil
+/* Icônes dessinées : Classeurs (éventail de feuilles multicolores) et Note rapide (deux flèches jaunes « >> »). */
+const FAN_ICON = '<svg class="ico-fan" viewBox="-4.5 2 33 22" aria-hidden="true"><g stroke="#fff" stroke-width=".8"><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#e5484d" transform="rotate(-48 12 20.5)"/><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#f5822a" transform="rotate(-29 12 20.5)"/><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#f7c600" transform="rotate(-10 12 20.5)"/><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#2fa862" transform="rotate(10 12 20.5)"/><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#3d7edb" transform="rotate(29 12 20.5)"/><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#8e5bc4" transform="rotate(48 12 20.5)"/></g><circle cx="12" cy="19.6" r="1.4" fill="#fff" stroke="#555" stroke-width=".6"/></svg>';
+const QUICK_ICON = '<svg class="ico-quick" viewBox="0 0 24 20" aria-hidden="true"><path d="M2 2 L11 10 L2 18 L2 13.5 L6 10 L2 6.5 Z M12 2 L22 10 L12 18 L12 13.5 L16 10 L12 6.5 Z" fill="#ffc800" stroke="#9a7200" stroke-width="1" stroke-linejoin="round"/></svg>';
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const TYPE_META = {
   divers:    { icon: '📝', label: 'Mémos', one: 'Mémo', def: '' },
-  listes:    { icon: '📋', label: 'Liste', one: 'Liste', def: 'Liste' },   // rubrique, pas un type : check-listes et listes
-  checklist: { icon: '☑️', label: 'Check-listes', one: 'Check-liste', def: 'Check-liste' },
-  liste:     { icon: '🗒️', label: 'Listes', one: 'Liste', def: 'Liste' },
   password:  { icon: '🔐', label: 'Coffres-forts', one: 'Coffre-fort', def: 'Coffres-forts' },   // rubrique : documents protégés et « Mes mots de passe », pas un type
   ecritures: { icon: '✍️', label: 'Écritures', one: 'Écriture', def: 'Écriture' },
   birthdays: { icon: '🎂', label: 'Anniversaires', one: 'Anniversaires', def: 'Anniversaires' },
@@ -20,10 +20,7 @@ const TYPE_META = {
   places:    { icon: '📍', label: 'Lieux', one: 'Lieux', def: 'Lieux' },
   voice:     { icon: '🎙️', label: 'Mémos vocaux', one: 'Mémo vocal', def: 'Mémos vocaux' },
 };
-const isListType = t => t === 'checklist' || t === 'liste';
-/** Rubrique d'un type dans l'onglet Mémos : les check-listes et les listes sont réunies dans « Liste ». */
-const catOf = t => (isListType(t) ? 'listes' : t);
-const MEMO_CATS = ['divers', 'listes', 'password', ...Core.TYPES.filter(t => t !== 'divers' && !isListType(t))];   // listes et password : rubriques, pas des types
+const MEMO_CATS = ['divers', 'password', ...Core.TYPES.filter(t => t !== 'divers')];   // password : rubrique, pas un type
 
 /* ---------- Utilitaires ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -35,6 +32,7 @@ const pad = n => String(n).padStart(2, '0');
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const todayISO = () => isoOf(new Date());
 const dateFR = ms => { const d = new Date(ms); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; };
+const fmtStamp = () => { const d = new Date(); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const searchHTML = (id, ph, v = '') => `<input type="search" id="${id}" class="root-q" placeholder="${ph}" value="${esc(v)}" autocomplete="off">`;
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
@@ -66,12 +64,40 @@ const kill = x => { x.deletedAt = x.updatedAt = now(); return x; };   // suppres
 const live = list => list.filter(x => !x.deletedAt);
 const newestFirst = list => list.sort((a, b) => (a.id < b.id ? 1 : -1));
 const liveNotes = () => live(state.notes);
-const noteById = id => liveNotes().find(n => n.id === id);
-const templateById = id => live(state.lists).find(l => l.id === id && l.kind === 'template');
+const noteById = id => liveNotes().find(n => n.id === id) || draftOf('notes', id);
+
+/* ---------- Nouveau document : enregistré seulement une fois rempli ----------
+ * Tant qu'il n'a aucun contenu (au moins 1 caractère, ou un élément ajouté), il reste hors de « state » : ni enregistré, ni synchronisé,
+ * ni listé. Quitté vide, il disparaît. Son nom, sa durée ou son classement ne comptent pas comme contenu. */
+let fresh = null;   // nouveau document ouvert : { id, coll : 'notes' | 'lists', draft : le document tant qu'il n'est pas dans « state » }
+const draftOf = (coll, id) => (fresh && fresh.coll === coll && fresh.draft && fresh.draft.id === id ? fresh.draft : undefined);
+const written = (text, html) => !!String(text || '').trim() || Core.hasWidget(html);
+/** Document (note ou mémo type) sans aucun contenu. */
+function isBlank(x) {
+  if (x.kind === 'template') return !written(x.text, x.html);
+  const d = x.data;
+  if (x.lock) return false;
+  if (x.type === 'divers' || x.type === 'ecritures') return !written(d.text, d.html);
+  return !d.items.length;
+}
+const isBlankFresh = x => !!fresh && fresh.id === x.id && isBlank(x);
+/** Ouvre un nouveau document, pas encore enregistré. */
+function openDraft(coll, item) { leaveFresh(); fresh = { id: item.id, coll, draft: item }; }
+/** Appelé par save() : au premier contenu, le nouveau document entre dans « state ». */
+function keepFresh() { if (fresh && fresh.draft && !isBlank(fresh.draft)) { state[fresh.coll].push(fresh.draft); fresh.draft = null; } }
+/** On quitte le nouveau document : vide, rien n'en est gardé (rempli puis entièrement effacé : il est supprimé). */
+function leaveFresh() {
+  if (!fresh) return;
+  const { id, coll, draft } = fresh, x = draft ? null : (coll === 'notes' ? noteById(id) : templateById(id));
+  fresh = null;
+  if (x && isBlank(x)) { kill(x); save(); }
+}
+const templateById = id => live(state.lists).find(l => l.id === id && l.kind === 'template') || draftOf('lists', id);
 
 let saveTimer = null;
 const saveHooks = [];   // fonctions appelées après chaque modification (synchronisation, Google Agenda)
 function save() {
+  keepFresh();
   $('#save-state').textContent = '…';
   saveHooks.forEach(f => f());
   clearTimeout(saveTimer);
@@ -82,7 +108,8 @@ function flush() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); $('#save-state').textContent = '✓'; }
   catch (e) { $('#save-state').textContent = '⚠'; toast('Stockage plein : exporte une sauvegarde.'); }
 }
-window.addEventListener('pagehide', flush);
+window.addEventListener('pagehide', () => { if (fresh && !fresh.draft) leaveFresh(); flush(); });
+window.addEventListener('pageshow', e => { if (e.persisted) render(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
 /* ---------- Annuler ---------- */
@@ -97,6 +124,11 @@ function withUndo(message, action, onUndo) {   // onUndo : ce qui est hors de «
   });
 }
 
+/* ---------- Fenêtre centrale sur fond flou : un toucher la referme (sauf sur ses boutons) ---------- */
+function closePop() { const p = $('#pop'); p.hidden = true; p.innerHTML = ''; }
+$('#pop').addEventListener('click', e => { if (!e.target.closest('.pop-tools') && !e.target.closest('textarea')) closePop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#pop').hidden) closePop(); });
+
 /* ---------- Toast & feuilles modales ---------- */
 let toastTimer;
 function toast(msg, actionLabel, onAction) {
@@ -107,15 +139,16 @@ function toast(msg, actionLabel, onAction) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.hidden = true), actionLabel ? 6000 : 2500);
 }
-function openSheet(html, bind) {
+function openSheet(html, bind, { center = false } = {}) {   // center : au milieu de l'écran, et non en bas
   const s = $('#sheet');
+  s.classList.toggle('center', center);
   s.innerHTML = `<div class="sheet-card">${html}</div>`;
   s.hidden = false;
   s.onclick = e => { if (e.target === s) closeSheet(); };
   s.style.background = '';
   const card = $('.sheet-card', s);
   bind && bind(card);
-  swipeToClose(s, card);
+  if (!center) swipeToClose(s, card);   // au centre : un toucher en dehors suffit
   return card;
 }
 /** Feuille du bas fermable en la glissant vers le bas. Désactivé si la feuille contient un champ de saisie
@@ -148,15 +181,25 @@ function confirmSheet(title, okLabel, onOk) {
     $('[data-ok]', c).onclick = () => { closeSheet(); onOk(); };
   });
 }
+/** Le premier toucher dans le champ sélectionne tout son contenu (à remplacer d'un coup) ; le suivant place le curseur normalement. */
+function selectOnTap(input) {
+  let armed = true;
+  input.addEventListener('click', () => {
+    if (!armed) return;
+    armed = false;
+    setTimeout(() => input.setSelectionRange(0, input.value.length), 0);   // différé : iOS replace le curseur après le clic
+  });
+  input.addEventListener('blur', () => { armed = true; });
+}
 /** Demande un texte : onOk(valeur, champs du formulaire). extra : champs supplémentaires. */
-function promptSheet(title, { label = '', value = '', okLabel = 'OK', prefix = '', extra = '' } = {}, onOk) {
+function promptSheet(title, { label = '', value = '', okLabel = 'OK', prefix = '', extra = '', center = false } = {}, onOk) {
   openSheet(`<h3>${esc(title)}</h3><form><label>${esc(label)}<div class="row">${prefix ? `<span style="font-weight:600">${esc(prefix)}</span>` : ''}
     <input type="text" name="v" value="${esc(value)}" autocomplete="off" class="grow"></div></label>${extra}
     <div class="row" style="margin-top:12px"><button type="button" class="grow" data-no>Annuler</button><button class="grow btn-gold" type="submit">${esc(okLabel)}</button></div></form>`, c => {
-    const input = $('input', c); setTimeout(() => { input.focus(); input.select(); }, 50);
+    const input = $('input', c); selectOnTap(input); setTimeout(() => { input.focus(); input.select(); }, 50);
     $('[data-no]', c).onclick = closeSheet;
     $('form', c).onsubmit = e => { e.preventDefault(); const v = input.value, fields = new FormData(e.target); closeSheet(); onOk(v, fields); };
-  });
+  }, { center });
 }
 
 /* ---------- Routeur (hash) ----------
@@ -166,7 +209,7 @@ const VIEWS = {};            // rempli par les fichiers de pages : VIEWS[nom] = 
 let renderTok = 0;           // invalide les rendus asynchrones périmés
 const TITLES = { menu: `APPLI MEMO / version N° ${APP_VERSION}`, classeurs: 'CLASSEURS', memos: 'MÉMOS', biblio: 'BIBLIOTHÈQUE', reglages: 'PRÉFÉRENCES' };
 const TAB_OF = { mdp: 'memos', classeurs: 'classeurs', classeur: 'classeurs', memos: 'memos', type: 'memos', modele: 'memos', note: 'memos', biblio: 'biblio', tag: 'biblio' };
-const PARENT = { mdp: '#/memos/type/password', type: '#/memos', modele: '#/memos/type/listes', tag: '#/biblio', reglages: '#/menu' };
+const PARENT = { mdp: '#/memos/type/password', type: '#/memos', modele: '#/memos/type/divers', tag: '#/biblio', reglages: '#/menu' };
 /** Onglet d'une page : une note ouverte depuis un classeur reste dans l'onglet Classeurs. */
 const tabOf = r => (r.name === 'note' && r.binder ? 'classeurs' : TAB_OF[r.name]);
 
@@ -188,7 +231,7 @@ function parentHash(r) {
   if (r.name !== 'note') return PARENT[r.name] || null;
   if (r.binder) return binderExists(r.binder) ? '#/classeur/' + r.binder : '#/classeurs';
   const n = noteById(r.id);
-  return n ? '#/memos/type/' + catOf(n.type) : '#/memos';
+  return n ? '#/memos/type/' + n.type : '#/memos';
 }
 
 /* Mémoire par onglet : on retrouve la dernière fenêtre ouverte dans un onglet en y revenant depuis un autre ; un clic sur l'onglet déjà actif ramène à sa racine. */
@@ -204,40 +247,42 @@ function nav(hash) { if (location.hash === hash) render(); else location.hash = 
 
 /* ---------- Page MENU d'accueil (barre du bas masquée) ---------- */
 VIEWS.menu = app => {
-  const big = (go, ic, lab) => `<button type="button" class="menu-btn" data-go="${go}"><span class="mi">${ic}</span><strong>${lab}</strong></button>`;
-  app.innerHTML = `<div class="menu-wrap"><div class="menu-all">
-    <div class="menu-grid">${big('classeurs', '🗂️', 'Classeurs')}${big('memos', '📝', 'Mémos')}${big('biblio', '📚', 'Bibliothèque')}${big('quick', '<b class="rb-star">★</b>', 'Accès rapide')}</div>
-    <div class="menu-low"><button type="button" class="menu-small" data-go="reglages"><span class="mi">⚙︎</span><span>Préférences</span></button>
-    <button type="button" class="menu-small menu-create" id="menu-add"><span class="mi">＋</span><span>Créer</span></button>
-    <button type="button" class="menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}" id="menu-amelio" aria-pressed="${ameliIsOn()}"><span class="mi">💡</span><span>Améliorations</span></button></div></div></div>`;
+  // 4 lignes × 2 colonnes : petits boutons sur les lignes 1 et 4, grands boutons sur les lignes 2 et 3
+  const btn = (cls, attrs, ic, lab) => `<button type="button" class="${cls}" ${attrs}><span class="mi">${ic}</span><strong>${lab}</strong></button>`;
+  const big = (go, ic, lab) => btn('menu-btn', `data-go="${go}"`, ic, lab);
+  app.innerHTML = `<div class="menu-wrap"><div class="menu-grid">
+    ${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="quick"', '<b class="rb-star">★</b>', 'Accès rapide')}
+    ${big('classeurs', FAN_ICON, 'Classeurs')}${big('memos', '📝', 'Mémos')}
+    ${big('biblio', '📚', 'Bibliothèque')}${btn('menu-btn menu-create', 'id="menu-add"', '＋', 'Créer')}
+    ${btn('menu-small', 'data-go="reglages"', '⚙︎', 'Préférences')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, '💡', 'Améliorations')}</div></div>`;
   $$('[data-go]', app).forEach(b => (b.onclick = () => {
     const v = b.dataset.go;
     if (v === 'reglages') return nav('#/reglages');
     if (v === 'biblio' || v === 'quick') { libOverview = v === 'quick'; return nav('#/biblio'); }   // Bibliothèque et Accès rapide : deux boutons distincts
-    nav(rememberedHash(v));
+    nav(v === 'memos' ? '#/memos' : rememberedHash(v));   // « Mémos » depuis le menu : toujours la page des rubriques
   }));
+  $('#menu-note', app).onclick = quickNote;
   $('#menu-add', app).onclick = quickAddSheet;
   $('#menu-amelio', app).onclick = ameliToggle;
 };
 
 /* Couleurs par rubrique : barre du haut (--sbar) et fond de page (--sbg), voir styles.css « body[data-sect] ».
- * MENU et Préférences gardent le jaune d'origine. Les check-listes et les listes sont en vert. */
-const SECT_BAR = { classeurs: '#3d7edb', memos: '#e39f17', listes: '#15cf5c', lib: '#9278b0', quick: '#b3b3b3' };
-function sectionOf(r, n) {
+ * MENU et Préférences gardent le jaune d'origine. */
+const SECT_BAR = { classeurs: '#3d7edb', memos: '#e39f17', lib: '#9278b0', quick: '#b3b3b3' };
+function sectionOf(r) {
   if (r.name === 'biblio') return libOverview ? 'quick' : 'lib';   // Accès rapide = page 2/2 de la Bibliothèque
   if (r.name === 'tag') return 'lib';
-  if (r.name === 'modele' || (r.name === 'type' && r.type === 'listes') || (n && isListType(n.type))) return 'listes';
   if (r.name === 'classeurs' || r.name === 'classeur') return 'classeurs';
   return TAB_OF[r.name] === 'memos' ? 'memos' : '';
 }
-/** color : couleur choisie pour un classeur (sa page), sinon ''. */
+/** color : couleur d'un classeur (sa page, ou la page d'un document qui y est rangé), sinon ''. */
 function applySection(sect, color = '') {
   const body = document.body;
   if (sect) body.dataset.sect = sect; else delete body.dataset.sect;
   body.classList.toggle('binder-colored', !!color);
   body.classList.toggle('bar-light', !!color && isLightColor(color));
-  if (color) { body.style.setProperty('--bc', color); body.style.setProperty('--bc-bg', paleColor(color)); }
-  else { body.style.removeProperty('--bc'); body.style.removeProperty('--bc-bg'); }
+  if (color) { body.style.setProperty('--bc', color); body.style.setProperty('--bc-bg', paleColor(color)); body.style.setProperty('--bc-soft', softColor(color)); }
+  else ['--bc', '--bc-bg', '--bc-soft'].forEach(p => body.style.removeProperty(p));
   const m = $('meta[name=theme-color]'); if (m) m.content = color || SECT_BAR[sect] || '#c4a33f';
 }
 
@@ -245,28 +290,33 @@ let slideDir = 0;   // sens du dernier glissement entre rubriques (+1 suivante, 
 function render() {
   closeSheet();
   const r = parseRoute(), app = $('#app');
+  if (fresh && !((r.name === 'note' || r.name === 'modele') && r.id === fresh.id)) leaveFresh();
   renderTok++;
   const n = r.name === 'note' ? noteById(r.id) : null;
   const tab = tabOf(r);
   $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === tab));
   if (tab) tabLast[tab] = location.hash || '#/' + tab;
   $('#view-title').textContent = TITLES[r.name] || '';
-  $('#view-title').classList.remove('tt'); topSub = ''; titleEdit = null;
+  $('#view-title').classList.remove('tt', 'eph'); topSub = ''; titleEdit = null;
   $('.top-row').classList.remove('has-tgl');
-  document.body.classList.remove('tpl-page');   // fond vert des listes types : posé par leur page
+  titleHome = ['classeurs', 'memos', 'biblio'].includes(r.name) || (r.name === 'type' && r.type === 'divers');   // « divers » : la page titrée MÉMOS
+  $('#view-title').setAttribute('aria-label', titleHome ? 'Retour au menu' : 'Boutons de la page');
   const binder = r.name === 'classeur' && binderById(r.id);
-  applySection(sectionOf(r, n), (binder && binder.color) || '');
+  const color = n ? docColor(n, r.binder) : (binder && binder.color) || '';
+  applySection(sectionOf(r), color);
+  document.body.classList.toggle('doc-colored', !!n && !!color);   // document d'un classeur coloré : son contenu l'est aussi
   document.body.classList.toggle('on-menu', r.name === 'menu');
   { const fr = $('#filter-rows'); fr.hidden = true; fr.innerHTML = ''; }   // lignes de filtres : propres à la liste complète d'Accès rapide
   libChrome();
   { // à gauche de la barre du haut : flèches « page précédente » + icône de la rubrique
-    const ico = { classeurs: '🗂️', memos: '📝', biblio: libOverview ? '<b class="rb-star">★</b>' : '📚' }[tab] || '';
+    const ico = { classeurs: FAN_ICON, memos: '📝', biblio: libOverview ? '<b class="rb-star">★</b>' : '📚' }[tab] || '';
     const ti = $('#top-ico'); ti.innerHTML = ico; ti.hidden = !ico;
     const up = !!parentHash(r);
     $('#top-arrow').hidden = !up;
     $('#top-back').hidden = !ico && !up;
   }
   setActions(null);
+  ['#class-slot', '#tag-slot', '#crumbs'].forEach(s => { $(s).innerHTML = ''; });   // classement, #raccourcis et arborescence : remplis par la page d'une note
   VIEWS[r.name](app, r);
   Hist.open();
   syncTop();
@@ -282,6 +332,7 @@ let topActions = [];
 let barOpen = false;
 let titleEdit = null;   // { name, fn } : la page peut être renommée (ligne « nom ✏️ » en haut de la lucarne)
 let topSub = '';        // petite ligne sous le titre (type d'un mémo nommé)
+let titleHome = false;  // Classeurs, Mémos, Bibliothèque, Accès rapide : toucher le titre ramène au Menu
 /** Titre d'une page de mémo : « icône + nom » dans la barre du haut ; onEdit : renommer. */
 function setNoteTitle({ icon, name, sub, onEdit, extra = '' }) {
   titleEdit = onEdit ? { name, fn: onEdit } : null;
@@ -306,7 +357,12 @@ function updateTop() { document.documentElement.style.setProperty('--toph', $('.
 function syncTop() {
   renderBarPop(barOpen && topActions.length > 0);
   const hasText = !!$('#app .rte'), editable = typeof Hist !== 'undefined' && !!Hist.target();
-  $('#fmt-strip').hidden = !hasText && !editable;
+  const filing = $('#class-slot').childElementCount > 0, tagged = $('#tag-slot').childElementCount > 0;
+  $('#class-slot').hidden = !filing;
+  $('#tag-slot').hidden = !tagged;
+  $('.fmt-head').classList.toggle('has-tags', tagged);   // bande resserrée sur téléphone, voir styles.css
+  $('#crumbs').hidden = !$('#crumbs').childElementCount;
+  $('#fmt-strip').hidden = !hasText && !editable && !filing && !tagged;
   ['#ft-fmt', '#ft-add', '#fmt-bar', '#add-bar'].forEach(s => { $(s).hidden = !hasText; });
   $('#hist').hidden = !editable;
   if (!hasText) $('#fmt-pop').hidden = true;
@@ -328,7 +384,11 @@ document.addEventListener('transitionend', e => { if (e.target.closest && e.targ
 document.addEventListener('fmtlayout', updateTop);   // émis par Rich.mountBar à chaque rétractation / dépliage d'une ligne
 window.addEventListener('resize', updateTop);
 const titleEl = $('#view-title');
-const titleClick = e => { if (!e.target.closest('button, a')) toggleBar(!barOpen); };
+const titleClick = e => {
+  if (e.target.closest('button, a')) return;
+  if (titleHome) return nav('#/menu');
+  toggleBar(!barOpen);
+};
 titleEl.addEventListener('contextmenu', e => e.preventDefault());
 titleEl.addEventListener('click', titleClick);
 titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); titleClick(e); } });

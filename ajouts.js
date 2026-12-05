@@ -2,7 +2,9 @@
  *   puces à cocher · listing · lien web          (ligne 1)
  *   vocal · fenêtre déroulante · raccourcis (#)  (ligne 2)
  * Tout est stocké dans le html du texte (valeurs autorisées : voir core.js) :
- *   puce     <div data-ck="0|1" [data-strike="0"] [data-del="1"] [data-box="1|3|4"] [data-col="1…7"]>texte</div>
+ *   puce     <div data-ck="0|1" [data-strike="0"] [data-del="1"] [data-box="1|3|4"] [data-col="1…7"] [data-cols="2|3"] [data-cut="roll|hover"]>texte</div>
+ *            data-cols : liste de puces sur 2 ou 3 colonnes. data-cut : ligne trop longue coupée, à dérouler (▾) ou à voir au survol / à l'appui
+ *            (sans data-cut : elle passe à la ligne).
  *   fenêtre  <div data-fold="1" [data-bg="1…8"] [data-shut="1"]><div>lignes…</div></div>
  *   vocal    <span data-voc="<id du son>" data-dur="s">nom</span>        lien  <a href="https://…">titre</a>
  * L'état déplié / replié affiché (classe « shut ») ne vaut que pour la page en cours ; data-shut = état à l'ouverture. */
@@ -94,8 +96,51 @@ const Ajouts = (() => {
     const s = getSelection(); s.removeAllRanges(); s.addRange(after);
   }
 
+  /* ---------- Lignes coupées (puces « dérouler » / « survol ») ---------- */
+  let measuring = 0;
+  /** Repère (classe « cut ») les puces dont le texte ne tient pas sur la ligne. */
+  function measure() {
+    measuring = 0;
+    $$('#app .rte [data-ck]').forEach(el => {
+      if (!el.hasAttribute('data-cut')) return el.classList.remove('cut', 'open', 'editing');
+      if (el.classList.contains('open') || el.classList.contains('editing')) return;
+      el.classList.remove('cut');
+      if (el.scrollWidth > el.clientWidth + 1) el.classList.add('cut');
+    });
+  }
+  const measureSoon = () => { if (!measuring) measuring = setTimeout(measure, 0); };
+  window.addEventListener('resize', measureSoon);
+  /** La ligne où l'on écrit s'affiche en entier. */
+  function syncEditing() {
+    const s = getSelection(), n = s.rangeCount && s.anchorNode, el = n && (n.nodeType === 1 ? n : n.parentElement), ed = el && el.closest('#app .rte');
+    const ck = ed && document.activeElement === ed ? el.closest('[data-ck][data-cut]') : null;
+    $$('#app .rte [data-ck].editing').forEach(x => { if (x !== ck) { x.classList.remove('editing'); measureSoon(); } });
+    if (ck) { ck.classList.add('editing'); ck.classList.remove('open'); hideTip(); }
+  }
+  document.addEventListener('selectionchange', syncEditing);
+  $('#app').addEventListener('focusout', () => setTimeout(syncEditing, 0));
+  /* Survol à la souris : le texte entier dans une bulle. */
+  let tip = null;
+  function hideTip() { if (tip) { tip.remove(); tip = null; } }
+  function showTip(ck) {
+    hideTip();
+    tip = document.createElement('div'); tip.className = 'ck-tip'; tip.setAttribute('role', 'tooltip');
+    ck.childNodes.forEach(x => tip.appendChild(x.cloneNode(true)));
+    document.body.appendChild(tip);
+    const r = ck.getBoundingClientRect(), h = tip.offsetHeight, w = tip.offsetWidth;
+    tip.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    tip.style.top = (r.bottom + 4 + h < innerHeight ? r.bottom + 4 : Math.max(8, r.top - h - 4)) + 'px';
+  }
+  const hoverable = t => t && t.closest && t.closest('#app .rte [data-ck][data-cut="hover"].cut:not(.editing)');
+  document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const ck = hoverable(e.target); if (ck) showTip(ck); });
+  document.addEventListener('pointerout', e => { if (e.pointerType === 'mouse' && hoverable(e.target) && hoverable(e.target) !== hoverable(e.relatedTarget)) hideTip(); });
+  document.addEventListener('pointerdown', hideTip, true);
+  window.addEventListener('scroll', hideTip, true);
+  window.addEventListener('hashchange', hideTip);
+
   /* ---------- Présentation (ce qui n'est pas enregistré) ---------- */
   function decorate(ed) {
+    measureSoon();
     $$('[data-voc]', ed).forEach(v => { if (v.getAttribute('contenteditable') !== 'false') v.setAttribute('contenteditable', 'false'); });
     $$('[data-fold]', ed).forEach(f => {
       if (!f.classList.contains('dec')) { f.classList.add('dec'); f.classList.toggle('shut', f.hasAttribute('data-shut')); }
@@ -105,11 +150,16 @@ const Ajouts = (() => {
     if (ed.lastElementChild && ed.lastElementChild === ed.lastChild && ed.lastChild.hasAttribute('data-fold')) ed.appendChild(emptyLine());   // pour pouvoir écrire dessous
   }
   new MutationObserver(() => $$('#app .rte').forEach(decorate)).observe($('#app'), { childList: true, subtree: true });
-  $('#app').addEventListener('input', e => { const ed = e.target.closest && e.target.closest('.rte'); if (ed) $$('[data-fold]', ed).forEach(f => f.classList.toggle('blank', !f.textContent.trim())); });
+  $('#app').addEventListener('input', e => { const ed = e.target.closest && e.target.closest('.rte'); if (ed) { $$('[data-fold]', ed).forEach(f => f.classList.toggle('blank', !f.textContent.trim())); measureSoon(); hideTip(); } });
 
   /* ---------- Entrée sur une puce : puce suivante (décochée) ; sur une puce vide : fin de la liste ---------- */
   const caretEl = () => { const s = getSelection(), n = s.rangeCount && s.anchorNode; return n ? (n.nodeType === 1 ? n : n.parentElement) : null; };
-  const stripPuce = el => ['data-ck', 'data-strike', 'data-del', 'data-box', 'data-col'].forEach(a => el.removeAttribute(a));
+  const stripPuce = el => ['data-ck', 'data-strike', 'data-del', 'data-box', 'data-col', 'data-cols', 'data-cut'].forEach(a => el.removeAttribute(a));
+  /** Une puce ajoutée à la suite d'une liste en prend les colonnes et le traitement des lignes coupées. */
+  function joinList(el) {
+    const p = el.previousElementSibling; if (!p || !p.hasAttribute('data-ck')) return;
+    ['data-cols', 'data-cut'].forEach(a => { if (p.hasAttribute(a)) el.setAttribute(a, p.getAttribute(a)); });
+  }
   document.addEventListener('beforeinput', e => {
     if (e.inputType !== 'insertParagraph') return;
     const el = caretEl(), ed = el && el.closest('#app .rte'); if (!ed) return;
@@ -134,9 +184,9 @@ const Ajouts = (() => {
   /* ---------- Les six boutons ---------- */
   function addCheck(ctx) {
     const lines = linesOf(ctx), plain = lines.filter(l => l.tagName === 'DIV' && !l.hasAttribute('data-fold'));
-    if (!plain.length) { const d = emptyLine(); d.setAttribute('data-ck', '0'); lines.pop().after(d); setCaret(ctx.ed, d); return fire(ctx.ed); }
+    if (!plain.length) { const d = emptyLine(); d.setAttribute('data-ck', '0'); lines.pop().after(d); joinList(d); setCaret(ctx.ed, d); return fire(ctx.ed); }
     const off = plain.every(l => l.hasAttribute('data-ck'));
-    plain.forEach(l => { if (off) stripPuce(l); else if (!l.hasAttribute('data-ck')) l.setAttribute('data-ck', '0'); });
+    plain.forEach(l => { if (off) stripPuce(l); else if (!l.hasAttribute('data-ck')) { l.setAttribute('data-ck', '0'); joinList(l); } });
     setCaret(ctx.ed, plain[plain.length - 1]); fire(ctx.ed);
   }
   function listingSheet(ctx) {
@@ -147,10 +197,11 @@ const Ajouts = (() => {
       $('[data-ok]', c).onclick = () => {
         const rows = $('#aj-list', c).value.split('\n').map(l => l.replace(/^\s*(?:[-*•☐☑]|\[[ xX]?\])\s*/, '').trim()).filter(Boolean);
         closeSheet(); if (!rows.length || !ctx.ed.isConnected) return;
-        putBlocks(ctx, rows.map(t => { const d = document.createElement('div'); d.setAttribute('data-ck', '0'); d.textContent = t; return d; }));
+        const added = rows.map(t => { const d = document.createElement('div'); d.setAttribute('data-ck', '0'); d.textContent = t; return d; });
+        putBlocks(ctx, added); added.forEach(joinList);
         fire(ctx.ed); toast(`${rows.length} élément${rows.length > 1 ? 's' : ''} ajouté${rows.length > 1 ? 's' : ''}.`);
       };
-    });
+    }, { center: true });
   }
 
   /* ----- Bibliothèque : là où l'on enregistre un lien ou un vocal, et d'où on les recharge ----- */
@@ -204,7 +255,7 @@ const Ajouts = (() => {
         if (keep) { if (stored('links').some(x => x.it.url === u)) toast('Ce lien est déjà dans la bibliothèque.'); else { store('links', where, { id: uid(), titre: t, url: u, cat: '', note: '' }); toast('Lien enregistré dans la bibliothèque ✓'); } }
         onOk(t, u);
       };
-    });
+    }, { center: true });
   }
   function addLink(ctx) {
     const el = ctx.range.startContainer.nodeType === 1 ? ctx.range.startContainer : ctx.range.startContainer.parentElement, a = !ctx.none && el.closest('a');
@@ -300,7 +351,7 @@ const Ajouts = (() => {
         putInline(ctx, chip); fire(ctx.ed);
         if (keep) { store('voice', where, { id, titre: name || 'vocal', dur: made.dur, at: Date.now(), mime: made.blob.type, note: '' }); toast('Vocal enregistré dans la bibliothèque ✓'); }
       };
-    });
+    }, { center: true });
   }
   function voicePop(ed, chip) {
     const id = chip.getAttribute('data-voc'), dur = +chip.getAttribute('data-dur') || 0, name = chip.textContent === 'vocal' ? '' : chip.textContent;
@@ -396,7 +447,7 @@ const Ajouts = (() => {
       };
       $$('[data-t]', c).forEach(b => (b.onclick = () => insert(b.dataset.t)));
       $('form', c).onsubmit = e => { e.preventDefault(); insert(e.target.elements.t.value); };
-    });
+    }, { center: true });
   }
 
   /* ---------- Fenêtre centrale sur fond flou (configuration) ---------- */
@@ -424,25 +475,52 @@ const Ajouts = (() => {
     }
     ck.setAttribute('data-ck', on ? '1' : '0'); fire(ed);
   }
+  /** La liste (puces qui se suivent) dont fait partie cette puce. */
+  function listOf(ck) {
+    const out = [ck];
+    for (let p = ck.previousElementSibling; p && p.hasAttribute('data-ck'); p = p.previousElementSibling) out.unshift(p);
+    for (let p = ck.nextElementSibling; p && p.hasAttribute('data-ck'); p = p.nextElementSibling) out.push(p);
+    return out;
+  }
+  const CUT_HELP = { wrap: 'Le texte se répartit sur plusieurs lignes.', roll: 'Le texte est coupé ; ▾ le déroule en entier.', hover: 'Le texte est coupé ; il s’affiche en entier au survol (écran tactile : un appui ouvre une fenêtre, un autre la referme).' };
   function checkConfig(ed, ck) {
-    const get = () => ({ strike: ck.getAttribute('data-strike') === '0' ? '0' : '1', del: ck.hasAttribute('data-del') ? '1' : '0', box: ck.getAttribute('data-box') || '2', col: ck.getAttribute('data-col') || '0' });
+    const get = () => ({ strike: ck.getAttribute('data-strike') === '0' ? '0' : '1', del: ck.hasAttribute('data-del') ? '1' : '0', box: ck.getAttribute('data-box') || '2', col: ck.getAttribute('data-col') || '0',
+      cols: ck.getAttribute('data-cols') || '1', cut: ck.getAttribute('data-cut') || 'wrap' });
     const now_ = get();
     const set = (el, k, v) => {
-      const attr = 'data-' + k, def = { strike: '1', del: '0', box: '2', col: '0' }[k];
+      const attr = 'data-' + k, def = { strike: '1', del: '0', box: '2', col: '0', cols: '1', cut: 'wrap' }[k];
       if (v === def) el.removeAttribute(attr); else el.setAttribute(attr, v);
+      if (k === 'cut') el.classList.remove('open', 'cut', 'editing');
     };
     popCard(`<h3>Puce à cocher</h3>
       <div class="aj-lab">Cochée = texte barré</div>${seg('strike', [['1', 'Oui'], ['0', 'Non']], now_.strike)}
       <div class="aj-lab">Cochée = ligne supprimée <span class="meta">(↶ la rétablit)</span></div>${seg('del', [['1', 'Oui'], ['0', 'Non']], now_.del)}
       <div class="aj-lab">Taille de la puce</div>${seg('box', [['1', 'Petite'], ['2', 'Normale'], ['3', 'Grande'], ['4', 'Très grande']], now_.box)}
       <div class="aj-lab">Couleur de la puce</div><div class="swatches" data-k="col">${PUCE_COLORS.map((col, i) => `<button type="button" class="swatch ${String(i) === now_.col ? 'on' : ''}" data-v="${i}" style="background:${col}" aria-label="${i ? 'Couleur ' + i : 'Couleur par défaut'}"></button>`).join('')}</div>
+      <div class="aj-lab">Colonnes <span class="meta">(toute la liste)</span></div>${seg('cols', [['1', '1'], ['2', '2'], ['3', '3']], now_.cols)}
+      <div class="aj-lab">Ligne trop longue <span class="meta">(toute la liste)</span></div>${seg('cut', [['wrap', 'Passer à la ligne'], ['roll', 'Dérouler'], ['hover', 'Survol']], now_.cut)}
+      <p class="meta aj-help">${CUT_HELP[now_.cut]}</p>
       <label class="row aj-all"><input type="checkbox" data-all style="width:auto"><span>Appliquer à toutes les puces de ce texte</span></label>
       <div class="btn-list"><button class="btn-gold" data-ok>OK</button></div>`, c => {
-      const all = $('[data-all]', c), targets = () => (all.checked ? $$('[data-ck]', ed) : [ck]);
-      ['strike', 'del', 'box', 'col'].forEach(k => bindSeg(c, k, v => { targets().forEach(el => set(el, k, v)); fire(ed); }));
-      all.onchange = () => { if (!all.checked) return; const v = get(); targets().forEach(el => Object.entries(v).forEach(([k, x]) => set(el, k, x))); fire(ed); };
+      const all = $('[data-all]', c), every = () => $$('[data-ck]', ed);
+      const targets = k => (all.checked ? every() : k === 'cols' || k === 'cut' ? listOf(ck) : [ck]);
+      ['strike', 'del', 'box', 'col', 'cols', 'cut'].forEach(k => bindSeg(c, k, v => {
+        if (k === 'cols') toLines(ck.parentElement);   // un texte resté hors ligne se mettrait à côté des colonnes
+        targets(k).forEach(el => set(el, k, v));
+        if (k === 'cut') $('.aj-help', c).textContent = CUT_HELP[v];
+        fire(ed);
+      }));
+      all.onchange = () => { if (!all.checked) return; const v = get(); toLines(ck.parentElement); every().forEach(el => Object.entries(v).forEach(([k, x]) => set(el, k, x))); fire(ed); };
       $('[data-ok]', c).onclick = closePop;
     });
+  }
+  /** « Survol » sur écran tactile : le texte entier dans une fenêtre, refermée par un nouvel appui. */
+  function peek(ed, ck) {
+    const p = $('#pop');
+    p.innerHTML = '<div class="pop-card"><div class="pop-text"></div><div class="pop-tools"><button type="button" data-e>✎ Modifier</button></div></div>';
+    ck.childNodes.forEach(x => $('.pop-text', p).appendChild(x.cloneNode(true)));
+    p.hidden = false; popAt = Date.now();
+    $('[data-e]', p).onclick = e => { e.stopPropagation(); closePop(); if (ck.isConnected) { setCaret(ed, ck); syncEditing(); } };
   }
 
   /* ---------- Touchers et appuis longs dans un texte ---------- */
@@ -454,8 +532,11 @@ const Ajouts = (() => {
     if (f && f.classList.contains('shut')) return { kind: 'fold', el: f, ed, shut: true };
     const v = t.closest('[data-voc]'); if (v) return { kind: 'voc', el: v, ed };
     const ck = t.closest('[data-ck]'); if (ck && inPad(ck)) return { kind: 'ck', el: ck, ed };
+    const cut = ck && ck.classList.contains('cut') && !ck.classList.contains('editing') ? ck.getAttribute('data-cut') : '';
+    if (cut === 'roll' && e.clientX > ck.getBoundingClientRect().right - 32) return { kind: 'roll', el: ck, ed };   // la flèche ▾
     if (f && inPad(f)) return { kind: 'fold', el: f, ed };
     const a = t.closest('a[href]'); if (a) return { kind: 'link', el: a, ed };
+    if (cut === 'hover' && (e.pointerType === 'touch' || e.pointerType === 'pen')) return { kind: 'peek', el: ck, ed };
     return null;
   }
   let press = null, swallow = false;
@@ -479,14 +560,16 @@ const Ajouts = (() => {
     drop(); swallow = true;
     if (p.long || !p.el.isConnected) return;
     if (p.kind === 'ck') toggleCheck(p.ed, p.el);
-    else if (p.kind === 'fold') toggleFold(p.el);
+    else if (p.kind === 'fold') { toggleFold(p.el); measureSoon(); }
+    else if (p.kind === 'roll') p.el.classList.toggle('open');
+    else if (p.kind === 'peek') peek(p.ed, p.el);
     else if (p.kind === 'voc') voicePop(p.ed, p.el);
     else linkPop(p.ed, p.el);
   }, true);
   // sur une puce ou le bandeau d'une fenêtre : pas de sélection de texte native, qui interromprait l'appui long (iPhone)
   document.addEventListener('touchstart', e => {
     const z = e.touches.length === 1 && zoneOf({ target: e.target, clientX: e.touches[0].clientX });
-    if (z && (z.kind === 'ck' || (z.kind === 'fold' && !z.shut)) && e.cancelable) e.preventDefault();
+    if (z && (z.kind === 'ck' || z.kind === 'roll' || (z.kind === 'fold' && !z.shut)) && e.cancelable) e.preventDefault();
   }, { capture: true, passive: false });
   // le toucher d'un élément ne doit ni placer le curseur, ni ouvrir le clavier, ni suivre le lien, ni ouvrir le menu du navigateur
   document.addEventListener('mousedown', e => { if (zoneOf(e)) e.preventDefault(); }, true);

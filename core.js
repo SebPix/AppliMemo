@@ -1,11 +1,11 @@
 /* AppliMémo — cœur des données (pur, sans DOM) : nettoyage, fusion, durée de conservation, hashtags.
  *
  * Modèle (v6) :
- *   notes : mémos typés. divers = « Mémos » ; checklist et liste = rubrique « Liste » ;
- *           les autres types : ecritures, birthdays, links, emails, places, voice.
- *           Les anciennes « fiches de mots de passe » (type password) deviennent des mémos protégés.
+ *   notes : mémos typés. divers = « Mémos » ; les autres types : ecritures, birthdays, links, emails, places, voice.
+ *           Les anciennes « fiches de mots de passe » (type password) deviennent des mémos protégés ; les anciennes
+ *           check-listes et listes (types checklist et liste) deviennent des mémos (puces à cocher, fenêtres déroulantes).
  *   binders : classeurs { name, parent, color, icon } (un classeur peut en contenir d'autres) ; une note peut en avoir plusieurs (note.binders = [id, …]).
- *   lists : listes types (kind 'template') et versions archivées (kind 'version') de check-listes.
+ *   lists : mémos types (kind 'template') : { name, text, html }. Les anciennes versions archivées deviennent des mémos.
  *   vaults : coffres-forts { name, salt, iter, check, hint (indice, EN CLAIR), old : paramètres d'avant les changements de mot de passe }
  *           (jamais un mot de passe). L'ancien coffre unique (« vault ») devient le premier coffre-fort.
  *           Le coffre spécial id 'perso' protège « Mes mots de passe » (ask : redemander le mot de passe à chaque ouverture ;
@@ -13,15 +13,16 @@
  *   secrets : « Mes mots de passe » : chaque entrée et chaque dossier chiffré à part { enc, kid } (rien en clair, voir mdp.js).
  * Chaque élément porte id, updatedAt (ms) et, s'il est supprimé, deletedAt (« pierre tombale »)
  * pour que la suppression se propage à la fusion. La version la plus récente de chaque id gagne.
- * Conservation d'une note : sans limite (rien) · keep:'eph' (24 h) · keep:'date' ; until = instant (ms) de suppression.
+ * Conservation d'une note : sans limite (rien) · keep:'eph' (24 h, jamais favorite) · keep:'date' ; until = instant (ms) de suppression.
  * Les # (hashtags) ne sont pas stockés : ils sont déduits du texte des notes.
  * Document protégé par mot de passe : data est vide, le contenu chiffré est dans lock { enc, kid, aud : sons qu'il utilise, own }.
  *   Rangé dans un coffre-fort : kid = salt du coffre. Protégé séparément : own { salt, iter, check, hint } = son propre mot de passe, kid = own.salt.
  *   ask : redemander le mot de passe à chaque ouverture. */
 (function (root) {
   'use strict';
-  const SCHEMA = 6;
-  const TYPES = ['divers', 'checklist', 'liste', 'ecritures', 'birthdays', 'links', 'emails', 'places', 'voice'];
+  const SCHEMA = 7;
+  const TYPES = ['divers', 'ecritures', 'birthdays', 'links', 'emails', 'places', 'voice'];
+  const OLD_LISTS = ['checklist', 'liste'];   // anciens types, convertis en mémos
   const KEEPS = ['never', 'eph', 'date'];
   const EPH_MS = 24 * 36e5;
   const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -35,7 +36,6 @@
   const arr = v => (Array.isArray(v) ? v : []);
   const obj = v => (v && typeof v === 'object' ? v : {});
   const int = (v, min, max) => { const n = parseInt(v, 10); return n >= min && n <= max ? n : null; };
-  const cols = v => ([1, 2, 3].includes(+v) ? +v : 2);
 
   /** Adresse web sûre (http/https uniquement) ; ajoute https:// si besoin ; '' si refusée. */
   function safeUrl(u) {
@@ -87,7 +87,7 @@
   const attrOf = (attrs, name) => { const m = new RegExp('(?:^|\\s)' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s"\'>]+))', 'i').exec(attrs); return m ? (m[1] ?? m[2] ?? m[3] ?? '') : null; };
   /* Éléments ajoutés dans un texte (voir ajouts.js) : puce à cocher et fenêtre déroulante (div), vocal (span). Valeurs imposées. */
   const WIDGET_ATTRS = {
-    div: [['data-ck', /^[01]$/], ['data-strike', /^0$/], ['data-del', /^1$/], ['data-box', /^[134]$/], ['data-col', /^[1-7]$/], ['data-fold', /^1$/], ['data-bg', /^[1-8]$/], ['data-shut', /^1$/]],
+    div: [['data-ck', /^[01]$/], ['data-strike', /^0$/], ['data-del', /^1$/], ['data-box', /^[134]$/], ['data-col', /^[1-7]$/], ['data-cols', /^[23]$/], ['data-cut', /^(roll|hover)$/], ['data-fold', /^1$/], ['data-bg', /^[1-8]$/], ['data-shut', /^1$/]],
     span: [['data-voc', ID_RE], ['data-dur', /^\d{1,5}$/]],
   };
   /** Le html contient-il un de ces éléments ? (un texte « vide » doit alors quand même garder son html) */
@@ -163,8 +163,6 @@
     return o;
   }
   const iid = (x, i) => (isId(x.id) ? x.id : 'i' + i);
-  /** Ligne de check-liste ; blk : bloc de texte pleine largeur. */
-  const checkRow = (x, i) => { x = obj(x); return x.blk ? { id: iid(x, i), t: str(x.t, 20000), done: !!x.done, blk: true } : { id: iid(x, i), t: str(x.t, 1000), done: !!x.done }; };
   /** Adresse web : une adresse refusée (import) n'est pas perdue, elle passe dans la note de la fiche. */
   function linkItem(x, i) {
     const url = safeUrl(x.url), raw = str(x.url, 2000).trim();
@@ -180,30 +178,47 @@
     voice: (x, i) => ({ id: iid(x, i), titre: str(x.titre, 300), dur: Math.max(0, Math.min(86400, Math.round(num(x.dur)))), at: num(x.at),
       mime: /^audio\/[\w.+-]+(;[\w=.+ -]*)?$/.test(x.mime) ? str(x.mime, 60) : '', note: str(x.note, 2000) }),
   };
-  /** Partie d'une « Liste » : texte mis en forme (k:'text'), bloc déployable à titre (k:'blk') ou check-liste (k:'cl'). */
-  const normPart = (p, i) => {
-    if (!p || typeof p !== 'object') return null;
-    const id = iid(p, i);
-    if (p.k === 'cl') return { id, k: 'cl', title: str(p.title, 200), items: arr(p.items).slice(0, 2000).map(checkRow), cols: cols(p.cols) };
-    if (p.k === 'blk') return withRich({ id, k: 'blk', title: str(p.title, 200), text: str(p.text) }, p.html, str(p.text));
-    return withRich({ id, k: 'text', text: str(p.text) }, p.html, str(p.text));
-  };
+  /* ---------- Anciennes check-listes et listes → mémos ---------- */
+  const escText = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const textHtml = t => escText(t).replace(/\r?\n/g, '<br>');
+  /** Lignes d'une check-liste → puces à cocher, sur le même nombre de colonnes (2 par défaut) ; un bloc de texte reste pleine largeur. */
+  function rowsHtml(items, cols) {
+    const c = [1, 2, 3].includes(+cols) ? +cols : 2;
+    return arr(items).slice(0, 2000).map(x => {
+      const i = obj(x), t = str(i.t, i.blk ? 20000 : 1000);
+      return t.trim() ? `<div data-ck="${i.done ? 1 : 0}"${!i.blk && c > 1 ? ` data-cols="${c}"` : ''}>${textHtml(t)}</div>` : '';
+    }).join('');
+  }
+  /** Partie d'une ancienne « Liste » : texte, bloc à titre (→ fenêtre déroulante) ou check-liste (→ titre en gras et puces). */
+  function partHtml(part) {
+    const p = obj(part), title = str(p.title, 200).trim();
+    if (p.k === 'cl') return (title ? `<div><b>${escText(title)}</b></div>` : '') + rowsHtml(p.items, p.cols);
+    const text = str(p.text), h = richOK(p.html, text) ? cleanHtml(p.html) : textHtml(text), full = !!text.trim() || hasWidget(h);
+    const at = h.search(/<(div|ul|ol)[\s>]/), head = at < 0 ? h : h.slice(0, at);   // un début de texte hors ligne en devient une
+    const lines = (head ? `<div>${head}</div>` : '') + (at < 0 ? '' : h.slice(at));
+    if (p.k !== 'blk') return full ? lines : '';
+    return title || full ? `<div data-fold="1"><div><b>${escText(title || 'Bloc')}</b></div>${full ? lines : ''}</div>` : '';
+  }
+  const isOldList = d => Array.isArray(d.parts) || d.cols !== undefined || arr(d.items).some(i => i && typeof i.t === 'string');
+  /** Contenu d'une ancienne check-liste ou liste → contenu d'un mémo. */
+  function oldListData(d) {
+    const raw = Array.isArray(d.parts) ? d.parts.slice(0, 500).map(partHtml).join('') : rowsHtml(d.items, d.cols);
+    if (raw.length > 400000) return { text: htmlText(raw) };   // trop long pour la mise en forme : le texte est gardé
+    const html = cleanHtml(raw);
+    return withRich({ text: htmlText(html) }, html, htmlText(html));
+  }
   function normEnc(e) {
     return e && typeof e === 'object' && typeof e.iv === 'string' && typeof e.ct === 'string' && e.iv.length < 100 &&
       e.ct.length < 4e6 && B64_RE.test(e.iv) && B64_RE.test(e.ct) ? { iv: e.iv, ct: e.ct } : null;
   }
   /** Contenu vide d'une note de ce type. */
   function emptyData(type) {
-    if (type === 'divers' || type === 'ecritures') return { text: '' };
-    if (type === 'liste') return { parts: [] };
-    if (type === 'checklist') return { items: [], cols: 2 };
-    return { items: [] };
+    return type === 'divers' || type === 'ecritures' ? { text: '' } : { items: [] };
   }
   function normData(type, d) {
+    if (type === 'divers' && d.text === undefined && isOldList(d)) return oldListData(d);   // (aussi après déchiffrement d'un document protégé)
     if (type === 'divers' && d.text === undefined && Array.isArray(d.items)) return { text: str(ficheText(d.items)) };   // contenu d'une ancienne fiche
     if (type === 'divers' || type === 'ecritures') return withRich({ text: str(d.text) }, d.html, str(d.text));
-    if (type === 'checklist') return { items: arr(d.items).map(checkRow), cols: cols(d.cols) };
-    if (type === 'liste') return { parts: arr(d.parts).slice(0, 500).map(normPart).filter(Boolean) };
     return { items: arr(d.items).map((it, i) => ITEM_NORM[type](obj(it), i)) };
   }
   /** Contenu protégé d'une note : { enc, kid, aud, own } ou null. */
@@ -235,12 +250,14 @@
   }
   function normNote(x) {
     if (x && x.type === 'password') x = fromFiche(x);
+    if (x && OLD_LISTS.includes(x.type)) x = { ...x, type: 'divers' };
     const o = base(x);
     if (!o || !TYPES.includes(x.type)) return null;
     Object.assign(o, { type: x.type, title: str(x.title, 200), fav: !!x.fav });
     if ((x.keep === 'eph' || x.keep === 'date') && num(x.until) > 0) { o.keep = x.keep; o.until = Math.round(num(x.until)); }
     else if (num(x.eph) > 0) { o.keep = 'eph'; o.until = Math.round(num(x.eph)); }   // note éphémère de la 1.1.7
     if (DATE_RE.test(x.cal)) { o.cal = x.cal; if (TIME_RE.test(x.calTime)) o.calTime = x.calTime; }   // date (et heure) dans Google Agenda
+    if (o.keep === 'eph') o.fav = false;   // un document éphémère ne peut pas être favori
     const binders = [...new Set(arr(x.binders).filter(isId))].slice(0, 100);
     if (binders.length) o.binders = binders;
     const lock = !o.deletedAt && normLock(x.lock);
@@ -249,12 +266,22 @@
     o.data = lock ? emptyData(x.type) : normData(x.type, obj(x.data));
     return o;
   }
-  /** Liste type ou version archivée d'une check-liste. ref : id de la check-liste (versions seulement). */
+  const ofChecklists = x => !!x && typeof x === 'object' && !(x.scope && x.scope !== 'checklist');   // 1.1.7 : les journées et « À faire » ne sont pas reprises
+  /** Mémo type. Une ancienne liste type (items) est convertie. */
   function normList(x) {
     const o = base(x);
-    if (!o || (x.scope && x.scope !== 'checklist')) return null;   // 1.1.7 : les journées et « À faire » ne sont pas reprises
-    return Object.assign(o, { kind: x.kind === 'template' ? 'template' : 'version', ref: isId(x.ref) ? x.ref : '',
-      name: str(x.name, 200), items: arr(x.items).slice(0, 2000).map(checkRow), cols: cols(x.cols) });
+    if (!o || !ofChecklists(x) || x.kind !== 'template') return null;
+    const d = Array.isArray(x.items) ? oldListData({ items: x.items, cols: x.cols }) : { text: str(x.text), html: x.html };
+    return withRich(Object.assign(o, { kind: 'template', name: str(x.name, 200), text: d.text }), d.html, d.text);
+  }
+  /** Versions archivées d'anciennes check-listes → mémos (même identifiant : identiques sur tous les appareils). */
+  function versionNotes(s) {
+    return arr(s.lists).filter(l => ofChecklists(l) && l.kind !== 'template').map(l => {
+      const ref = obj(arr(s.notes).find(n => n && n.id === l.ref));
+      const title = [str(ref.title, 200), str(l.name, 200) || 'Version archivée'].filter(Boolean).join(' — ');
+      return normNote({ id: l.id, updatedAt: l.updatedAt, deletedAt: l.deletedAt, type: 'divers', title: l.deletedAt ? '' : title, binders: l.deletedAt ? [] : ref.binders,
+        data: l.deletedAt ? {} : { items: arr(l.items), cols: l.cols } });
+    }).filter(Boolean);
   }
   /** Couleur #rrggbb, ou ''. */
   const safeColor = v => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : '');
@@ -350,6 +377,8 @@
     if (!s || typeof s !== 'object') return out;
     out.notes = arr(s.notes).map(normNote).filter(Boolean);
     out.lists = arr(s.lists).map(normList).filter(Boolean);
+    const versions = versionNotes(s);
+    if (versions.length) out.notes = mergeById(out.notes, versions);
     out.binders = arr(s.binders).map(normBinder).filter(Boolean);
     out.vaults = arr(s.vaults).map(normCoffre).filter(Boolean);
     out.secrets = arr(s.secrets).map(normSecret).filter(Boolean);

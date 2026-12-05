@@ -18,6 +18,17 @@ test('les trois durées de conservation survivent à l’enregistrement', () => 
   assert.ok(Core.isExpired(s.notes[0], 500));
   assert.ok(!Core.isExpired(s.notes[1], 899));
 });
+test('puces : colonnes et lignes coupées gardées, valeurs inconnues écartées', () => {
+  const h = '<div data-ck="0" data-cols="3" data-cut="roll">a</div><div data-ck="0" data-col="2" data-cut="hover">b</div>';
+  assert.strictEqual(Core.cleanHtml(h), h);
+  assert.strictEqual(Core.cleanHtml('<div data-ck="0" data-cols="9" data-cut="x" class="cut open">a</div>'), '<div data-ck="0">a</div>');
+});
+
+test('un document éphémère ne peut pas être favori', () => {
+  const s = Core.migrate({ notes: [note({ fav: true, keep: 'eph', until: 500 }), note({ id: 'a2', fav: true, keep: 'date', until: 900 }), note({ id: 'a3', fav: true, eph: 777 })] });
+  assert.deepStrictEqual(s.notes.map(x => x.fav), [false, true, false]);
+});
+
 test('sauvegarde 1.1.7 : éphémère reprise, anciennes durées → sans limite', () => {
   const s = Core.migrate({ v: 3, notes: [note({ eph: 777 }), note({ id: 'a2', keep: 'week' }), note({ id: 'a3', keep: 'ondemand', proposeAt: 5 })] });
   assert.deepStrictEqual(s.notes.map(x => [x.keep, x.until]), [['eph', 777], [undefined, undefined], [undefined, undefined]]);
@@ -28,8 +39,36 @@ test('sauvegarde 1.1.7 : journées et « À faire » écartés et comptés', () 
   const s = Core.migrate(old);
   assert.deepStrictEqual(s.notes.map(x => x.id), ['a1']);
   assert.deepStrictEqual(s.lists.map(x => x.id), ['l2']);
-  assert.strictEqual(s.lists[0].items[0].id, 'i0');
+  assert.deepStrictEqual([s.lists[0].text, s.lists[0].items], ['pain', undefined]);
   assert.deepStrictEqual(Core.leftOut(old), { days: 1, todos: 2, photos: 0 });
+});
+test('anciennes check-listes → mémos à puces, même colonnes, rien de coché perdu', () => {
+  const old = note({ type: 'checklist', title: 'Courses', data: { cols: 3, items: [{ id: 'a', t: 'pain <frais>', done: true }, { id: 'b', t: '' }, { id: 'c', t: 'note\nlongue', blk: true }] } });
+  const x = Core.migrate({ notes: [old] }).notes[0];
+  assert.deepStrictEqual([x.type, x.title, x.data.text], ['divers', 'Courses', 'pain <frais>\nnote\nlongue']);
+  assert.strictEqual(x.data.html, '<div data-ck="1" data-cols="3">pain &lt;frais&gt;</div><div data-ck="0">note<br>longue</div>');
+  assert.deepStrictEqual(Core.migrate({ notes: [x] }).notes[0], x);
+});
+test('anciennes listes → texte, fenêtres déroulantes et puces ; les vocaux restent', () => {
+  const parts = [{ id: 'p1', k: 'text', text: 'début vocal', html: 'début <span data-voc="s1">vocal</span>' },
+    { id: 'p2', k: 'blk', title: 'Idées', text: 'une idée' }, { id: 'p3', k: 'cl', title: 'À prendre', cols: 1, items: [{ id: 'i', t: 'tente' }] }, { id: 'p4', k: 'text', text: '' }];
+  const x = Core.migrate({ notes: [note({ type: 'liste', data: { parts } })] }).notes[0];
+  assert.strictEqual(x.data.text, 'début vocal\nIdées\nune idée\nÀ prendre\ntente');
+  assert.strictEqual(x.data.html, '<div>début <span data-voc="s1">vocal</span></div><div data-fold="1"><div><b>Idées</b></div><div>une idée</div></div><div><b>À prendre</b></div><div data-ck="0">tente</div>');
+  assert.deepStrictEqual(Core.audioIds(x), ['s1']);
+  assert.strictEqual(Core.migrate({ notes: [note({ type: 'liste', data: { parts: [] } })] }).notes[0].data.text, '');
+});
+test('anciennes versions archivées → mémos ; une version supprimée le reste', () => {
+  const s = Core.migrate({ notes: [note({ id: 'c1', type: 'checklist', title: 'Courses', binders: ['b1'], data: { items: [] } })],
+    lists: [{ id: 'v1', updatedAt: 3, kind: 'version', ref: 'c1', name: 'Juin', items: [{ t: 'lait' }] }, { id: 'v2', updatedAt: 4, deletedAt: 4, kind: 'version', ref: 'c1', name: 'x', items: [] },
+      { id: 't1', updatedAt: 5, kind: 'template', name: 'Voyage', items: [{ t: 'passeport' }] }] });
+  assert.deepStrictEqual(s.notes.map(n => [n.id, n.type, n.title, n.data.text, !!n.deletedAt]), [['c1', 'divers', 'Courses', '', false], ['v1', 'divers', 'Courses — Juin', 'lait', false], ['v2', 'divers', '', '', true]]);
+  assert.deepStrictEqual(s.notes[1].binders, ['b1']);
+  assert.deepStrictEqual(s.lists.map(l => [l.id, l.name, l.text]), [['t1', 'Voyage', 'passeport']]);
+  assert.deepStrictEqual(Core.migrate(JSON.parse(JSON.stringify(s))), s);
+});
+test('contenu déchiffré d’une ancienne check-liste protégée → mémo à puces', () => {
+  assert.strictEqual(Core.cleanData('divers', { cols: 2, items: [{ id: 'a', t: 'secret', done: false }] }).html, '<div data-ck="0" data-cols="2">secret</div>');
 });
 test('mise en forme conservée si elle correspond au texte, sinon retirée', () => {
   const ok = Core.migrate({ notes: [note({ data: { text: 'gras', html: '<b>gras</b>' } })] }).notes[0];

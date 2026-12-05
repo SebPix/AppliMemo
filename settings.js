@@ -2,8 +2,8 @@
 'use strict';
 
 /* ===================== Export JSON =====================
- * Complet : tout l'état (notes, listes types et versions, classeurs, coffres-forts), les sons, les notes Améliorations et les réglages.
- * Sélection : les notes choisies avec leurs versions archivées, classeurs, coffres-forts, sons et notes Améliorations.
+ * Complet : tout l'état (notes, mémos types, classeurs, coffres-forts), les sons, les notes Améliorations et les réglages.
+ * Sélection : les notes choisies avec leurs classeurs, coffres-forts, sons et notes Améliorations.
  * Jamais exportés : les mots de passe, les clés mémorisées, la connexion à la synchro et à Google. */
 const BACKUP_PREFS = ['theme', 'autoLock', 'gmail', 'gClient', 'gCal', 'gTitleOnly'];
 function subsetState(keys) {
@@ -13,7 +13,6 @@ function subsetState(keys) {
     if (n) s.notes.push(JSON.parse(JSON.stringify(n)));
   }
   s.binders = exportBinders(s.notes);
-  s.lists = JSON.parse(JSON.stringify(live(state.lists).filter(l => l.kind === 'version' && s.notes.some(n => n.id === l.ref))));
   s.vaults = JSON.parse(JSON.stringify(state.vaults.filter(c => s.notes.some(n => isSecured(n) && coffreOf(n) === c))));
   return s;
 }
@@ -24,7 +23,7 @@ async function backupData(only) {
   data.local = { amelio: ameliExport(only), ...(only ? { selection: true } : { prefs: Object.fromEntries(BACKUP_PREFS.map(k => [k, prefs[k]])) }) };
   const kids = soundIndex(), sons = {};
   let locked = 0, absent = 0;
-  for (const id of soundIndex(data.notes.filter(n => !n.deletedAt)).keys()) {
+  for (const id of soundIndex([...data.notes.filter(n => !n.deletedAt), ...templateSounds(data.lists)]).keys()) {
     let p = null;
     try { p = await packSound(id, kids.get(id) || ''); } catch (e) { /* illisible */ }
     if (!p) absent++; else if (p.locked) locked++; else sons[id] = { mime: p.mime, ...(p.kid ? { kid: p.kid, iv: p.iv } : {}), b64: toB64(p.data) };
@@ -148,10 +147,7 @@ function groupedList(items, key, rowFn) {
 }
 function printNote(n) {
   const d = n.data; let body = '';
-  const clPrint = (items, cols) => `<div style="column-count:${cols || 2};column-gap:24px">${ul(items.map(i => i.blk ? `<li style="list-style:none;column-span:all;white-space:pre-wrap">${i.done ? '☑' : '☐'} ${i.done ? `<s>${esc(i.t)}</s>` : esc(i.t)}</li>` : `<li>${i.done ? '☑' : '☐'} ${esc(i.t)}</li>`))}</div>`;
-  if (n.type === 'checklist') body = clPrint(d.items, d.cols);
-  else if (n.type === 'liste') body = d.parts.map(p => (p.k === 'cl' ? `<h3>☑️ ${esc(p.title || 'Check-liste')}</h3>${clPrint(p.items, p.cols)}` : p.k === 'blk' ? `<h3>${esc(p.title)}</h3>${Rich.view(p.html, p.text)}` : Rich.view(p.html, p.text))).join('');
-  else if (n.type === 'divers' || n.type === 'ecritures') body = Rich.view(d.html, d.text);
+  if (n.type === 'divers' || n.type === 'ecritures') body = Rich.view(d.html, d.text);
   else if (n.type === 'birthdays') body = `<table>${[...d.items].sort((a, b) => nextBday(a).days - nextBday(b).days).map(i =>
     `<tr><td>${i.j} ${MOIS[i.m - 1]}${i.a ? ' ' + i.a : ''}</td><td><b>${esc(i.nom)}</b></td><td>${esc(i.note)}</td></tr>`).join('')}</table>`;
   else if (n.type === 'links') body = groupedList(d.items, 'cat', i => `<li><b>${esc(i.titre || hostOf(i.url))}</b><br><small>${esc(i.url)}</small>${i.note ? `<br>${esc(i.note)}` : ''}</li>`);
@@ -179,7 +175,7 @@ VIEWS.reglages = app => {
       <select id="p-theme"><option value="auto">Automatique (selon l’appareil)</option><option value="light">Clair</option><option value="dark">Sombre</option></select></div>
 
     <div class="card"><h3>💾 Sauvegarde (.json)</h3>
-      <p class="meta">Un fichier .json contient tout : documents, listes types et versions, classeurs, coffres-forts, « Mes mots de passe », sons, notes Améliorations et réglages. Les documents protégés et vos mots de passe y restent chiffrés. L’import accepte aussi les sauvegardes de la 1.1.7 (mémos et listes).</p>
+      <p class="meta">Un fichier .json contient tout : documents, mémos types, classeurs, coffres-forts, « Mes mots de passe », sons, notes Améliorations et réglages. Les documents protégés et vos mots de passe y restent chiffrés. L’import accepte aussi les sauvegardes de la 1.1.7 (mémos ; ses listes deviennent des mémos).</p>
       <div class="btn-list"><button id="p-exp">⬇︎ Exporter tout (JSON)</button><button id="p-exp-sel">⬇︎ Exporter une sélection (JSON)…</button><button id="p-imp">⬆︎ Importer un fichier…</button></div></div>
 
     <div class="card"><h3>📄 Export PDF</h3>

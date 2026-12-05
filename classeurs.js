@@ -1,4 +1,4 @@
-/* Classeurs : des dossiers que tu définis pour ranger notes, listes et mémos. Un classeur peut en contenir d'autres.
+/* Classeurs : des dossiers que tu définis pour ranger notes et mémos. Un classeur peut en contenir d'autres.
  * Une note peut appartenir à plusieurs classeurs ; sans classeur, elle est « non classée ».
  * Données : state.binders = [{ id, name, parent, color, icon }] ; l'appartenance est portée par la note (n.binders = [id, …]).
  * Supprimer un classeur ne supprime ni ses notes ni ses sous-classeurs (ils remontent d'un niveau). */
@@ -20,6 +20,7 @@ const iconText = b => (b.icon && !isImageIcon(b.icon) ? b.icon : '📁');   // l
 const rgbOf = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 /** Variables CSS d'un élément coloré (voir styles.css « .colored ») ; le voile reste lisible en thème clair comme sombre. */
 const colorVars = c => (c ? `--bc:${c};--tint:rgba(${rgbOf(c)},.26)` : '');
+const softColor = c => `rgba(${rgbOf(c)},.14)`;   // voile sur les zones de contenu d'un document coloré
 const paleColor = c => '#' + rgbOf(c).map(v => Math.round(255 - (255 - v) * .28).toString(16).padStart(2, '0')).join('');   // fond de page
 const isLightColor = c => { const [r, g, b] = rgbOf(c); return .299 * r + .587 * g + .114 * b > 165; };   // barre claire → texte sombre
 const binderChip = (b, href) => `<${href ? `a href="${href}"` : 'span'} class="bname ${b.color ? 'colored' : ''}" style="${colorVars(b.color)}">${binderIcon(b)} ${esc(binderPath(b))}</${href ? 'a' : 'span'}>`;
@@ -106,6 +107,14 @@ function lineage(b) {
 const binderPath = b => lineage(b).map(x => x.name).join(' › ');
 
 const bindersOf = n => liveBinders().filter(b => (n.binders || []).includes(b.id)).sort((a, b) => binderPath(a).localeCompare(binderPath(b), 'fr'));
+/** Couleur d'un classeur ; un sous-classeur sans couleur prend celle du classeur qui le contient. */
+const binderColor = b => lineage(b).reverse().map(x => x.color).find(Boolean) || '';
+/** Couleur d'un document ('' : aucune) : celle du classeur par lequel on le regarde (from), sinon de son premier classeur coloré. */
+function docColor(n, from = '') {
+  const all = bindersOf(n), seen = from && binderById(from) ? new Set(subtreeIds(from)) : null;
+  const first = seen ? all.filter(b => seen.has(b.id)) : [];
+  return [...first, ...all].map(binderColor).find(Boolean) || '';
+}
 /** Notes rangées directement dans un classeur (ou non classées). */
 const notesOfBinder = id => liveNotes().filter(n => (id === UNFILED ? !bindersOf(n).length : (n.binders || []).includes(id)));
 /** Notes d'un classeur et de ses sous-classeurs, chacune une seule fois. */
@@ -130,7 +139,7 @@ function currentBinder() {
 }
 
 /* ---------- Affichage par classeur (pages « Mémos » et « Liste ») ---------- */
-const pageFilter = { divers: '', listes: '' };   // '' : tous · UNFILED · identifiant d'un classeur
+const pageFilter = { divers: '' };   // '' : tous · UNFILED · identifiant d'un classeur
 /** Classeur affiché sur la page en cours ('' ailleurs) : ce qu'on y crée y est proposé. */
 function filterBinder() { const r = parseRoute(), id = r.name === 'type' ? pageFilter[r.type] : ''; return binderById(id) ? id : ''; }
 const presetBinder = () => currentBinder() || filterBinder();
@@ -142,24 +151,20 @@ function inBinder(n, id) {
   return (n.binders || []).some(x => ids.has(x));
 }
 function binderFilterHTML(key) {
-  if (!liveBinders().length || (pageFilter[key] && !binderExists(pageFilter[key]))) pageFilter[key] = '';
-  if (!liveBinders().length) return '';
+  if (pageFilter[key] && !binderExists(pageFilter[key])) pageFilter[key] = '';
   const id = pageFilter[key], b = binderById(id);
-  const label = b ? `${binderIcon(b)} ${esc(binderPath(b))}` : id === UNFILED ? '📄 Non classé' : '🗂️ Tous les classeurs';
-  return `<div class="row bfilter"><button type="button" class="grow ${b && b.color ? 'colored' : ''} ${id ? 'on' : ''}" id="bf-pick" style="${colorVars(b && b.color)}"><span class="meta">Afficher :</span> ${label} ▾</button>
-    ${id ? '<button type="button" id="bf-clear" aria-label="Afficher tous les classeurs" title="Tout afficher">✕</button>' : ''}</div>`;
+  const icon = b ? binderIcon(b) : id === UNFILED ? '📄' : FAN_ICON, label = b ? esc(b.name) : id === UNFILED ? 'Non classé' : 'Classeur';
+  return `<button type="button" class="${id ? 'on' : ''} ${b && b.color ? 'colored' : ''}" id="bf-pick" style="${colorVars(b && b.color)}" title="Afficher par classeur"><span class="nf-ic">${icon}</span><span class="nf-txt">${label}</span></button>`;
 }
-/** notes : toutes celles de la page (pour les compteurs). */
 function bindBinderFilter(app, key, notes) {
   const choose = id => { pageFilter[key] = id; closeSheet(); render(); };
-  const clear = $('#bf-clear', app); if (clear) clear.onclick = () => choose('');
   const pick = $('#bf-pick', app); if (!pick) return;
   pick.onclick = () => {
     const option = (id, icon, name, depth = 0, color = '') => `<button type="button" class="fopt ${color ? 'colored' : ''}" data-f="${id}" style="padding-left:${12 + depth * 18}px;${colorVars(color)}">
       <span>${icon}</span><span class="grow">${esc(name)}</span><span class="meta">${notes.filter(n => inBinder(n, id)).length}</span>${id === pageFilter[key] ? '<b>✓</b>' : ''}</button>`;
-    openSheet(`<h3>Afficher par classeur</h3><div class="btn-list">${option('', '🗂️', 'Tous les classeurs')}
+    openSheet(`<h3>Afficher par classeur</h3><div class="btn-list">${option('', FAN_ICON, 'Tous les classeurs')}
       ${binderTree().map(({ b, depth }) => option(b.id, binderIcon(b), b.name, depth, b.color)).join('')}${option(UNFILED, '📄', 'Non classé')}</div>`, c =>
-      $$('[data-f]', c).forEach(btn => (btn.onclick = () => choose(btn.dataset.f))));
+      $$('[data-f]', c).forEach(btn => (btn.onclick = () => choose(btn.dataset.f))), { center: true });
   };
 }
 
@@ -212,7 +217,7 @@ const renameBinder = b => promptSheet('Renommer le classeur', { label: 'Nom', va
 });
 function moveBinder(b) {
   const banned = new Set(subtreeIds(b.id)), cur = parentOf(b);   // un classeur ne peut pas aller dans lui-même
-  const places = [['', '🗂️', 'Au premier niveau', 0], ...binderTree().filter(x => !banned.has(x.b.id)).map(x => [x.b.id, binderIcon(x.b), x.b.name, x.depth + 1])];
+  const places = [['', FAN_ICON, 'Au premier niveau', 0], ...binderTree().filter(x => !banned.has(x.b.id)).map(x => [x.b.id, binderIcon(x.b), x.b.name, x.depth + 1])];
   openSheet(`<h3>Déplacer « ${esc(b.name)} »</h3><div class="btn-list">${places.map(([id, icon, name, d]) => `<button data-to="${id}" style="text-align:left;padding-left:${12 + d * 18}px">${icon} ${esc(name)}${id === cur ? ' ✓' : ''}</button>`).join('')}</div>`, c =>
     $$('[data-to]', c).forEach(btn => (btn.onclick = () => {
       const to = btn.dataset.to;
@@ -264,7 +269,7 @@ function pickNotesSheet(b) {
   const notes = liveNotes().sort((x, y) => noteTitle(x).localeCompare(noteTitle(y), 'fr'));
   if (!notes.length) return toast('Aucune note à ranger pour l’instant.');
   openSheet(`<h3>Notes du classeur « ${esc(b.name)} »</h3><input type="search" id="pk-q" placeholder="Rechercher…" autocomplete="off">
-    <div class="pick-list">${notes.map(n => `<label class="pick" data-id="${n.id}"><input type="checkbox" ${(n.binders || []).includes(b.id) ? 'checked' : ''}><span>${noteIcon(n)}</span><span class="grow">${esc(noteTitle(n))}</span>${lockBadge(n)}</label>`).join('')}</div>
+    <div class="pick-list">${notes.map(n => `<label class="pick ${isEph(n) ? 'eph' : ''} ${docColor(n) ? 'bcol' : ''}" style="${colorVars(docColor(n))}" data-id="${n.id}"><input type="checkbox" ${(n.binders || []).includes(b.id) ? 'checked' : ''}><span>${isEph(n) ? ephGlass : noteIcon(n)}</span><span class="grow nm">${esc(noteTitle(n))}</span>${lockBadge(n)}</label>`).join('')}</div>
     <div class="row" style="margin-top:12px"><button class="grow" data-no>Annuler</button><button class="grow btn-gold" data-ok>Valider</button></div>`, c => {
     $('#pk-q', c).oninput = e => {
       const words = norm(e.target.value).split(/\s+/).filter(Boolean);
@@ -292,7 +297,7 @@ VIEWS.classeurs = app => {
   const roots = childrenOf('');
   app.innerHTML = `<div class="tiles">${roots.map(binderTile).join('')}${binderTile()}
     ${newTile('Créer un classeur')}</div>
-    ${roots.length ? '' : '<p class="empty">Aucun classeur pour l’instant.<br>Crée le premier pour y ranger tes notes, listes et mémos.</p>'}`;
+    ${roots.length ? '' : '<p class="empty">Aucun classeur pour l’instant.<br>Crée le premier pour y ranger tes notes et mémos.</p>'}`;
   $('#b-new', app).onclick = () => createBinderFlow('');
 };
 
@@ -310,7 +315,7 @@ VIEWS.classeur = (app, r) => {
     setNoteTitle({ icon: binderIcon(b), name: b.name, sub: up ? 'Dans ' + binderPath(up) : 'Classeur', onEdit: () => renameBinder(b) });
     setActions([
       { icon: '🎨', label: 'Couleur et icône', fn: () => lookSheet(b) },
-      { icon: '🗂️', label: 'Nouveau sous-classeur', fn: () => createBinderFlow(b.id) },
+      { icon: FAN_ICON, label: 'Nouveau sous-classeur', fn: () => createBinderFlow(b.id) },
       { icon: '📂', label: 'Déplacer', fn: () => moveBinder(b) },
       { icon: '☑', label: 'Choisir des notes', fn: () => pickNotesSheet(b) },
       { icon: '📄', label: 'PDF', fn: () => printKeys(notesUnder(b.id).map(n => 'n:' + n.id)) },
@@ -322,7 +327,7 @@ VIEWS.classeur = (app, r) => {
       ${unfiled ? '' : '<button class="grow" id="b-pick">☑ Choisir des notes</button><button id="b-look" aria-label="Couleur et icône" title="Couleur et icône">🎨</button>'}</div>
     ${unfiled ? '' : `<div class="tiles">${subs.map(binderTile).join('')}${newTile('Nouveau sous-classeur', 'tile-sub')}</div>`}
     ${notes.length ? searchHTML('b-q', 'Rechercher…', bdQ) : ''}
-    <div id="b-list">${notes.length ? notes.map(n => `<div class="cl-li" data-id="${n.id}">${noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow ' + sectClass(n.type), { href: noteHref(n.id, r.id), under: binderLabels(n, r.id) })}
+    <div id="b-list">${notes.length ? notes.map(n => `<div class="cl-li" data-id="${n.id}">${noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow s-memos', { href: noteHref(n.id, r.id), under: binderLabels(n, r.id), from: r.id })}
       <button type="button" class="file-btn" data-file aria-label="Classer" title="Classer">📁</button></div>`).join('')
       : `<p class="empty">${empty}</p>`}</div>`;
   const search = () => {

@@ -17,6 +17,9 @@ function hoursLeft(n) {
   const h = Math.ceil((n.until - Date.now()) / 36e5);
   return h <= 1 ? 'moins d’1 h' : `${h} h`;
 }
+const isEph = n => keepOf(n) === 'eph';
+/** Sablier clignotant : repère d'un document éphémère (son nom est en rouge, voir styles.css « .eph »). */
+const ephGlass = '<span class="eph-glass" role="img" aria-label="Éphémère" title="Éphémère">⏳</span>';
 /** Résumé court ('' pour une note sans limite). */
 const keepShort = n => ({ never: '', eph: keepOf(n) === 'eph' ? `éphémère · ${hoursLeft(n)}` : '', date: keepOf(n) === 'date' ? `jusqu’au ${dateFR(n.until)}` : '' }[keepOf(n)]);
 /** Phrase affichée dans la note ('' pour une note sans limite). */
@@ -27,6 +30,7 @@ const keepSentence = n => (keepOf(n) === 'eph' ? `Éphémère : supprimée dans 
 function setKeep(n, k, until) {
   if (k === 'never') { delete n.keep; delete n.until; }
   else { n.keep = k; n.until = k === 'eph' ? Date.now() + Core.EPH_MS : until; }
+  if (k === 'eph') n.fav = false;   // un document éphémère ne peut pas être favori
   touch(n); save();
 }
 

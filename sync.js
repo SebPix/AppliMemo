@@ -198,7 +198,7 @@ const Sync = (() => {
   async function uploadSounds() {
     let locked = 0, tooBig = 0;
     meta.sons = meta.sons || {};
-    for (const [id, kid] of soundIndex(mergedNotes())) {
+    for (const [id, kid] of soundIndex([...mergedNotes(), ...templateSounds()])) {
       if (meta.sons[id] === kid) continue;
       const rec = await AudioStore.raw(id);
       if (!rec || (isSealed(rec) && rec.kid !== kid && !keys.has(rec.kid))) continue;   // pas ici : rien à envoyer

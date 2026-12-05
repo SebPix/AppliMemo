@@ -1,23 +1,28 @@
-# AppliMémo 1.2.2
+# AppliMémo 1.2.3
 
-Mes mémos, check-listes et listes. PWA installable, utilisable hors ligne.
+Mes mémos. PWA installable, utilisable hors ligne.
 Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris un par un.
 
 ## Écrans
 - **Barre du bas** : Menu · Classeurs · Mémos · Bibliothèque / Accès rapide · ＋ Créer.
-- **Menu** : Classeurs · Mémos · Bibliothèque · Accès rapide · Préférences · ＋ Créer · Améliorations.
+- **Menu** (4 lignes, 2 colonnes) : Note rapide · Accès rapide / Classeurs · Mémos / Bibliothèque · ＋ Créer / Préférences · Améliorations.
+- **Barre du haut** : sur Classeurs, Mémos, Bibliothèque et Accès rapide, toucher le titre ramène au **Menu**. Dans Accès rapide, les filtres de la liste complète s'ouvrent en retouchant **Liste complète ▾**.
+- **Mémos**, depuis le Menu : toujours la page des rubriques (Mémos, Coffres-forts…). La barre du bas, elle, ramène à la dernière page vue de l'onglet.
+- **Créer** un document l'ouvre directement, nommé à la date du jour. **Note rapide** : un mémo vierge, éphémère (24 h), prêt à écrire.
+- **Tout nouveau document** (mémos types compris) n'est enregistré qu'à partir de son premier contenu (1 caractère ou un élément ajouté) ; quitté vide, rien n'est gardé. Le nom, la durée et le classement ne comptent pas.
 - **Classeurs** : tes dossiers, qui peuvent en contenir d'autres. Une note peut en avoir plusieurs ; sans classeur, elle est « non classée ».
-- **Onglet Mémos** : Mémos, Liste, Coffres-forts, écritures, anniversaires, adresses web, adresses mail, lieux, mémos vocaux.
-- **Mémos** : « Nouveau Mémo », recherche, mémos existants. **Liste** : check-listes et listes (durables ou éphémères), listes types, recherche, listes existantes.
-- Ces deux pages peuvent n'**afficher qu'un classeur** (ses sous-classeurs compris) ou les non classés ; ce qu'on crée alors y est proposé.
+- **Onglet Mémos** : Mémos, Coffres-forts, écritures, anniversaires, adresses web, adresses mail, lieux, mémos vocaux.
+- **Mémos** : « ＋ Nouveau Mémo » et, à sa droite, « 📑 Mémo type » ; bouton **Filtre**, qui déroule la ligne **classeur · ★ Favoris · 🕘 Récents** (les 10 derniers modifiés) **· Durée** de conservation (actionné = en surbrillance ; ils se cumulent, et « Filtre (n) » reste allumé tant qu'ils agissent) ; recherche, mémos existants.
+- **Mémos types** : des modèles de mémo. En créer un vide ou **depuis un mémo** (ou titre d'un mémo → « Définir comme mémo type ») ; renommer, dupliquer, supprimer. Pour s'en servir : l'ouvrir puis titre → **Créer un mémo**, ou ＋ Créer → « Mémo depuis un mémo type ». Les puces y reviennent décochées.
+- La page Mémos peut n'**afficher qu'un classeur** (ses sous-classeurs compris) ou les non classés ; ce qu'on crée alors y est proposé.
 - **Bibliothèque** (page 1/2) : classeurs et leur contenu, mémos par type, recherche, `#thèmes`, sélection pour export. **Accès rapide** (page 2/2) : favoris, récents, liste complète filtrable.
-- Les boutons d'une page (conservation, Google Agenda, PDF…) s'ouvrent en **touchant le titre** ; pour renommer : le nom ✏️ en haut de cette fenêtre.
-- **Bande sous la barre du haut** : « Mise en forme » et « Ajouts » (dès qu'il y a un texte à remplir) puis **annuler / rétablir** ↶ ↷ (notes et listes types). Chaque onglet : toucher pour déployer ou rétracter ses 2 lignes ; glisser une poignée pour n'en garder qu'une.
+- Les boutons d'une page (conservation, Google Agenda, PDF…) s'ouvrent en **touchant le titre** ; pour renommer : le nom ✏️ en haut de cette fenêtre. Dans la fenêtre de renommage, toucher le champ sélectionne tout le nom.
+- **Bande sous la barre du haut** : « Mise en forme » et « Ajouts » (dès qu'il y a un texte à remplir), le classement de la note, ses **#raccourcis** (les toucher : leurs notes), puis **annuler / rétablir** ↶ ↷ (notes et mémos types). Chaque onglet : toucher pour déployer ou rétracter ses 2 lignes ; glisser une poignée pour n'en garder qu'une.
 
 ## Ajouts (dans un texte)
 | Bouton | Effet |
 | --- | --- |
-| Puces à cocher | la ligne devient une puce ; cochée, elle est barrée. **Appui d'1 s sur la puce** : barrée ou non, supprimée ou non, taille, couleur |
+| Puces à cocher | la ligne devient une puce ; cochée, elle est barrée. **Appui d'1 s sur la puce** : barrée ou non, supprimée ou non, taille, couleur ; pour toute la liste : **1, 2 ou 3 colonnes** et **ligne trop longue** (passer à la ligne, par défaut · dérouler ▾ · survol, ou appui sur écran tactile) |
 | Listing | « Ajouter un ou plusieurs éléments » : une ligne = une puce |
 | Lien web | sur le texte sélectionné ; peut reprendre un lien des Adresses web, ou l'y enregistrer |
 | Vocal | enregistrement nommé (« vocal » par défaut) ; peut reprendre un mémo vocal, ou l'y enregistrer |
@@ -46,9 +51,11 @@ Mémos → **Coffres-forts** (aussi dans la Bibliothèque). Deux parties :
 ## Ranger dans des classeurs
 - **Créer un classeur** : onglet Classeurs, ou ＋ Créer.
 - **Créer dans un classeur** : depuis sa page, ce qui est créé y est rangé. Ailleurs, la fenêtre de création propose les classeurs.
-- **Ranger une note existante** : en haut de la note (« Non classée · Classer »), bouton 📁 d'une ligne, « Choisir des notes » dans un classeur, ou plusieurs à la fois dans Mémos ou Liste (cocher puis « Classer »).
+- **Ranger une note existante** : dans la bande sous la barre du haut de la note (« Non classée · Classer », ou « ✎ Classer »), bouton 📁 d'une ligne, « Choisir des notes » dans un classeur, ou plusieurs à la fois dans Mémos ou Liste (cocher puis « Classer »).
 - **Sous-classeur** : depuis la page d'un classeur (« Nouveau sous-classeur »). Pour réorganiser : titre → **Déplacer**.
 - Supprimer un classeur ne supprime aucune note ; ses sous-classeurs remontent d'un niveau.
+- Un **document rangé dans un classeur coloré** en prend la couleur : sa ligne dans les listes et sa page. Un sous-classeur sans couleur prend celle de son parent ; avec plusieurs classeurs, c'est celui d'où l'on vient, sinon le premier coloré.
+- **Arborescence** : une note rangée affiche sous la bande « Classeurs › classeur › sous-classeur › note » (une ligne par classeur), chaque étape étant un lien.
 - **Couleur et icône** : bouton 🎨 de la page du classeur. 10 couleurs ou une couleur libre ; une icône proposée, un autre émoji, ou une image de l'appareil (réduite en vignette, synchronisée et exportée avec le classeur).
 
 ## Durée de conservation
@@ -60,6 +67,8 @@ Par défaut, tout est conservé. Pour chaque note : titre → **Conservation**.
 | Éphémère | supprimée dans 24 heures |
 | Archivage donné | conservée jusqu'à la date choisie (incluse), puis supprimée |
 
+Un document **éphémère** se repère partout : nom en rouge et sablier ⏳ clignotant. Il ne peut pas être favori (le sablier remplace l'étoile) ; « Éphémère 24h » (temps restant) s'affiche à droite du sablier, dans la barre du haut (le toucher pour changer la conservation).
+
 La suppression a lieu à l'ouverture de l'appli ou à son retour au premier plan (avec la synchro : après avoir reçu les nouveautés).
 Une note supprimée à échéance est aussi retirée de Google Agenda à la synchronisation suivante.
 
@@ -69,7 +78,7 @@ Elle ne lit ni ne modifie les données de la 1.1.7.
 
 **Reprendre mes données** : dans la 1.1.7, Préférences → *Exporter tout (JSON)* ; dans la 1.2, Préférences → *Importer un fichier*.
 
-- Repris : mémos, check-listes, listes, listes types, versions de check-listes, coffre, notes Améliorations.
+- Repris : mémos, coffre, notes Améliorations. Les **check-listes, listes et versions archivées deviennent des mémos** (puces à cocher, blocs → fenêtres déroulantes) et les listes types des **mémos types** ; c'est aussi vrai des données et exports de la 1.2 (avant cette version).
 - Non repris : journées, planning, « À faire », photos favorites.
 - Les anciennes durées (1 semaine, 1 mois, 1 an, à la demande) deviennent « sans limitation » ; les notes éphémères le restent.
 - Les sons des mémos vocaux ne sont pas dans les exports de la 1.1.7 : ils y restent.
@@ -78,8 +87,7 @@ Elle ne lit ni ne modifie les données de la 1.1.7.
 | Contenu | Export complet | Export d'une sélection | Synchro |
 | --- | --- | --- | --- |
 | Documents (tous types, favoris, durée, date Agenda, classement) | oui | les choisis | oui |
-| Listes types | oui | non | oui |
-| Versions archivées de check-listes | oui | celles des choisies | oui |
+| Mémos types | oui | non | oui |
 | Classeurs (couleur, icône) | oui | ceux des choisis | oui |
 | Coffres-forts, mots de passe propres (jamais le mot de passe), indices | oui | ceux des choisis | oui |
 | Mes mots de passe (chiffrés) et leurs catégories | oui | non | oui |
@@ -105,8 +113,8 @@ Elle ne lit ni ne modifie les données de la 1.1.7.
 | `duree.js` | durée de conservation |
 | `rich.js` | mise en forme, lignes rétractables |
 | `annuler.js`, `ajouts.js` | annuler / rétablir, éléments ajoutés dans un texte |
-| `notes.js` | accueil, pages Mémos et Liste, page d'une note |
-| `checklist.js`, `liste.js`, `lists.js` | check-liste, liste, listes types et versions |
+| `notes.js` | accueil, page Mémos, page d'une note |
+| `memotypes.js` | mémos types |
 | `classeurs.js` | classeurs |
 | `fiches.js`, `coffre.js`, `voice.js` | anniversaires / web / mails / lieux, documents protégés et coffres-forts, mémos vocaux |
 | `vault.js` | chiffrement |
@@ -129,7 +137,7 @@ node tests/sync.test.js         # fusion entre appareils
 ```
 
 ## Publier
-Aucune étape de compilation. À chaque publication, modifier `CACHE` dans `sw.js` (`am121-v13` → `v14`…) ; si un fichier est ajouté, l'inscrire aussi dans `ASSETS`.
+Aucune étape de compilation. À chaque publication, modifier `CACHE` dans `sw.js` (`am121-v30` → `v31`…) ; si un fichier est ajouté, l'inscrire aussi dans `ASSETS`.
 
 - **Vérification par mail** (gratuite, 5 mails par jour) : dans la console Firebase, Authentication → Méthode de connexion → E-mail / Mot de passe → activer « Lien envoyé par e-mail » ; puis Authentication → Paramètres → Domaines autorisés : l'adresse du site doit y figurer.
 - **Google Agenda** : l'adresse du site doit figurer dans les « Origines JavaScript autorisées » du client Google (affichée dans les Préférences).

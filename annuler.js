@@ -1,11 +1,11 @@
-/* Annuler / rétablir (les deux flèches de la bande sous la barre du haut) : historique par page modifiable (note ou liste type),
+/* Annuler / rétablir (les deux flèches de la bande sous la barre du haut) : historique par page modifiable (note ou mémo type),
  * gardé en mémoire tant que l'appli est ouverte. Une étape = une action, ou une saisie suivie d'une courte pause.
  * Note protégée par mot de passe : on garde ses versions CHIFFRÉES, jamais son contenu en clair. */
 'use strict';
 
 const Hist = (() => {
   const MAX = 100, PAUSE = 600;
-  const FIELDS = { n: ['title', 'data', 'lock'], l: ['name', 'items', 'cols'] };
+  const FIELDS = { n: ['title', 'data', 'lock'], l: ['name', 'text', 'html'] };
   const stacks = new Map();   // clé ('n:<id>' | 'l:<id>') → { list: [versions en JSON], pos }
   let pending = '', timer = 0;
 

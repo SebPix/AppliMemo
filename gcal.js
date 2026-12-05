@@ -56,7 +56,6 @@ const Gcal = (() => {
   /** Texte d'une note pour la description de l'événement (un document protégé n'envoie rien : son contenu n'est pas lisible ici). */
   function noteBody(n) {
     if (n.type === 'divers' || n.type === 'ecritures') return n.data.text;
-    if (n.type === 'checklist') return n.data.items.map(i => (i.blk ? i.t : (i.done ? '☑ ' : '☐ ') + i.t)).join('\n');
     return noteText(n);
   }
   /** Tous les événements que l'état actuel demande : Map clé → événement. */
@@ -172,7 +171,7 @@ const Gcal = (() => {
   const copyLink = url => copyText(url, 'Lien copié');
   /** Case « Envoyer aussi le contenu » : même réglage que « Titre seulement » des Préférences (inversé). */
   const contentToggle = () => `<label class="row" style="align-items:flex-start;margin:8px 0"><input type="checkbox" id="g-full" style="width:22px;flex:none;margin-top:2px" ${titleOnly() ? '' : 'checked'}>
-    <span class="grow"><b>Envoyer aussi le contenu</b> <span class="meta">(texte, listes, détails dans la note de l’événement). Décoché : seulement le titre et le lien. Réglage commun à tout l’agenda ; le contenu est visible de toute personne ayant accès à ton agenda.</span></span></label>`;
+    <span class="grow"><b>Envoyer aussi le contenu</b> <span class="meta">(texte, puces, détails dans la note de l’événement). Décoché : seulement le titre et le lien. Réglage commun à tout l’agenda ; le contenu est visible de toute personne ayant accès à ton agenda.</span></span></label>`;
   const bindContent = c => { const b = $('#g-full', c); if (b) b.onchange = () => { prefs.gTitleOnly = !b.checked; savePrefs(); }; };
   /** Choix d'une date (et heure facultative) ; o = { title, cur:{cal,calTime}, url, set(date,time), clear() }. */
   function dateSheet(o) {
