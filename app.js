@@ -53,9 +53,20 @@ function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pref
 function applyTheme() { document.documentElement.dataset.theme = prefs.theme; }
 
 /* ---------- État & persistance ---------- */
+const OLD_COPY_KEY = 'applimemo2.data.avant-1.2.3';
+/** Avant la conversion des anciennes check-listes et listes en mémos : copie des données telles qu'elles étaient (Préférences → Sauvegarde). */
+function keepOldCopy(raw) {
+  try {
+    const old = (raw.notes || []).some(n => n.type === 'checklist' || n.type === 'liste') || (raw.lists || []).some(l => Array.isArray(l.items));
+    if (old && !localStorage.getItem(OLD_COPY_KEY)) localStorage.setItem(OLD_COPY_KEY, JSON.stringify(raw));
+  } catch (e) { /* stockage plein ou données illisibles : pas de copie */ }
+}
 function loadState() {
-  try { return Core.migrate(JSON.parse(localStorage.getItem(STORE_KEY))); }
-  catch (e) { return Core.emptyState(); }   // données corrompues : on repart de zéro
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (raw) keepOldCopy(raw);
+    return Core.migrate(raw);
+  } catch (e) { return Core.emptyState(); }   // données corrompues : on repart de zéro
 }
 let state = loadState();
 const now = () => Date.now();

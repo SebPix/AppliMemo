@@ -1,6 +1,6 @@
 // Service worker : fonctionnement hors-ligne (cache d'abord, mise à jour en arrière-plan).
 // Les noms de cache ne commencent pas par « applimemo » : la 1.1.7, servie à la même adresse, les effacerait.
-const CACHE = 'am121-v30';
+const CACHE = 'am121-v31';
 const SDK_CACHE = 'am121-sdk';   // fichiers Firebase (gstatic), versionnés dans leur adresse
 const ASSETS = ['./', 'index.html', 'styles.css', 'core.js', 'config.js', 'sync-core.js', 'vault.js', 'app.js', 'duree.js', 'rich.js', 'annuler.js', 'fiches.js', 'coffre.js', 'mdp.js', 'mfa.js', 'voice.js', 'notes.js', 'memotypes.js', 'classeurs.js', 'ajouts.js', 'quickadd.js', 'library.js', 'gcal.js', 'settings.js', 'swipe.js', 'amelio.js', 'sync.js', 'main.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 

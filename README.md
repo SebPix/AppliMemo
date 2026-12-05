@@ -83,6 +83,8 @@ Elle ne lit ni ne modifie les données de la 1.1.7.
 - Les anciennes durées (1 semaine, 1 mois, 1 an, à la demande) deviennent « sans limitation » ; les notes éphémères le restent.
 - Les sons des mémos vocaux ne sont pas dans les exports de la 1.1.7 : ils y restent.
 
+Au premier lancement de la 1.2.3, si des check-listes ou des listes sont converties, une copie des données d'avant est gardée sur l'appareil : Préférences → *Mes données d'avant la 1.2.3 (JSON)*.
+
 ## Sauvegarde (.json) et synchronisation : ce qui est transporté
 | Contenu | Export complet | Export d'une sélection | Synchro |
 | --- | --- | --- | --- |
@@ -137,7 +139,7 @@ node tests/sync.test.js         # fusion entre appareils
 ```
 
 ## Publier
-Aucune étape de compilation. À chaque publication, modifier `CACHE` dans `sw.js` (`am121-v30` → `v31`…) ; si un fichier est ajouté, l'inscrire aussi dans `ASSETS`.
+Aucune étape de compilation. À chaque publication, modifier `CACHE` dans `sw.js` (`am121-v31` → `v32`…) ; si un fichier est ajouté, l'inscrire aussi dans `ASSETS`.
 
 - **Vérification par mail** (gratuite, 5 mails par jour) : dans la console Firebase, Authentication → Méthode de connexion → E-mail / Mot de passe → activer « Lien envoyé par e-mail » ; puis Authentication → Paramètres → Domaines autorisés : l'adresse du site doit y figurer.
 - **Google Agenda** : l'adresse du site doit figurer dans les « Origines JavaScript autorisées » du client Google (affichée dans les Préférences).

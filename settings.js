@@ -40,6 +40,14 @@ async function exportJSON(only) {
   if (locked || absent) toast([locked && `⚠️ ${locked} son(s) de documents verrouillés NON inclus : ouvre-les puis réexporte.`, absent && `${absent} son(s) absent(s) de cet appareil.`].filter(Boolean).join(' '));
 }
 
+const hasOldCopy = () => { try { return !!localStorage.getItem(OLD_COPY_KEY); } catch (e) { return false; } };
+/** La copie faite avant la conversion des anciennes listes (voir app.js). Les sons n'y sont pas : ils restent sur l'appareil. */
+function downloadOldCopy() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([localStorage.getItem(OLD_COPY_KEY)], { type: 'application/json' })); a.download = 'applimemo-avant-1.2.3.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 /* ===================== Import (sauvegardes 1.2 et 1.1.7) ===================== */
 async function importSounds(sons) {
   let failed = 0;
@@ -176,7 +184,7 @@ VIEWS.reglages = app => {
 
     <div class="card"><h3>💾 Sauvegarde (.json)</h3>
       <p class="meta">Un fichier .json contient tout : documents, mémos types, classeurs, coffres-forts, « Mes mots de passe », sons, notes Améliorations et réglages. Les documents protégés et vos mots de passe y restent chiffrés. L’import accepte aussi les sauvegardes de la 1.1.7 (mémos ; ses listes deviennent des mémos).</p>
-      <div class="btn-list"><button id="p-exp">⬇︎ Exporter tout (JSON)</button><button id="p-exp-sel">⬇︎ Exporter une sélection (JSON)…</button><button id="p-imp">⬆︎ Importer un fichier…</button></div></div>
+      <div class="btn-list"><button id="p-exp">⬇︎ Exporter tout (JSON)</button><button id="p-exp-sel">⬇︎ Exporter une sélection (JSON)…</button><button id="p-imp">⬆︎ Importer un fichier…</button>${hasOldCopy() ? '<button id="p-old">⬇︎ Mes données d’avant la 1.2.3 (JSON)</button>' : ''}</div></div>
 
     <div class="card"><h3>📄 Export PDF</h3>
       <p class="meta">Choisis un ou plusieurs mémos. Les documents protégés ne sont jamais exportés en PDF.</p>
@@ -205,6 +213,7 @@ VIEWS.reglages = app => {
   const pick = what => { libSelect = true; libOverview = false; nav('#/biblio'); toast(`Coche les pages puis touche « ${what} ».`); };
   $('#p-exp').onclick = () => exportJSON();
   $('#p-exp-sel').onclick = () => pick('JSON');
+  const old = $('#p-old'); if (old) old.onclick = downloadOldCopy;
   $('#p-imp').onclick = () => $('#file-import').click();
   $('#p-pdf-sel').onclick = () => pick('PDF');
   $('#p-pdf-all').onclick = () => printKeys(buildIndex().map(e => e.key));
