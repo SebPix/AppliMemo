@@ -20,10 +20,23 @@ function noteMeta(n) {
   const d = n.data;
   if (n.lock) return '';   // protégé : le cadenas suffit (voir lockBadge)
   if (n.type === 'divers' || n.type === 'ecritures') return '';   // le nom seulement, pas le début du texte
-  if (n.type === 'voice') return `${d.items.length} enregistrement${d.items.length > 1 ? 's' : ''}`;
+  if (n.type === 'voice') { const it = d.items[0]; return d.items.length === 1 && it ? [fmtDur(it.dur || 0), it.at ? dateFR(it.at) : ''].filter(Boolean).join(' · ') : `${d.items.length} enregistrement${d.items.length > 1 ? 's' : ''}`; }
   return `${d.items.length} élément${d.items.length > 1 ? 's' : ''}`;
 }
-const noteTitle = n => n.title || TYPE_META[n.type].one;
+const noteTitle = n => n.title || (n.type === 'voice' && n.data && n.data.items && n.data.items[0] && n.data.items[0].titre) || TYPE_META[n.type].one;
+/** Nouveau nom d'un document ; un vocal garde le titre de son enregistrement identique. */
+function applyTitle(n, v, notes) {
+  n.title = v.trim() || TYPE_META[n.type].def;
+  if (n.type === 'voice' && n.data.items.length === 1) { n.data.items[0].titre = n.title; if (notes != null) n.data.items[0].note = String(notes).trim(); }
+  touch(n); save();
+}
+/** Fenêtre « Renommer » (centrale, fond flou) ; un vocal a aussi une zone « Notes ». */
+function renameDoc(n, okLabel = 'Renommer') {
+  const vo = n.type === 'voice' && n.data.items.length === 1;
+  promptSheet('Renommer', { label: 'Nom', value: noteTitle(n), okLabel, center: true,
+    extra: vo ? `<label style="display:block;margin-top:10px">Notes<textarea name="notes" rows="4" style="min-height:90px" placeholder="Texte libre ; #mot pour le classer">${esc(n.data.items[0].note || '')}</textarea></label>` : '' },
+    (v, f) => { applyTitle(n, v, vo ? f.get('notes') : undefined); render(); });
+}
 const noteIcon = n => TYPE_META[n.type].icon;
 const tagChips = (text, max = 6) => Core.extractTags(text).slice(0, max).map(t => `<a class="chip" href="#/tag/${encodeURIComponent(t.key)}">#${esc(t.label)}</a>`).join('');
 /** Titre en HTML : l'heure finale d'un nom automatique (« … 14:35 ») est réduite. */
@@ -37,8 +50,12 @@ function dateName(taken) {
 }
 const newNoteName = type => dateName(liveNotes().filter(n => n.type === type).map(n => n.title));
 /** Ligne d'une note dans une liste : meta = texte à droite ; under = HTML sous le titre. */
-const noteRow = (n, meta = '', cls = '', { href = '#/note/' + n.id, under = '', from = '', color = docColor(n, from) } = {}) => `<a class="card item lrow ${keepClass(n)} ${isEph(n) ? 'eph' : ''} ${color ? 'bcol' : ''} ${cls}" style="${colorVars(color)}" href="${href}"><span>${isEph(n) ? ephGlass : n.fav ? '★' : noteIcon(n)}</span>
-  <span class="grow"><span class="nm">${titleHTML(noteTitle(n))}</span>${under}</span>${meta ? `<span class="meta">${esc(meta)}</span>` : ''}${lockBadge(n)}</a>`;
+/** Enveloppe d'une ligne de document : on peut la glisser vers la gauche pour révéler ses options (voir rowswipe.js). */
+/** Bande de 4 caractères à droite d'une ligne : flèche « ‹ » ; on y glisse vers la gauche ou on la touche pour révéler / refermer les options. */
+const rowHandle = '<span class="rsw-handle" role="button" tabindex="0" aria-label="Options : glisser vers la gauche ou toucher" title="Options">‹</span>';
+const rowWrap = (n, html, cls = '') => `<div class="rsw ${/\bgrow\b/.test(cls) ? 'grow' : ''}" data-nid="${n.id}">${html}</div>`;
+const noteRow = (n, meta = '', cls = '', { href = '#/note/' + n.id, under = '', from = '', color = docColor(n, from) } = {}) => (n.type === 'voice' && !n.lock && n.data.items.length === 1 ? voiceRow(n, { href, color, from }) : rowWrap(n, `<a class="card item lrow ${keepClass(n)} ${isEph(n) ? 'eph' : ''} ${color ? 'bcol' : ''} ${cls}" style="${colorVars(color)}" href="${href}"><span>${isEph(n) ? ephGlass : n.fav ? '★' : noteIcon(n)}</span>
+  <span class="grow"><span class="nm">${titleHTML(noteTitle(n))}</span>${under}</span>${meta ? `<span class="meta">${esc(meta)}</span>` : ''}${lockBadge(n)}${rowHandle}</a>`, cls));
 
 /** Ouvre un nouveau document, enregistré dès son premier contenu (voir app.js « Nouveau document »). */
 function draftNote(type, title, binders = [], data = defaultData(type)) {
@@ -96,10 +113,11 @@ VIEWS.memos = app => {
 };
 
 /* ---------- Page « Mémos » : création, mémos types, affichage par classeur, recherche, sélection ---------- */
-const pageSel = { divers: new Set() };   // notes cochées
-const pageQ = { divers: '' };
+const pageSel = { divers: new Set(), voice: new Set(), vocbox: new Set() };   // notes cochées
+const pageQ = { divers: '', voice: '', vocbox: '' };
 /* Bouton « Filtre » : déroule une ligne classeur · favoris · récents · durée de conservation ('' : toutes). open : ligne déroulée. */
-const pageOpt = { divers: { open: false, fav: false, rec: false, keep: '' } };
+const pageOpt = { divers: { open: false, fav: false, rec: false, keep: '', select: false, tagRow: false }, voice: { open: false, fav: false, rec: false, keep: '', select: false, tagRow: false }, vocbox: { open: false, fav: false, rec: false, keep: '', select: false, tagRow: false } };   // tagRow : ligne de filtre par # déroulée
+const pageTags = { divers: new Set(), voice: new Set(), vocbox: new Set() };   // # cochés (clés) : le document doit tous les porter   // select : mode « Sélectionner » (cases à cocher + actions groupées)
 const RECENT_MAX = 10;   // « Récents » : les derniers modifiés
 const KEEP_SHORT = { '': 'Toutes', never: 'Sans limite', eph: 'Éphémère', date: 'Archivage' };
 /** Bouton « Filtre » : en surbrillance quand la ligne est déroulée ou qu'un filtre agit (leur nombre est alors indiqué). */
@@ -124,24 +142,43 @@ function bindOptFilters(app, o, notes) {
       $$('[data-k]', c).forEach(b => (b.onclick = () => { o.keep = b.dataset.k; closeSheet(); render(); })), { center: true });
   };
 }
-function notesPage(app, key) {
-  const sel = pageSel[key];
-  setTitle(TYPE_META[key].label.toUpperCase());
-  const all = liveNotes().filter(n => n.type === key).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
+/** Page « Mémos » / « Mémos vocaux ». ctx : la page du classeur « Vocaux » (mêmes boutons, plus ses sous-classeurs) = { key, binder }. */
+function notesPage(app, type, ctx = null) {
+  const key = ctx ? ctx.key : type, sel = pageSel[key];
+  const voice = type === 'voice', what = voice ? 'vocal' : 'mémo';
+  const vb = ctx ? binderById(ctx.binder) : null;
+  if (ctx && !vb) return nav('#/classeurs');
+  if (vb) {
+    setNoteTitle({ icon: binderIcon(vb), name: vb.name, sub: 'Classeur · tous les vocaux', onEdit: () => renameBinder(vb) });
+    setActions([
+      { icon: '🎨', label: 'Couleur et icône', fn: () => lookSheet(vb) },
+      { icon: FAN_ICON, label: 'Nouveau sous-classeur', fn: () => createBinderFlow(vb.id) },
+    ]);
+  } else setTitle(TYPE_META[type].label.toUpperCase());
+  const all = (ctx ? notesUnder(ctx.binder) : liveNotes().filter(n => n.type === type)).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
   if (pageFilter[key] && !binderExists(pageFilter[key])) pageFilter[key] = '';
   const shownBinder = pageFilter[key];
   const opt = pageOpt[key], inside = all.filter(n => inBinder(n, shownBinder));
-  let notes = inside.filter(n => (!opt.keep || keepOf(n) === opt.keep) && (!opt.fav || n.fav));
+  // # présents dans les documents affichés (hors filtre #) ; un # qui n'existe plus est décoché
+  const tsel = pageTags[key], tagMap = new Map();
+  inside.forEach(n => Core.extractTags(noteTitle(n) + '\n' + noteText(n)).forEach(t => { const x = tagMap.get(t.key) || tagMap.set(t.key, { key: t.key, label: t.label, count: 0 }).get(t.key); x.count++; }));
+  [...tsel].forEach(k => { if (!tagMap.has(k)) tsel.delete(k); });
+  let notes = inside.filter(n => (!opt.keep || keepOf(n) === opt.keep) && (!opt.fav || n.fav) && (!tsel.size || [...tsel].every(k => tagKeysOf(n).includes(k))));
   if (opt.rec) notes = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, RECENT_MAX);
   [...sel].forEach(id => { if (!notes.some(n => n.id === id)) sel.delete(id); });
-  const empty = opt.fav || opt.keep || (opt.rec && inside.length) ? 'Aucun mémo ne correspond à ces filtres.' : shownBinder ? 'Aucun mémo dans ce classeur.' : 'Aucun mémo pour l’instant.';
-  app.innerHTML = `<div class="new-row"><button type="button" class="btn-gold new-memo" id="dv-new">＋ Nouveau Mémo</button>
-      <button type="button" class="new-side" id="dv-tpl"><span aria-hidden="true">📑</span>Mémo type</button>${filterToggleHTML(key)}</div>${opt.open ? filterRowHTML(key) : ''}
-    ${searchHTML('pg-q', 'Rechercher un mémo…', pageQ[key])}
-    ${notes.length ? `<div class="cl-sel"><label class="cl-all"><input type="checkbox" id="pg-all" aria-label="Tout sélectionner"> <span class="meta" id="pg-cnt"></span></label>
-      <div class="cl-acts"><button class="mini" data-act="file">📁 Classer</button><button class="mini" data-act="rename">✎ Renommer</button><button class="mini" data-act="dup">⧉ Dupliquer</button><button class="mini danger" data-act="del">🗑 Supprimer</button></div></div>` : ''}
-    <div id="pg-list">${notes.length ? notes.map(n => `<div class="cl-li" data-id="${n.id}"><input type="checkbox" data-sel aria-label="Sélectionner" ${sel.has(n.id) ? 'checked' : ''}>
-      ${noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow', { under: binderLabels(n, shownBinder), from: shownBinder })}</div>`).join('')
+  const empty = opt.fav || opt.keep || tsel.size || (opt.rec && inside.length) ? `Aucun ${what} ne correspond à ces filtres.` : shownBinder ? `Aucun ${what} dans ce classeur.` : voice ? 'Aucun vocal pour l’instant.<br>Appuie sur « Nouveau vocal » pour enregistrer.' : 'Aucun mémo pour l’instant.';
+  app.innerHTML = `<div class="new-row"><button type="button" class="btn-gold new-memo" id="dv-new">${voice ? '＋ Nouveau vocal' : '＋ Nouveau Mémo'}</button>
+      ${ctx ? '<button type="button" class="new-side" id="dv-sub" title="Nouveau sous-classeur" aria-label="Nouveau sous-classeur"><span aria-hidden="true">＋</span>Sous-classeur</button>' : ''}
+      ${voice ? '' : '<button type="button" class="new-side" id="dv-tpl"><span aria-hidden="true">📑</span>Mémo type</button>'}<button type="button" class="new-side ${opt.select ? 'on' : ''}" id="dv-select" aria-pressed="${opt.select}"><span aria-hidden="true">☑</span>Sélectionner</button>${filterToggleHTML(key)}<button type="button" class="new-side new-hash ${opt.tagRow || tsel.size ? 'on' : ''}" id="dv-tags" aria-expanded="${opt.tagRow}" aria-controls="tg-row" title="Filtrer par #"><span aria-hidden="true">#</span>${tsel.size ? tsel.size : 'Tags'}</button></div>${opt.open ? filterRowHTML(key) : ''}
+    ${opt.tagRow ? `<div class="tg-row" id="tg-row" role="group" aria-label="Filtrer par #">${tagMap.size ? [...tagMap.values()].sort((a, b) => a.label.localeCompare(b.label, 'fr')).map(t => `<button type="button" class="tgchip ${tsel.has(t.key) ? 'on' : ''}" data-tk="${esc(t.key)}" aria-pressed="${tsel.has(t.key)}">#${esc(t.label)} <span class="meta">${t.count}</span></button>`).join('') : '<span class="meta">Aucun # pour l’instant : écris #mot dans un document.</span>'}</div>` : ''}
+    ${ctx ? `<div class="tiles">${childrenOf(ctx.binder).map(binderTile).join('')}</div>` : ''}
+    ${voice ? `<div class="vtrans"><a class="btn-gold vtrans-btn" href="https://pocketweb.tools/transcription" target="_blank" rel="noopener noreferrer">Audio Transcription</a>
+      <span class="meta">site en ligne permettant de transcrire un audio en texte, gratuit, sans compte, traité sur ton appareil (+ traduction possible vers l’anglais)</span></div>` : ''}
+    ${searchHTML('pg-q', `Rechercher un ${what}…`, pageQ[key])}
+    ${notes.length && opt.select ? `<div class="cl-sel"><label class="cl-all"><input type="checkbox" id="pg-all" aria-label="Tout sélectionner"> <span class="meta" id="pg-cnt"></span></label>
+      <div class="cl-acts"><button class="mini" data-act="file">📁 Classer</button><button class="mini" data-act="rename">✎ Renommer</button>${voice ? '' : '<button class="mini" data-act="dup">⧉ Dupliquer</button>'}<button class="mini danger" data-act="del">🗑 Supprimer</button><i class="cl-sep" aria-hidden="true"></i><button class="mini" data-act="prot">🔐 Protéger</button><button class="mini" data-act="keep">⏱ Durée</button><button class="mini" data-act="cal">📆 Agenda</button><button class="mini" data-act="tag">#️⃣ Raccourcis</button><button class="mini" data-act="share">📤 Partager</button><button class="mini" data-act="dl">⬇️ Télécharger</button></div></div>` : ''}
+    <div id="pg-list">${notes.length ? notes.map(n => `<div class="cl-li" data-id="${n.id}">${opt.select ? `<input type="checkbox" data-sel aria-label="Sélectionner" ${sel.has(n.id) ? 'checked' : ''}>` : ''}
+      ${noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow', { under: binderLabels(n, ctx ? ctx.binder : shownBinder), from: ctx ? ctx.binder : shownBinder, ...(ctx ? { href: noteHref(n.id, ctx.binder) } : {}) })}</div>`).join('')
       : `<p class="empty">${empty}</p>`}</div>`;
   const visible = () => {
     const words = norm(pageQ[key]).split(/\s+/).filter(Boolean);
@@ -149,12 +186,12 @@ function notesPage(app, key) {
   };
   const sync = () => {
     const vis = visible(), ids = new Set(vis.map(n => n.id));
-    $$('#pg-list .cl-li', app).forEach(el => { el.hidden = !ids.has(el.dataset.id); $('[data-sel]', el).checked = sel.has(el.dataset.id); });
+    $$('#pg-list .cl-li', app).forEach(el => { el.hidden = !ids.has(el.dataset.id); const cb = $('[data-sel]', el); if (cb) cb.checked = sel.has(el.dataset.id); });
     const picked = vis.filter(n => sel.has(n.id)), box = $('#pg-all', app);
     if (!box) return;
     box.checked = vis.length > 0 && picked.length === vis.length;
     $('#pg-cnt', app).textContent = picked.length ? `${picked.length} sélectionné${picked.length > 1 ? 's' : ''}` : 'Tout sélectionner';
-    $$('[data-act]', app).forEach(b => { b.disabled = b.dataset.act === 'rename' ? picked.length !== 1 : !picked.length; });
+    $$('[data-act]', app).forEach(b => { b.disabled = ['rename', 'prot', 'cal', 'share', 'dl'].includes(b.dataset.act) ? picked.length !== 1 : !picked.length; });
   };
   $('#pg-q', app).oninput = debounce(e => { pageQ[key] = e.target.value; sync(); }, 120);
   $$('#pg-list [data-sel]', app).forEach(cb => (cb.onchange = () => { const id = cb.closest('.cl-li').dataset.id; cb.checked ? sel.add(id) : sel.delete(id); sync(); }));
@@ -163,23 +200,34 @@ function notesPage(app, key) {
   $$('[data-act]', app).forEach(b => (b.onclick = () => {
     const ps = visible().filter(n => sel.has(n.id)), one = ps[0], a = b.dataset.act;
     if (a === 'file') fileSheet(ps, () => { sel.clear(); toast('Classement enregistré ✓'); render(); });
-    else if (a === 'rename') promptSheet('Renommer', { label: 'Nom', value: one.title, okLabel: 'Renommer' }, v => { one.title = v.trim() || TYPE_META[one.type].def; touch(one); save(); render(); });
+    else if (a === 'rename') renameDoc(one);
+    else if (a === 'tag') tagsSheet(ps, () => render());
+    else if (a === 'share') shareNote(one);
+    else if (a === 'dl') downloadNote(one);
     else if (a === 'dup') { ps.forEach(cloneNote); save(); sel.clear(); toast(ps.length > 1 ? `${ps.length} éléments dupliqués.` : 'Élément dupliqué.'); render(); }
+    else if (a === 'prot') { if (one.lock) protectionSheet(one); else protectNote(one); }
+    else if (a === 'cal') Gcal.noteSheet(one, render);
+    else if (a === 'keep') keepManySheet(ps, () => { sel.clear(); render(); });
     else if (a === 'del') confirmSheet(ps.length > 1 ? `Supprimer ces ${ps.length} éléments ?` : `Supprimer « ${noteTitle(one)} » ?`, 'Supprimer',
       () => { withUndo('Supprimé', () => ps.forEach(kill)); sel.clear(); render(); });
   }));
   sync();
+  $('#dv-tags', app).onclick = () => { opt.tagRow = !opt.tagRow; render(); };
+  $$('#tg-row [data-tk]', app).forEach(b => (b.onclick = () => { const k = b.dataset.tk; if (tsel.has(k)) tsel.delete(k); else tsel.add(k); render(); }));
+  $('#dv-select', app).onclick = () => { opt.select = !opt.select; if (!opt.select) sel.clear(); render(); };
+  const strip = $('.cl-acts', app); if (strip) strip.scrollLeft = 0;
   if (opt.open) bindBinderFilter(app, key, all);
   bindOptFilters(app, opt, inside);
-  $('#dv-new', app).onclick = () => createNoteFlow('divers');
-  $('#dv-tpl', app).onclick = memoTemplates;
-  if (tplReturn) { tplReturn = false; memoTemplates(); }
+  $('#dv-new', app).onclick = voice ? newVocalSheet : () => createNoteFlow('divers');
+  if (ctx) $('#dv-sub', app).onclick = () => createBinderFlow(ctx.binder);
+  if (!voice) $('#dv-tpl', app).onclick = memoTemplates;
+  if (!voice && tplReturn) { tplReturn = false; memoTemplates(); }
 }
 
 /* ---------- Liste d'un type ---------- */
 VIEWS.type = (app, r) => {
   const t = r.type;
-  if (t === 'divers') return notesPage(app, t);
+  if (t === 'divers' || t === 'voice') return notesPage(app, t);
   if (t === 'password') return coffresPage(app);
   if (!TYPE_META[t]) return nav(t === 'listes' ? '#/memos/type/divers' : '#/memos');   // ancienne adresse de la page « Liste »
   setTitle(TYPE_META[t].label.toUpperCase());
@@ -218,7 +266,7 @@ VIEWS.note = (app, r) => {
     if (el.innerHTML !== html) { el.innerHTML = html; syncTop(); }
   };
   refreshTags();
-  const rename = () => promptSheet('Renommer', { label: 'Nom', value: n.title || '', okLabel: 'OK' }, v => { n.title = v.trim() || TYPE_META[n.type].def; touch(n); save(); render(); });
+  const rename = () => renameDoc(n, 'OK');
   // un document éphémère ne peut pas être favori : le sablier prend la place de l'étoile, suivi du temps restant (le toucher : conservation)
   const fav = eph ? `${ephGlass}<button type="button" class="eph-msg" id="n-keep" title="Conservation"><span>Éphémère </span><span>${hoursLeft(n).replace('moins d’', '<').replace(' h', 'h')}</span></button>` : `<button type="button" id="n-fav" class="title-fav" aria-label="Favori">${favStar(n.fav)}</button>`;
   setNoteTitle({ icon: noteIcon(n), name: noteTitle(n), sub: n.title ? TYPE_META[n.type].one : '', onEdit: rename, extra: lockBadge(n) + fav });

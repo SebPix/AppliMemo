@@ -46,6 +46,18 @@ function keepSheet(n, after) {
     })));
 }
 
+/** Durée de conservation de plusieurs documents à la fois (un seul : la fenêtre habituelle). */
+function keepManySheet(list, after) {
+  if (list.length === 1) return keepSheet(list[0], after);
+  openSheet(`<h3>Durée de conservation (${list.length} éléments)</h3><div class="btn-list">${Core.KEEPS.map(k => `<button class="keepopt" data-k="${k}"><span class="ko-ic">${KEEP[k].icon}</span>
+    <span class="grow"><strong>${KEEP[k].label}</strong><br><span class="meta">${KEEP[k].desc}</span></span></button>`).join('')}</div>`, c =>
+    $$('[data-k]', c).forEach(b => (b.onclick = () => {
+      const k = b.dataset.k;
+      if (k === 'date') { const first = list[0]; return untilSheet(first, () => { list.slice(1).forEach(x => setKeep(x, 'date', first.until)); after && after(); }); }
+      closeSheet(); list.forEach(x => setKeep(x, k)); toast(k === 'eph' ? 'Éphémères : supprimés dans 24 heures.' : 'Conservés sans limitation de durée.'); after && after();
+    })));
+}
+
 /** « Archivage donné » : choix de la date jusqu'à laquelle la note est conservée (journée entière comprise). */
 function untilSheet(n, after) {
   const PRESETS = [['1 semaine', d => d.setDate(d.getDate() + 7)], ['1 mois', d => d.setMonth(d.getMonth() + 1)],

@@ -2,7 +2,7 @@
  * Les pages sont dans notes.js, lists.js, library.js, settings.js ; le démarrage dans main.js. */
 'use strict';
 
-const APP_VERSION = '1.2.3';
+const APP_VERSION = '1.2.4';
 // clés propres à la 1.2 : les données de la 1.1.7 ne sont ni lues ni modifiées (reprise par export / import .json)
 const STORE_KEY = 'applimemo2.data';
 const PREFS_KEY = 'applimemo2.prefs';   // préférences propres à l'appareil
@@ -53,19 +53,10 @@ function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pref
 function applyTheme() { document.documentElement.dataset.theme = prefs.theme; }
 
 /* ---------- État & persistance ---------- */
-const OLD_COPY_KEY = 'applimemo2.data.avant-1.2.3';
-/** Avant la conversion des anciennes check-listes et listes en mémos : copie des données telles qu'elles étaient (Préférences → Sauvegarde). */
-function keepOldCopy(raw) {
-  try {
-    const old = (raw.notes || []).some(n => n.type === 'checklist' || n.type === 'liste') || (raw.lists || []).some(l => Array.isArray(l.items));
-    if (old && !localStorage.getItem(OLD_COPY_KEY)) localStorage.setItem(OLD_COPY_KEY, JSON.stringify(raw));
-  } catch (e) { /* stockage plein ou données illisibles : pas de copie */ }
-}
 function loadState() {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (raw) keepOldCopy(raw);
-    return Core.migrate(raw);
+    try { localStorage.removeItem('applimemo2.data.avant-1.2.3'); } catch (e) { /* ignoré */ }   // ancienne copie de sécurité (1.2.3), supprimée
+    return Core.migrate(JSON.parse(localStorage.getItem(STORE_KEY)));
   } catch (e) { return Core.emptyState(); }   // données corrompues : on repart de zéro
 }
 let state = loadState();
@@ -203,7 +194,7 @@ function selectOnTap(input) {
   input.addEventListener('blur', () => { armed = true; });
 }
 /** Demande un texte : onOk(valeur, champs du formulaire). extra : champs supplémentaires. */
-function promptSheet(title, { label = '', value = '', okLabel = 'OK', prefix = '', extra = '', center = false } = {}, onOk) {
+function promptSheet(title, { label = '', value = '', okLabel = 'OK', prefix = '', extra = '', center = /^Renommer/.test(title) } = {}, onOk) {   // les fenêtres « Renommer… » sont centrées (fond flouté)
   openSheet(`<h3>${esc(title)}</h3><form><label>${esc(label)}<div class="row">${prefix ? `<span style="font-weight:600">${esc(prefix)}</span>` : ''}
     <input type="text" name="v" value="${esc(value)}" autocomplete="off" class="grow"></div></label>${extra}
     <div class="row" style="margin-top:12px"><button type="button" class="grow" data-no>Annuler</button><button class="grow btn-gold" type="submit">${esc(okLabel)}</button></div></form>`, c => {
@@ -320,7 +311,9 @@ function render() {
   { const fr = $('#filter-rows'); fr.hidden = true; fr.innerHTML = ''; }   // lignes de filtres : propres à la liste complète d'Accès rapide
   libChrome();
   { // à gauche de la barre du haut : flèches « page précédente » + icône de la rubrique
-    const ico = { classeurs: FAN_ICON, memos: '📝', biblio: libOverview ? '<b class="rb-star">★</b>' : '📚' }[tab] || '';
+    // rubrique Mémos : l'icône du type consulté (Adresses mail, Anniversaires…), celle des Mémos ailleurs
+    const memoIco = r.name === 'type' && TYPE_META[r.type] ? TYPE_META[r.type].icon : r.name === 'mdp' ? TYPE_META.password.icon : n ? TYPE_META[n.type].icon : '📝';
+    const ico = { classeurs: FAN_ICON, memos: memoIco, biblio: libOverview ? '<b class="rb-star">★</b>' : '📚' }[tab] || '';
     const ti = $('#top-ico'); ti.innerHTML = ico; ti.hidden = !ico;
     const up = !!parentHash(r);
     $('#top-arrow').hidden = !up;

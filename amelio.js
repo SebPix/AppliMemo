@@ -4,7 +4,7 @@
  *    Un clic la déploie de gauche à droite en une large fenêtre de texte ; ✕ (ou un nouveau clic sur la languette) la rétracte.
  *  - Le texte est mémorisé par page (clé = adresse de la page, ex. #/memos/type/divers) : en changeant de page, on change de texte.
  *  - Texte mis en forme (gras, puces, couleurs… : barre propre à la fenêtre, voir Rich.mountBar) : texte brut dans AM_NOTES_KEY, html nettoyé dans AM_HTML_KEY.
- *  - Bouton « Récap » de l'en-tête : liste TOUTES les notes Améliorations, classées par page ; un clic sur une page y mène.
+ *  - Bouton « Récap » de l'en-tête : liste TOUTES les notes Améliorations, classées par page (modifiables sur place) ; un clic sur le titre d'une page y mène.
  *  - Stockage : localStorage de cet appareil (non synchronisé) ; inclus dans les exports JSON (voir ameliExport / ameliImport). */
 'use strict';
 const AM_ON_KEY = 'applimemo2.amelio.on', AM_NOTES_KEY = 'applimemo2.amelio.notes', AM_HTML_KEY = 'applimemo2.amelio.html';
@@ -56,6 +56,14 @@ function ameliEl() {
     amRecap = false; const h = g.dataset.go;
     if (h === amKey()) ameliApply(); else nav(h);   // la fenêtre reste ouverte, sur la note de la page choisie
   });
+  // Récap : chaque note est modifiable sur place (enregistrée à chaque frappe, comme dans la fenêtre d'une page)
+  $('.am-recap', el).addEventListener('input', e => {
+    const t = e.target.closest('.am-rc-text'); if (!t) return;
+    const v = Rich.read(t), k = t.dataset.key;
+    amSave(k, v.text, v.html);
+    amShownKey = null;   // la note de la page courante est rechargée au retour sur « Page »
+    if (k === amKey()) el.classList.toggle('has', !!v.text.trim());
+  });
   $('.am-text', el).addEventListener('input', e => {
     const v = Rich.read(e.target);
     amSave(amShownKey || amKey(), v.text, v.html);
@@ -79,7 +87,7 @@ function amDescribe(key) {
   if (r === 'menu') return { label: 'Accueil', rank: 0 };
   if (r === 'memos' && p[1] === 'type') return { label: '📝 Mémos · ' + (safe(() => TYPE_META[p[2]].label) || p[2] || ''), rank: 2 };
   if (r === 'memos' && p[1] === 'modele') return { label: '📑 Mémo type', rank: 3 };
-  if (r === 'classeur') return { label: (safe(() => iconText(binderById(p[1]))) || '📁') + ' ' + (p[1] === UNFILED ? 'Non classé' : safe(() => binderPath(binderById(p[1]))) || 'Classeur supprimé'), rank: 1 };
+  if (r === 'classeur') return { label: (p[1] === TAGBOX ? '#️⃣' : p[1] === VOCBOX ? '🎙️' : safe(() => iconText(binderById(p[1]))) || '📁') + ' ' + (p[1] === UNFILED ? 'Non classé' : p[1] === TAGBOX ? 'Classeur de #' : p[1] === VOCBOX ? 'Vocaux' : safe(() => binderPath(binderById(p[1]))) || 'Classeur supprimé'), rank: 1 };
   if (r === 'note') { const n = safe(() => noteById(p[1])); return { label: n ? TYPE_META[n.type].icon + ' ' + noteTitle(n) : '📝 Mémo supprimé', rank: 4 }; }
   if (r === 'tag') return { label: '# ' + (p[1] || ''), rank: 6 };
   if (AM_ROOTS[r]) return { label: AM_ROOTS[r], rank: r === 'memos' || r === 'classeurs' ? 1 : r === 'biblio' ? 5 : 7 };
@@ -95,7 +103,7 @@ function ameliList() {
 }
 function ameliRecapHtml(list) {
   if (!list.length) return '<p class="am-empty">Aucune note Améliorations pour le moment.</p>';
-  return list.map(x => `<section class="am-rc"><button type="button" class="am-rc-h" data-go="${esc(x.key)}">${esc(x.label)}<span aria-hidden="true">›</span></button>${Rich.view(x.html, x.text)}</section>`).join('');
+  return list.map(x => `<section class="am-rc"><button type="button" class="am-rc-h" data-go="${esc(x.key)}">${esc(x.label)}<span aria-hidden="true">›</span></button><div class="rte am-rc-text" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" data-key="${esc(x.key)}" data-ph="Note vide">${Rich.content(x.html, x.text)}</div></section>`).join('');
 }
 /** Tout le récap en texte brut (bouton « Copier »). */
 const ameliRecapText = () => ameliList().map(x => `## ${x.label}\n${x.text}`).join('\n\n');
@@ -117,7 +125,7 @@ function ameliApply() {
   $('.am-recap-btn', el).setAttribute('aria-pressed', String(amRecap));
   $('.am-recap-btn', el).textContent = amRecap ? '✎ Page' : '📋 Récap';
   const rc = $('.am-recap', el);
-  rc.hidden = !amRecap; $('.am-fmtwrap', el).hidden = amRecap; ta.hidden = amRecap;
+  rc.hidden = !amRecap; ta.hidden = amRecap;
   if (amRecap) {
     const list = ameliList();
     $('.am-title', el).textContent = `Récap des améliorations (${list.length})`;

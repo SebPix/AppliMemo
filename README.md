@@ -1,4 +1,4 @@
-# AppliMémo 1.2.3
+# AppliMémo 1.2.4
 
 Mes mémos. PWA installable, utilisable hors ligne.
 Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris un par un.
@@ -82,8 +82,6 @@ Elle ne lit ni ne modifie les données de la 1.1.7.
 - Non repris : journées, planning, « À faire », photos favorites.
 - Les anciennes durées (1 semaine, 1 mois, 1 an, à la demande) deviennent « sans limitation » ; les notes éphémères le restent.
 - Les sons des mémos vocaux ne sont pas dans les exports de la 1.1.7 : ils y restent.
-
-Au premier lancement de la 1.2.3, si des check-listes ou des listes sont converties, une copie des données d'avant est gardée sur l'appareil : Préférences → *Mes données d'avant la 1.2.3 (JSON)*.
 
 ## Sauvegarde (.json) et synchronisation : ce qui est transporté
 | Contenu | Export complet | Export d'une sélection | Synchro |

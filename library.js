@@ -51,7 +51,7 @@ const row = (e, snip, inBinder) => {
   const inner = `<span>${eph ? ephGlass : e.icon}</span><span class="grow"><strong class="nm">${esc(e.title)}</strong>${binderLabels(e.note, inBinder)}${snip ? `<div class="meta">${esc(snip)}</div>` : ''}</span><span class="meta">${esc(e.meta || '')}</span>${lockBadge(e.note)}`;
   return libSelect
     ? `<label class="lrow item ${e.cls} ${eph} s-memos" style="${colorVars(color)}"><input type="checkbox" data-sel="${e.key}" ${libSel.has(e.key) ? 'checked' : ''}> ${inner}</label>`
-    : `<a class="lrow item ${e.cls} ${eph} s-memos" style="${colorVars(color)}" href="${e.href}">${inner}</a>`;
+    : rowWrap(e.note, `<a class="lrow item ${e.cls} ${eph} s-memos" style="${colorVars(color)}" href="${e.href}">${inner}${rowHandle}</a>`);
 };
 const section = (k, icon, title, count, body, keys, cls = '', style = '') => `<details data-k="${k}" ${libOpen.has(k) ? 'open' : ''} class="tree ${cls}" style="${style}">
   <summary><span>${icon} ${esc(title)}</span><span class="meta">${count}</span>${libSelect && keys && keys.length ? `<button class="mini" data-all="${esc(keys.join(','))}">tout</button>` : ''}</summary>${body}</details>`;
@@ -247,7 +247,7 @@ VIEWS.tag = (app, r) => {
   const groups = new Map();
   res.forEach(e => { if (!groups.has(e.kind)) groups.set(e.kind, []); groups.get(e.kind).push(e); });
   app.innerHTML = res.length ? `<div class="meta" style="margin:0 4px 6px">${res.length} page${res.length > 1 ? 's' : ''} contiennent <strong>#${esc(tag.label)}</strong></div>
-    ${[...groups].map(([k, list]) => `<div class="h2">${esc(k)}</div>${list.map(e => `<a class="lrow item ${isEph(e.note) ? 'eph' : ''} ${docColor(e.note) ? 'bcol' : ''}" style="${colorVars(docColor(e.note))}" href="${e.href}"><span>${isEph(e.note) ? ephGlass : e.icon}</span>
-      <span class="grow"><strong class="nm">${esc(e.title)}</strong><div class="meta">${esc(snippet(e, [], [r.key]))}</div></span>${lockBadge(e.note)}</a>`).join('')}`).join('')}`
+    ${[...groups].map(([k, list]) => `<div class="h2">${esc(k)}</div>${list.map(e => rowWrap(e.note, `<a class="lrow item ${isEph(e.note) ? 'eph' : ''} ${docColor(e.note) ? 'bcol' : ''}" style="${colorVars(docColor(e.note))}" href="${e.href}"><span>${isEph(e.note) ? ephGlass : e.icon}</span>
+      <span class="grow"><strong class="nm">${esc(e.title)}</strong><div class="meta">${esc(snippet(e, [], [r.key]))}</div></span>${lockBadge(e.note)}${rowHandle}</a>`)).join('')}`).join('')}`
     : '<p class="empty">Plus aucune note ne contient ce thème.</p>';
 };

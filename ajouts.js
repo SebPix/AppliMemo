@@ -207,8 +207,9 @@ const Ajouts = (() => {
   /* ----- Bibliothèque : là où l'on enregistre un lien ou un vocal, et d'où on les recharge ----- */
   const holders = type => liveNotes().filter(n => n.type === type && !n.lock);
   const stored = type => holders(type).flatMap(n => n.data.items.map(it => ({ it, from: noteTitle(n) })));
-  const targetSelect = type => { const l = holders(type); return l.length > 1 ? `<label class="aj-where" hidden>Ranger dans<select name="where">${l.map(n => `<option value="${n.id}">${esc(noteTitle(n))}</option>`).join('')}</select></label>` : ''; };
+  const targetSelect = type => { const l = type === 'voice' ? [] : holders(type); return l.length > 1 ? `<label class="aj-where" hidden>Ranger dans<select name="where">${l.map(n => `<option value="${n.id}">${esc(noteTitle(n))}</option>`).join('')}</select></label>` : ''; };
   function store(type, where, it) {
+    if (type === 'voice') { const v = newNote('voice', it.titre || 'vocal'); v.data.items.push(it); touch(v); save(); return v; }   // un vocal = un document
     const n = (where && noteById(where)) || holders(type)[0] || newNote(type, TYPE_META[type].def);
     n.data.items.push(it); touch(n); save();
     return n;

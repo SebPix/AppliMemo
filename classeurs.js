@@ -7,7 +7,15 @@
 const UNFILED = 'aucun';   // identifiant de page de « Non classé »
 const liveBinders = () => live(state.binders).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 const binderById = id => live(state.binders).find(b => b.id === id);
-const binderExists = id => id === UNFILED || !!binderById(id);
+const TAGBOX = 'diese';    // identifiant de page du classeur intelligent « Classeur de # » (virtuel : il n'existe pas dans state.binders)
+const CLASSED = 'classes';   // choix « Tous les classés » du filtre par classeur : toute note rangée dans au moins un classeur
+const VOCBOX = 'vocaux';     // « Vocaux » : vrai classeur (identifiant fixe, créé au démarrage) dont la page montre tous les vocaux, filtrables par #
+const binderExists = id => id === UNFILED || id === TAGBOX || id === CLASSED || !!binderById(id);
+/** Crée le classeur « Vocaux » s'il n'a jamais existé (supprimé par l'utilisateur : il n'est pas recréé). Même identifiant sur tous les appareils. */
+function ensureVocBinder() {
+  if (state.binders.some(b => b.id === VOCBOX)) return false;
+  state.binders.push(touch({ id: VOCBOX, name: 'Vocaux', icon: '🎙️' })); save(); return true;
+}
 
 /* ---------- Couleur et icône ---------- */
 const BINDER_COLORS = [['Rouge', '#d64545'], ['Orange', '#e8772e'], ['Jaune', '#f2c230'], ['Vert', '#2e9e5b'], ['Turquoise', '#12948a'],
@@ -117,9 +125,15 @@ function docColor(n, from = '') {
 }
 /** Notes rangées directement dans un classeur (ou non classées). */
 const notesOfBinder = id => liveNotes().filter(n => (id === UNFILED ? !bindersOf(n).length : (n.binders || []).includes(id)));
+/** Clés des # d'une note (titre et texte), comme dans la Bibliothèque. */
+const tagKeysOf = n => Core.extractTags(noteTitle(n) + '\n' + noteText(n)).map(t => t.key);
+/** Notes du classeur intelligent « Classeur de # » : toutes celles qui portent au moins un #. */
+const notesWithTags = () => liveNotes().filter(n => tagKeysOf(n).length);
 /** Notes d'un classeur et de ses sous-classeurs, chacune une seule fois. */
 function notesUnder(id) {
   if (id === UNFILED) return notesOfBinder(id);
+  if (id === TAGBOX) return notesWithTags();
+  if (id === VOCBOX) { const ids = new Set(subtreeIds(id)); return liveNotes().filter(n => n.type === 'voice' || (n.binders || []).some(x => ids.has(x))); }   // tous les vocaux + ce qu'on y a rangé
   const ids = new Set(subtreeIds(id));
   return liveNotes().filter(n => (n.binders || []).some(x => ids.has(x)));
 }
@@ -139,7 +153,7 @@ function currentBinder() {
 }
 
 /* ---------- Affichage par classeur (pages « Mémos » et « Liste ») ---------- */
-const pageFilter = { divers: '' };   // '' : tous · UNFILED · identifiant d'un classeur
+const pageFilter = { divers: '', voice: '', vocbox: '' };   // '' : tous · UNFILED · identifiant d'un classeur
 /** Classeur affiché sur la page en cours ('' ailleurs) : ce qu'on y crée y est proposé. */
 function filterBinder() { const r = parseRoute(), id = r.name === 'type' ? pageFilter[r.type] : ''; return binderById(id) ? id : ''; }
 const presetBinder = () => currentBinder() || filterBinder();
@@ -147,24 +161,43 @@ const presetBinder = () => currentBinder() || filterBinder();
 function inBinder(n, id) {
   if (!id) return true;
   if (id === UNFILED) return !bindersOf(n).length;
+  if (id === VOCBOX && n.type === 'voice') return true;
+  if (id === CLASSED) return bindersOf(n).length > 0;
   const ids = new Set(subtreeIds(id));
   return (n.binders || []).some(x => ids.has(x));
 }
 function binderFilterHTML(key) {
   if (pageFilter[key] && !binderExists(pageFilter[key])) pageFilter[key] = '';
   const id = pageFilter[key], b = binderById(id);
-  const icon = b ? binderIcon(b) : id === UNFILED ? '📄' : FAN_ICON, label = b ? esc(b.name) : id === UNFILED ? 'Non classé' : 'Classeur';
+  const icon = b ? binderIcon(b) : id === UNFILED ? '📄' : FAN_ICON, label = b ? esc(b.name) : id === UNFILED ? 'Non classé' : id === CLASSED ? 'Tous les classés' : 'Classeur';
   return `<button type="button" class="${id ? 'on' : ''} ${b && b.color ? 'colored' : ''}" id="bf-pick" style="${colorVars(b && b.color)}" title="Afficher par classeur"><span class="nf-ic">${icon}</span><span class="nf-txt">${label}</span></button>`;
 }
+const filterOpen = new Set();   // classeurs déployés dans la fenêtre « Afficher par classeur » (vide à chaque ouverture : tout est replié)
 function bindBinderFilter(app, key, notes) {
   const choose = id => { pageFilter[key] = id; closeSheet(); render(); };
   const pick = $('#bf-pick', app); if (!pick) return;
+  const draw = () => {
+    const kids = new Map(), tree = binderTree();
+    tree.forEach(({ b }) => { const p = parentOf(b); if (!kids.has(p)) kids.set(p, []); kids.get(p).push(b); });
+    const count = id => notes.filter(n => inBinder(n, id)).length;
+    const option = (id, icon, name, color = '') => `<button type="button" class="fopt grow ${color ? 'colored' : ''}" data-f="${id}" style="${colorVars(color)}">
+      <span>${icon}</span><span class="grow">${esc(name)}</span><span class="meta">${count(id)}</span>${id === pageFilter[key] ? '<b>✓</b>' : ''}</button>`;
+    const branch = (parent, depth) => (kids.get(parent) || []).map(b => {
+      const sub = kids.has(b.id), open = filterOpen.has(b.id);
+      return `<div class="fopt-row" style="padding-left:${depth * 20}px">${sub
+        ? `<button type="button" class="fopt-tgl" data-t="${b.id}" aria-expanded="${open}" aria-label="${open ? 'Replier' : 'Déployer'} ${esc(b.name)}">${open ? '▾' : '▸'}</button>` : '<span class="fopt-tgl"></span>'}${option(b.id, binderIcon(b), b.name, b.color)}</div>${sub && open ? branch(b.id, depth + 1) : ''}`;
+    }).join('');
+    openSheet(`<h3>Afficher par classeur</h3><div class="btn-list">${option('', FAN_ICON, 'Tous les classeurs')}${option(CLASSED, '🗂️', 'Tous les classés')}
+      ${branch('', 0)}${option(UNFILED, '📄', 'Non classé')}</div>`, c => {
+      $$('[data-f]', c).forEach(btn => (btn.onclick = () => choose(btn.dataset.f)));
+      $$('[data-t]', c).forEach(btn => (btn.onclick = () => { const id = btn.dataset.t; if (filterOpen.has(id)) filterOpen.delete(id); else filterOpen.add(id); draw(); }));
+    }, { center: true });
+  };
   pick.onclick = () => {
-    const option = (id, icon, name, depth = 0, color = '') => `<button type="button" class="fopt ${color ? 'colored' : ''}" data-f="${id}" style="padding-left:${12 + depth * 18}px;${colorVars(color)}">
-      <span>${icon}</span><span class="grow">${esc(name)}</span><span class="meta">${notes.filter(n => inBinder(n, id)).length}</span>${id === pageFilter[key] ? '<b>✓</b>' : ''}</button>`;
-    openSheet(`<h3>Afficher par classeur</h3><div class="btn-list">${option('', FAN_ICON, 'Tous les classeurs')}
-      ${binderTree().map(({ b, depth }) => option(b.id, binderIcon(b), b.name, depth, b.color)).join('')}${option(UNFILED, '📄', 'Non classé')}</div>`, c =>
-      $$('[data-f]', c).forEach(btn => (btn.onclick = () => choose(btn.dataset.f))), { center: true });
+    filterOpen.clear();
+    const cur = binderById(pageFilter[key]);
+    if (cur) lineage(cur).slice(0, -1).forEach(x => filterOpen.add(x.id));   // le choix actuel reste visible
+    draw();
   };
 }
 
@@ -288,22 +321,65 @@ const plural = (k, word) => `${k} ${word}${k > 1 ? 's' : ''}`;
 /** Tuile d'un classeur ; sans argument : « Non classé ». */
 function binderTile(b) {
   const id = b ? b.id : UNFILED, subs = b ? childrenOf(id).length : 0;
-  return `<a class="tile ${!b ? 'tile-unfiled' : b.color ? 'colored' : ''}" style="${colorVars(b && b.color)}" href="#/classeur/${id}"><span class="ti">${b ? binderIcon(b) : '📄'}</span><strong>${esc(b ? b.name : 'Non classé')}</strong>
+  return `<a class="tile ${!b ? 'tile-unfiled' : b.color ? 'colored' : ''} ${b && b.id === VOCBOX ? 'tile-smart' : ''}" style="${colorVars(b && b.color)}" href="#/classeur/${id}"><span class="ti">${b ? binderIcon(b) : '📄'}</span><strong>${esc(b ? b.name : 'Non classé')}</strong>
     <span class="meta">${plural(notesUnder(id).length, 'élément')}${subs ? ' · ' + plural(subs, 'sous-classeur') : ''}</span></a>`;
 }
+/** Tuile du classeur intelligent « Classeur de # ». */
+const tagboxTile = () => `<a class="tile tile-smart" href="#/classeur/${TAGBOX}"><span class="ti">#️⃣</span><strong>Classeur de #</strong>
+    <span class="meta">${plural(notesWithTags().length, 'élément')} · intelligent</span></a>`;
 const newTile = (label, cls = '') => `<button type="button" class="tile tile-new ${cls}" id="b-new"><span class="ti">＋</span><strong>${label}</strong></button>`;
 
 VIEWS.classeurs = app => {
   const roots = childrenOf('');
-  app.innerHTML = `<div class="tiles">${roots.map(binderTile).join('')}${binderTile()}
+  app.innerHTML = `<div class="tiles">${roots.map(binderTile).join('')}${tagboxTile()}${binderTile()}
     ${newTile('Créer un classeur')}</div>
-    ${roots.length ? '' : '<p class="empty">Aucun classeur pour l’instant.<br>Crée le premier pour y ranger tes notes et mémos.</p>'}`;
+    ${roots.some(b => b.id !== VOCBOX) ? '' : '<p class="empty">Aucun classeur pour l’instant.<br>Crée le premier pour y ranger tes notes et mémos.</p>'}`;
   $('#b-new', app).onclick = () => createBinderFlow('');
 };
 
 /* ---------- Page d'un classeur (ou « Non classé ») ---------- */
 let bdQ = '', bdLast = '';
+const tgSels = { [TAGBOX]: new Set() };   // # cochés dans « Classeur de # » (clés)
+/** Page du classeur intelligent « Classeur de # » : bandeau des # existants (cliquables pour filtrer) puis les documents. */
+function tagboxView(app, box = TAGBOX) {
+  const tgSel = tgSels[box];
+  setTitle('CLASSEUR DE #');
+  if (bdLast !== box) { bdLast = box; bdQ = ''; }
+  const notes = notesWithTags().sort((x, y) => (y.fav - x.fav) || noteTitle(x).localeCompare(noteTitle(y), 'fr'));
+  const keys = new Map(notes.map(n => [n.id, tagKeysOf(n)])), tags = new Map();
+  notes.forEach(n => Core.extractTags(noteTitle(n) + '\n' + noteText(n)).forEach(t => {
+    const x = tags.get(t.key) || tags.set(t.key, { key: t.key, label: t.label, count: 0 }).get(t.key);
+    x.count++;
+  }));
+  [...tgSel].forEach(k => { if (!tags.has(k)) tgSel.delete(k); });   // un # qui n'existe plus est décoché
+  const list = [...tags.values()].sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  app.innerHTML = `<div class="tagbar" role="group" aria-label="Filtrer par #">${list.length ? `<button type="button" class="tgchip all ${tgSel.size ? '' : 'on'}" data-all>Tous</button>` : ''}${list.map(t =>
+      `<button type="button" class="tgchip ${tgSel.has(t.key) ? 'on' : ''}" data-k="${esc(t.key)}" aria-pressed="${tgSel.has(t.key)}">#${esc(t.label)} <span class="meta">${t.count}</span></button>`).join('')}</div>
+    <div class="meta" id="tg-count" style="margin:2px 4px 6px"></div>
+    ${notes.length ? searchHTML('b-q', 'Rechercher…', bdQ) : ''}
+    <div id="b-list">${notes.length ? notes.map(n => `<div class="cl-li" data-id="${n.id}">${noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow s-memos', { href: noteHref(n.id, box), under: binderLabels(n, box), from: box })}</div>`).join('')
+      : '<p class="empty">Aucun document ne contient de #.<br>Écris par exemple #idée dans une note : elle apparaîtra ici.</p>'}</div>`;
+  const apply = () => {
+    const words = norm(bdQ).split(/\s+/).filter(Boolean);
+    let shown = 0;
+    $$('#b-list .cl-li', app).forEach(el => {
+      const n = noteById(el.dataset.id), ks = keys.get(el.dataset.id);
+      el.hidden = !([...tgSel].every(k => ks.includes(k)) && words.every(w => norm(noteTitle(n) + ' ' + noteText(n)).includes(w)));
+      if (!el.hidden) shown++;
+    });
+    $$('.tgchip', app).forEach(c => { const on = c.dataset.all !== undefined ? !tgSel.size : tgSel.has(c.dataset.k); c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); });
+    $('#tg-count', app).textContent = notes.length ? (tgSel.size ? `${plural(shown, 'élément')} avec ${[...tgSel].map(k => '#' + tags.get(k).label).join(' + ')}` : plural(shown, 'élément')) : '';
+  };
+  $$('.tgchip', app).forEach(c => (c.onclick = () => {
+    if (c.dataset.all !== undefined) tgSel.clear(); else if (tgSel.has(c.dataset.k)) tgSel.delete(c.dataset.k); else tgSel.add(c.dataset.k);
+    apply();
+  }));
+  const q = $('#b-q', app); if (q) q.oninput = debounce(e => { bdQ = e.target.value; apply(); }, 120);
+  apply();
+}
 VIEWS.classeur = (app, r) => {
+  if (r.id === TAGBOX) return tagboxView(app, r.id);
+  if (r.id === VOCBOX && binderById(VOCBOX)) return notesPage(app, 'voice', { key: 'vocbox', binder: VOCBOX });   // mêmes boutons que « Mémos vocaux », plus les sous-classeurs
   const unfiled = r.id === UNFILED, b = binderById(r.id);
   if (!unfiled && !b) return nav('#/classeurs');
   if (bdLast !== r.id) { bdLast = r.id; bdQ = ''; }
@@ -327,8 +403,7 @@ VIEWS.classeur = (app, r) => {
       ${unfiled ? '' : '<button class="grow" id="b-pick">☑ Choisir des notes</button><button id="b-look" aria-label="Couleur et icône" title="Couleur et icône">🎨</button>'}</div>
     ${unfiled ? '' : `<div class="tiles">${subs.map(binderTile).join('')}${newTile('Nouveau sous-classeur', 'tile-sub')}</div>`}
     ${notes.length ? searchHTML('b-q', 'Rechercher…', bdQ) : ''}
-    <div id="b-list">${notes.length ? notes.map(n => `<div class="cl-li" data-id="${n.id}">${noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow s-memos', { href: noteHref(n.id, r.id), under: binderLabels(n, r.id), from: r.id })}
-      <button type="button" class="file-btn" data-file aria-label="Classer" title="Classer">📁</button></div>`).join('')
+    <div id="b-list">${notes.length ? notes.map(n => `<div class="cl-li" data-id="${n.id}">${noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow s-memos', { href: noteHref(n.id, r.id), under: binderLabels(n, r.id), from: r.id })}</div>`).join('')
       : `<p class="empty">${empty}</p>`}</div>`;
   const search = () => {
     const words = norm(bdQ).split(/\s+/).filter(Boolean);
@@ -339,5 +414,4 @@ VIEWS.classeur = (app, r) => {
   const pick = $('#b-pick', app); if (pick) pick.onclick = () => pickNotesSheet(b);
   const look = $('#b-look', app); if (look) look.onclick = () => lookSheet(b);
   const sub = $('#b-new', app); if (sub) sub.onclick = () => createBinderFlow(b.id);
-  $$('[data-file]', app).forEach(btn => (btn.onclick = () => fileSheet([noteById(btn.closest('[data-id]').dataset.id)], render)));
 };
