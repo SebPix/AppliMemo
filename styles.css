@@ -278,6 +278,13 @@ body.on-cal .top-row h1::first-letter { text-transform: uppercase; }
 .cal-ev.org, .cal-ev.colored.org { box-shadow: inset 0 0 0 3px var(--oc); }
 :root[data-theme] .cal-tile.org, :root[data-theme] .cal-tile.colored.org { box-shadow: inset 0 0 0 3px var(--oc); }
 .sheet-card .cal-org .grow .meta { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-pick { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(127,127,127,.14); cursor: pointer; }
+.cal-pick input { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; accent-color: var(--sbar); }
+.cal-pick .grow strong, .cal-pick .grow .meta { display: block; }
+.cal-pick .grow .meta:empty { display: none; }
+/* pastilles des agendas cochés, juste sous le titre */
+.cal-shown { flex: 0 0 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: -7px 0 3px; pointer-events: none; }
+.cal-shown .cal-dot { width: 13px; height: 13px; border: 2px solid #fff; background: #bbb; }
 .cal-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px dashed var(--muted); }
 /* clignotement discret (opacité 100 → 50 %) : un cycle toutes les 1 500 ms */
 .cal-ev.blink, .cal-tile.blink { animation: calblink 1.5s ease-in-out infinite; }

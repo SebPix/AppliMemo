@@ -13,8 +13,12 @@
 
 const Gcal = (() => {
   const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+  /** En plus, et seulement pour « Affichage par calendrier » : lire la liste des agendas du compte. */
+  const LIST_SCOPE = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+  const LIST_URL = 'https://www.googleapis.com/calendar/v3/users/me/calendarList';
   const API = 'https://www.googleapis.com/calendar/v3/calendars/';
   const HASH_KEY = 'applimemo2.gcalsync';
+  let hasList = false;   // le jeton en cours permet de lire la liste des agendas
   let token = '', expires = 0, loading = null, syncing = false, again = false, lastSync = 0, lastError = '';
 
   /** Identifiant client OAuth du projet Google Cloud « AppliMemo » (public, pas un secret). Projet en mode Test : seuls les comptes
@@ -23,6 +27,7 @@ const Gcal = (() => {
   const clientId = () => (prefs.gClient || '').trim() || DEFAULT_CLIENT_ID;
   const configured = () => !!clientId();
   const connected = () => !!token && Date.now() < expires;
+  const listReady = () => connected() && hasList;
   /** La connexion peut partir toute seule : adresse Gmail renseignée, ou compte déjà connecté ici ; jamais après « Se déconnecter ». */
   const autoReady = () => !prefs.gOff && (!!prefs.gOnce || Core.validEmail(prefs.gmail));
   /** Par défaut, seul le titre part chez Google (jamais le texte des notes) ; désactivable dans les Préférences. */
@@ -86,14 +91,16 @@ const Gcal = (() => {
     });
   }
   /** À appeler DANS un clic (sinon la fenêtre Google est bloquée). Résout quand le jeton est obtenu. */
-  function connect(choose = false) {
+  function connect(choose = false, withList = false) {
     return new Promise((ok, ko) => {
       if (!gsiReady()) { preload(); return ko(new Error('Google n’est pas encore chargé (connexion internet requise) : réessaie dans un instant.')); }
       const tc = google.accounts.oauth2.initTokenClient({
-        client_id: clientId(), scope: SCOPE, ...(Core.validEmail(prefs.gmail) ? { hint: prefs.gmail } : {}),
+        client_id: clientId(), scope: withList || prefs.gList ? SCOPE + ' ' + LIST_SCOPE : SCOPE, ...(Core.validEmail(prefs.gmail) ? { hint: prefs.gmail } : {}),
         callback: r => {
           if (r.error) return ko(new Error(r.error_description || r.error));
           if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return ko(new Error('Autorisation Agenda refusée : coche l’accès aux événements.'));
+          hasList = !!google.accounts.oauth2.hasGrantedAllScopes(r, LIST_SCOPE);
+          if (!!prefs.gList !== hasList) { if (hasList) prefs.gList = true; else delete prefs.gList; savePrefs(); }
           token = r.access_token; expires = Date.now() + Math.max(60, (+r.expires_in || 3600) - 60) * 1000; lastError = '';
           if (choose || !prefs.gOnce) { try { localStorage.removeItem(HASH_KEY); } catch (e) { /* ignoré */ } }   // compte peut-être différent : tout sera renvoyé (idempotent)
           if (!prefs.gOnce || prefs.gOff) { prefs.gOnce = true; delete prefs.gOff; savePrefs(); }   // compte déjà choisi une fois : les reconnexions suivantes se font sans écran de choix
@@ -109,13 +116,13 @@ const Gcal = (() => {
   const ensure = () => (connected() ? Promise.resolve() : connect());
   function disconnect() {
     if (token && gsiReady()) try { google.accounts.oauth2.revoke(token); } catch (e) { /* ignoré */ }
-    token = ''; expires = 0; prefs.gOnce = false; prefs.gOff = true; savePrefs();
+    token = ''; expires = 0; hasList = false; prefs.gOnce = false; prefs.gOff = true; delete prefs.gList; savePrefs();
     try { localStorage.removeItem(HASH_KEY); } catch (e) { /* ignoré */ }   // prochaine connexion : écran de choix du compte
   }
 
   /* ---------- API Agenda ---------- */
-  async function api(method, id, body) {
-    const r = await fetch(API + encodeURIComponent(calId()) + '/events' + (id ? '/' + id : ''), {
+  async function api(method, id, body, cal = calId()) {
+    const r = await fetch(API + encodeURIComponent(cal) + '/events' + (id ? '/' + id : ''), {
       method, headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
     if (r.status === 401) { token = ''; expires = 0; throw Object.assign(new Error('Session Google expirée : reconnecte-toi dans les Préférences.'), { auth: true }); }
     if (!r.ok && ![404, 409, 410].includes(r.status)) {
@@ -141,14 +148,14 @@ const Gcal = (() => {
 
   /** Évènements de l’agenda cible répondant à ces critères (timeMin, timeMax…), une ligne par occurrence d’un évènement répété.
    *  Renvoie { items, more } ; more : au-delà de 2 500, la suite n’est pas lue. */
-  async function listEvents(params) {
+  async function listEvents(params, cal = calId()) {
     const items = []; let page = '';
     for (let i = 0; i < 10; i++) {
       const q = new URLSearchParams({ singleEvents: 'true', maxResults: '250', ...params });
       if (page) q.set('pageToken', page);
-      const r = await fetch(API + encodeURIComponent(calId()) + '/events?' + q, { headers: { Authorization: 'Bearer ' + token } });
+      const r = await fetch(API + encodeURIComponent(cal) + '/events?' + q, { headers: { Authorization: 'Bearer ' + token } });
       if (r.status === 401) { token = ''; expires = 0; throw Object.assign(new Error('Session Google expirée.'), { auth: true }); }
-      if (r.status === 404) throw new Error(`Agenda « ${calId()} » introuvable : vérifie « Agenda cible » dans les Préférences.`);
+      if (r.status === 404) throw new Error(`Agenda « ${cal} » introuvable : vérifie « Agenda cible » dans les Préférences.`);
       if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { /* ignoré */ } throw new Error(`Google Agenda (${r.status}) ${m}`.trim()); }
       const j = await r.json();
       items.push(...(j.items || [])); page = j.nextPageToken || '';
@@ -156,14 +163,26 @@ const Gcal = (() => {
     }
     return { items, more: !!page };
   }
+  /** Les agendas du compte : les siens et ceux auxquels il est abonné. */
+  async function listCalendars() {
+    const items = []; let page = '';
+    do {
+      const r = await fetch(LIST_URL + '?maxResults=250' + (page ? '&pageToken=' + encodeURIComponent(page) : ''), { headers: { Authorization: 'Bearer ' + token } });
+      if (r.status === 401) { token = ''; expires = 0; throw Object.assign(new Error('Session Google expirée.'), { auth: true }); }
+      if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { /* ignoré */ } throw new Error(`Liste des agendas (${r.status}) ${m}`.trim()); }
+      const j = await r.json();
+      items.push(...(j.items || [])); page = j.nextPageToken || '';
+    } while (page);
+    return items.filter(c => !c.deleted).map(c => ({ id: c.id, name: c.summaryOverride || c.summary || c.id, primary: !!c.primary, access: c.accessRole, color: /^#[0-9a-f]{6}$/i.test(c.backgroundColor) ? c.backgroundColor : '' }));
+  }
   /** Modifie un évènement (seuls les champs donnés ; null efface) et le renvoie complet. */
-  async function patchEvent(id, body) {
-    const r = await api('PATCH', encodeURIComponent(id), body);
+  async function patchEvent(id, body, cal) {
+    const r = await api('PATCH', encodeURIComponent(id), body, cal);
     if (!r.ok) throw new Error('Évènement introuvable dans Google Agenda : touche « Actualiser ».');
     return r.json();
   }
-  async function deleteEvent(id) {
-    const r = await api('DELETE', encodeURIComponent(id));
+  async function deleteEvent(id, cal) {
+    const r = await api('DELETE', encodeURIComponent(id), undefined, cal);
     if (!r.ok && ![404, 410].includes(r.status)) throw new Error('Suppression impossible (' + r.status + ').');
   }
 
@@ -277,5 +296,5 @@ const Gcal = (() => {
     $('#g-out', root).onclick = () => { disconnect(); st(); toast('Déconnecté de Google.'); };
   }
 
-  return { configured, connected, autoReady, calId, connect, listEvents, patchEvent, deleteEvent, desired, evId, linkNote, noteSheet, settingsCard, bindSettings, syncAll, preload, ensure };
+  return { configured, connected, autoReady, listReady, calId, connect, listCalendars, listEvents, patchEvent, deleteEvent, desired, evId, linkNote, noteSheet, settingsCard, bindSettings, syncAll, preload, ensure };
 })();
