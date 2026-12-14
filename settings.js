@@ -5,7 +5,7 @@
  * Complet : tout l'état (notes, mémos types, classeurs, coffres-forts), les sons, les notes Améliorations et les réglages.
  * Sélection : les notes choisies avec leurs classeurs, coffres-forts, sons et notes Améliorations.
  * Jamais exportés : les mots de passe, les clés mémorisées, la connexion à la synchro et à Google. */
-const BACKUP_PREFS = ['theme', 'autoLock', 'gmail', 'gClient', 'gCal', 'gTitleOnly'];
+const BACKUP_PREFS = ['theme', 'autoLock', 'gmail', 'gClient', 'gCal', 'gTitleOnly', 'calOrg'];
 function subsetState(keys) {
   const s = Core.emptyState();
   for (const k of keys) {

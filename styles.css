@@ -274,6 +274,11 @@ body.on-cal .top-row h1::first-letter { text-transform: uppercase; }
 #cal-list .rsw > .cal-tile { flex: 1; }
 /* couleur de Google Agenda : trait à gauche et fond teinté */
 .cal-ev.colored { background: linear-gradient(var(--et), var(--et)), var(--card); box-shadow: inset 5px 0 0 var(--ec); }
+/* couleur de l'organisateur : un contour (le fond reste celui de l'évènement) */
+.cal-ev.org, .cal-ev.colored.org { box-shadow: inset 0 0 0 3px var(--oc); }
+:root[data-theme] .cal-tile.org, :root[data-theme] .cal-tile.colored.org { box-shadow: inset 0 0 0 3px var(--oc); }
+.sheet-card .cal-org .grow .meta { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px dashed var(--muted); }
 /* clignotement discret (opacité 100 → 50 %) : un cycle toutes les 1 500 ms */
 .cal-ev.blink, .cal-tile.blink { animation: calblink 1.5s ease-in-out infinite; }
 @keyframes calblink { 50% { opacity: .5; } }

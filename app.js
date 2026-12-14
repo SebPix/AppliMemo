@@ -354,7 +354,7 @@ function render() {
   $('#view-title').textContent = TITLES[r.name] || '';
   $('#view-title').classList.remove('tt', 'eph'); topSub = ''; titleEdit = null;
   $('.top-row').classList.remove('has-tgl');
-  titleHome = ['classeurs', 'memos', 'biblio', 'calendrier'].includes(r.name) || (r.name === 'type' && r.type === 'divers');   // « divers » : la page titrée MÉMOS
+  titleHome = ['classeurs', 'memos', 'biblio'].includes(r.name) || (r.name === 'type' && r.type === 'divers');   // « divers » : la page titrée MÉMOS
   $('#view-title').setAttribute('aria-label', titleHome ? 'Retour au menu' : r.name === 'menu' ? 'Rouvrir le dernier fichier' : 'Boutons de la page');
   const binder = r.name === 'classeur' && binderById(r.id);
   const color = n ? docColor(n, r.binder) : (binder && binder.color) || '';
@@ -445,6 +445,7 @@ window.addEventListener('resize', updateTop);
 const titleEl = $('#view-title');
 const titleClick = e => {
   if (e.target.closest('button, a') || parseRoute().name === 'menu') return;   // à l'accueil, c'est toute la barre qui agit (voir plus bas)
+  if (parseRoute().name === 'calendrier') return calOptions();
   if (titleHome) return nav('#/menu');
   toggleBar(!barOpen);
 };

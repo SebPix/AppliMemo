@@ -65,6 +65,14 @@ test('réglages Google : une valeur saisie l’emporte sur la valeur d’origine
   assert.strictEqual(SyncCore.mergeSettings(a, b, a).gCal, 'y');
   assert.strictEqual(SyncCore.cleanSettings({ gmail: 'pas un mail', gCal: 4 }).gmail, '');
 });
+test('couleurs des organisateurs : fusion un par un, retrait transmis, ancienne version sans effet', () => {
+  const s = calOrg => SyncCore.cleanSettings({ calOrg });
+  const base = s({ 'a@x.fr': '11' });
+  assert.deepStrictEqual(SyncCore.mergeSettings(base, s({ 'a@x.fr': '11', 'b@x.fr': '7' }), s({ 'a@x.fr': '2' })).calOrg, { 'a@x.fr': '2', 'b@x.fr': '7' });
+  assert.deepStrictEqual(SyncCore.mergeSettings(base, s({ 'a@x.fr': '' }), base).calOrg, { 'a@x.fr': '' });
+  assert.deepStrictEqual(SyncCore.mergeSettings(base, base, SyncCore.cleanSettings({})).calOrg, { 'a@x.fr': '11' });
+  assert.deepStrictEqual(s({ 'a@x.fr': '99', 'b@x.fr': 3, 'c@x.fr': '3' }).calOrg, { 'c@x.fr': '3' });
+});
 test('un élément de « Mes mots de passe » est envoyé et reçu', () => {
   const item = { id: 'p1', updatedAt: 3, enc: { iv: 'AAAA', ct: 'BBBB' }, kid: 'QUJD' };
   assert.deepStrictEqual([...SyncCore.reconcile(Core.migrate({ secrets: [item] }), new Map()).push.keys()], ['s_p1']);

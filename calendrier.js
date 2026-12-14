@@ -85,15 +85,22 @@ function calNote(ev) {
 const calOwnNote = ev => { const n = calNote(ev); return n && ev.id === Gcal.evId('n:' + n.id) ? n : null; };
 const calBlinks = ev => calPrivate(ev).amBlink === '1';
 /** Teinte à l'écran : celle choisie ; à défaut, un évènement qui clignote est rouge (« Tomate »), le temps qu'il clignote. */
-const calColor = ev => (CAL_COLORS.find(c => c[0] === (ev.colorId || (calBlinks(ev) ? '11' : ''))) || [])[2] || '';
+const calHex = id => (CAL_COLORS.find(c => c[0] === id) || [])[2] || '';
+const calColor = ev => calHex(ev.colorId || (calBlinks(ev) ? '11' : ''));
+/** Organisateur d'un évènement : l'adresse sert de repère, le nom est celui que donne Google. */
+function calOrganizer(ev) {
+  const o = ev.organizer || {}, mail = o.email || '', key = (mail || o.displayName || '').toLowerCase();
+  return key ? { key, mail, name: o.displayName || (o.self ? 'Moi' : mail) } : null;
+}
 const calOwnTags = ev => (calPrivate(ev).amTags || '').split(' ').filter(Boolean);
 /** Les # donnés ici, et ceux déjà écrits dans le titre ou la description. */
 const calTags = ev => Core.extractTags([calTitle(ev), calText(ev.description), ...calOwnTags(ev).map(t => '#' + t)].join('\n'));
 const calTagsHTML = ev => calTags(ev).map(t => `<span class="chip cal-tag">#${esc(t.label)}</span>`).join('');
 /** Classes et couleur d'un évènement à l'écran. */
 function calLook(ev) {
-  const color = calColor(ev);
-  return { cls: `${color ? 'colored' : ''} ${calBlinks(ev) ? 'blink' : ''}`, style: color ? `style="--ec:${color};--et:${color}33"` : '' };
+  const color = calColor(ev), who = calOrganizer(ev), edge = who ? calHex((prefs.calOrg || {})[who.key]) : '';   // fond : l'évènement ; contour : son organisateur
+  return { cls: `${color ? 'colored' : ''} ${edge ? 'org' : ''} ${calBlinks(ev) ? 'blink' : ''}`,
+    style: color || edge ? `style="${color ? `--ec:${color};--et:${color}33;` : ''}${edge ? `--oc:${edge}` : ''}"` : '' };
 }
 function calBody(ev) {
   const sp = CalCore.span(ev), desc = calText(ev.description), n = calNote(ev), tags = calTagsHTML(ev), web = /^https:\/\//.test(ev.htmlLink || '') ? ev.htmlLink : '';
@@ -129,7 +136,7 @@ function calPaint() {
   const list = $('#cal-list'); if (!list) return;   // une autre page est affichée
   const range = calRange(), key = calKey(range), label = (calSel.step && CAL_MOVED[calSel.mode]) || CAL_MODES.find(m => m[0] === calSel.mode)[1];
   const when = calRangeText(range), title = $('#view-title');
-  title.textContent = when; title.setAttribute('aria-label', `${when} : retour au menu`);
+  title.textContent = when; title.setAttribute('aria-label', `${when} : options du calendrier`);
   $('#cal-bar').innerHTML = `<button type="button" class="cal-mode" aria-label="Choisir la période"><strong>${label}&nbsp;▾</strong></button>
     <div class="cal-steps"><button type="button" class="cal-arrow" data-step="-1" aria-label="Période précédente" title="Période précédente">‹</button><button type="button" class="cal-today">Aujourd’hui</button><button type="button" class="cal-arrow" data-step="1" aria-label="Période suivante" title="Période suivante">›</button></div>
     <button type="button" class="cal-refresh" aria-label="Actualiser" title="Actualiser" ${calBusy === key ? 'disabled' : ''}>⟳</button>`;
@@ -238,6 +245,46 @@ function calStopBlink() {
   });
 }
 VIEW_EXTRA.calendrier = { label: '⏹ Stopper les évènements clignotants', fn: calStopBlink };
+
+/* ---------- Options de la page (toucher le titre) ---------- */
+function calOptions() {
+  openSheet(`<h3>Options du calendrier</h3><div class="btn-list">
+    <button type="button" class="keepopt" data-org><span class="ko-ic">🖍</span><span class="grow"><strong>Couleur d’un organisateur</strong></span></button>
+    <button type="button" data-no>Fermer</button></div>`, c => {
+    $('[data-org]', c).onclick = calOrganizers;
+    $('[data-no]', c).onclick = closeSheet;
+  });
+}
+/** Les organisateurs des évènements de la période affichée, chacun avec sa couleur. */
+function calOrganizers() {
+  const range = calRange();
+  if (!calData || calData.key !== calKey(range)) { closeSheet(); return toast('Affiche d’abord les évènements (connexion à Google).'); }
+  const seen = new Map(), counted = new Set();
+  CalCore.byDay(calData.events, range).forEach(d => d.items.forEach(({ ev }) => {
+    const who = !counted.has(ev.id) && calOrganizer(ev); counted.add(ev.id);
+    if (who) seen.set(who.key, { ...who, count: ((seen.get(who.key) || {}).count || 0) + 1 });
+  }));
+  const list = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  openSheet(`<h3>🖍 Couleur d’un organisateur</h3><p class="meta">Organisateurs de la période affichée. La couleur entoure leurs évènements.</p>
+    <div class="btn-list">${list.map((o, i) => { const col = calHex((prefs.calOrg || {})[o.key]); return `<button type="button" class="keepopt cal-org" data-i="${i}"><i class="cal-dot" ${col ? `style="background:${col};border-color:${col}"` : ''}></i>
+      <span class="grow"><strong>${esc(o.name)}</strong>${o.mail && o.mail !== o.name ? `<span class="meta">${esc(o.mail)}</span>` : ''}</span><span class="meta">${o.count}</span></button>`; }).join('') || '<p class="empty small">Aucun évènement sur cette période.</p>'}
+    <button type="button" data-no>Fermer</button></div>`, c => {
+    $$('[data-i]', c).forEach(b => (b.onclick = () => calOrganizerColor(list[+b.dataset.i])));
+    $('[data-no]', c).onclick = closeSheet;
+  });
+}
+function calOrganizerColor(who) {
+  const cur = (prefs.calOrg || {})[who.key] || '';
+  openSheet(`<h3>🖍 ${esc(who.name)}</h3><p class="meta">Contour de tous ses évènements. La couleur de fond de chaque évènement reste à part.</p>
+    <div class="swatches">${[['', 'Sans contour', ''], ...CAL_COLORS].map(([v, name, col]) => `<button type="button" class="swatch ${v === cur ? 'on' : ''}" data-v="${v}" style="background:${col || 'transparent'}" aria-label="${name}" title="${name}">${v ? '' : '∅'}</button>`).join('')}</div>
+    <div class="btn-list" style="margin-top:12px"><button type="button" data-no>Retour</button></div>`, c => {
+    $('[data-no]', c).onclick = calOrganizers;
+    $$('[data-v]', c).forEach(b => (b.onclick = () => {
+      prefs.calOrg = { ...prefs.calOrg, [who.key]: b.dataset.v };   // '' : retirée (gardée ainsi pour que les autres appareils la retirent aussi)
+      savePrefs(); calPaint(); calOrganizers();
+    }));
+  });
+}
 
 /* ---------- Choix de la période ---------- */
 function calPick(sel) { calSel = sel; closeSheet(); calData = null; calFail = null; calShow(); }

@@ -104,10 +104,12 @@
 
   /* ---------- Réglages partagés (Google Agenda) ---------- */
   const DEFAULTS = { gmail: '', gClient: '', gCal: 'primary', gTitleOnly: true };
+  /** Couleurs par organisateur : { adresse : colorId de Google, '' si retirée }. */
+  const cleanOrg = x => Object.fromEntries(Object.entries(obj(x)).filter(([k, v]) => k && k.length <= 200 && k !== '__proto__' && typeof v === 'string' && /^([1-9]|1[01])?$/.test(v)).slice(0, 500));
   function cleanSettings(x) {
     x = obj(x);
     const s = (v, d) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 200) : d);
-    return { gmail: Core.validEmail(x.gmail) ? x.gmail.slice(0, 200) : '', gClient: s(x.gClient, ''), gCal: s(x.gCal, 'primary'), gTitleOnly: x.gTitleOnly !== false };
+    return { gmail: Core.validEmail(x.gmail) ? x.gmail.slice(0, 200) : '', gClient: s(x.gClient, ''), gCal: s(x.gCal, 'primary'), gTitleOnly: x.gTitleOnly !== false, calOrg: cleanOrg(x.calOrg) };
   }
   function decodeSettings(json) {
     if (json === undefined) return undefined;
@@ -116,7 +118,12 @@
   /** Réglage par réglage : le côté qui a changé gagne ; sans repère, une valeur saisie l'emporte sur la valeur d'origine.
    *  localFirst : si les deux sont saisies, garder celle d'ici. */
   function mergeSettings(base, local, remote, localFirst) {
-    return Object.fromEntries(Object.keys(DEFAULTS).map(k => {
+    const calOrg = {}, was = (base && base.calOrg) || {}, here = local.calOrg || {}, there = remote.calOrg || {};
+    for (const k of Object.keys({ ...there, ...here }).sort()) {   // organisateur par organisateur ; absent d'un côté (ancienne version) : rien n'est retiré
+      const l = here[k], r = there[k];
+      calOrg[k] = l === undefined ? r : r === undefined || l === r ? l : l === was[k] ? r : r === was[k] ? l : localFirst ? l : r;
+    }
+    const simple = Object.fromEntries(Object.keys(DEFAULTS).map(k => {
       const l = local[k], r = remote[k], b = base && base[k];
       if (l === r) return [k, l];
       if (base && l === b) return [k, r];
@@ -125,6 +132,7 @@
       if (r === DEFAULTS[k]) return [k, l];
       return [k, localFirst ? l : r];
     }));
+    return { ...simple, calOrg };
   }
 
   const SyncCore = { cleanSettings, decodeSettings, mergeSettings, same, split, decode, sig, mergeEntity, reconcile, apply, decodeLegacyVault, cleanExtras, decodeExtras, mergeExtras };
