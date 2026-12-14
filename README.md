@@ -26,7 +26,7 @@ Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris 
 ## Calendrier
 Depuis le Menu : les évènements de l’agenda Google indiqué dans les Préférences (« Agenda cible »).
 
-- À l’ouverture depuis le Menu : la **journée en cours**. La connexion à Google dure environ 1 h ; ensuite (ou après un rechargement), « Se connecter à Google ».
+- À l’ouverture depuis le Menu : la **journée en cours**. La connexion à Google dure environ 1 h ; ensuite (ou après un rechargement), elle part toute seule en touchant « Calendrier » au Menu dès que l’adresse Gmail est renseignée dans les Préférences (ou qu’on s’est déjà connecté). Une fenêtre Google s’ouvre ; la toute première fois sur l’appareil, il faut y autoriser l’accès, ensuite elle se referme seule. Bloquée ou refusée : « Se connecter à Google ». Après « Se déconnecter », plus de connexion automatique.
 - Couleur de la page : rouge clair. En haut : la date ou la période affichée ; à gauche, l’icône du Calendrier ramène au Menu.
 - Sous la barre du haut : le choix de la période — jour en cours, une date, une période (début puis fin), la semaine en cours (du lundi au dimanche), une semaine, la semaine à venir (aujourd’hui et 6 jours), le mois en cours, un mois, le mois à venir (d’aujourd’hui à la veille du même jour le mois suivant). Elle se charge dès qu’on la choisit ; **⟳** la relit.
 - **Aujourd’hui** (entre les flèches) : revient au jour en cours. **⟳** : actualiser.

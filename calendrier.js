@@ -16,6 +16,7 @@ let calSel = { mode: 'today' };   // période demandée (date, month, a, b selon
 let calData = null;               // { key, events, more, at } : ce qui a été lu chez Google
 let calFail = null;               // { key, msg } : dernière lecture en échec (pas de nouvel essai sans « Actualiser »)
 let calBusy = '';                 // clé de la période en cours de lecture
+let calLinking = false;           // connexion à Google en cours (le bouton reste utilisable : la fenêtre peut avoir été bloquée)
 let calSeq = 0;                   // une lecture dépassée par une plus récente est ignorée
 let calShown = [];                // évènements à l'écran, pour retrouver celui qu'on touche
 
@@ -46,10 +47,16 @@ function calShow() {
   if (Gcal.connected() && calBusy !== key && (!calData || calData.key !== key) && (!calFail || calFail.key !== key)) return calLoad();
   calPaint();
 }
-/** À appeler dans un clic (fenêtre Google). Les dates de notes en attente partent d'abord, comme depuis les Préférences. */
-function calConnect() {
-  Gcal.connect().then(() => Gcal.syncAll()).then(calLoad).catch(e => toast(e.message));
+/** À appeler dans un clic (fenêtre Google). Les dates de notes en attente partent d'abord, comme depuis les Préférences.
+ *  quiet : connexion automatique ; si elle échoue, le bouton « Se connecter » reste là, sans message. */
+function calConnect(quiet) {
+  calLinking = true;
+  Gcal.connect().then(() => Gcal.syncAll()).then(() => { calLinking = false; return calLoad(); })
+    .catch(e => { calLinking = false; calPaint(); if (!quiet) toast(e.message); });
+  calPaint();
 }
+/** Toucher « Calendrier » au Menu : se connecte tout seul (voir Gcal.autoReady). */
+function calAutoConnect() { if (Gcal.autoReady() && !Gcal.connected() && navigator.onLine) calConnect(true); }
 
 /* ---------- Affichage ---------- */
 const calFmt = (day, opts) => CalCore.dayOf(day).toLocaleDateString('fr-FR', opts);
@@ -106,7 +113,7 @@ function calListHTML(range, key) {
   const connected = Gcal.connected(), data = calData && calData.key === key ? calData : null, fail = calFail && calFail.key === key ? calFail : null;
   let out = '';
   if (!connected) out += `<div class="card"><p class="meta">${data ? 'La connexion à Google a expiré : reconnecte-toi pour actualiser.' : 'Connecte-toi à Google pour afficher les évènements de ton agenda (la connexion dure environ 1 h).'}</p>
-    <div class="btn-list"><button type="button" class="btn-gold" data-connect>Se connecter à Google</button></div></div>`;
+    <div class="btn-list"><button type="button" class="btn-gold" data-connect>${calLinking ? 'Connexion en cours…' : 'Se connecter à Google'}</button></div></div>`;
   if (fail) out += `<div class="card">⚠ ${esc(fail.msg)}</div>`;
   if (!data) return out + (connected && !fail ? '<div class="empty">Chargement…</div>' : '');
   const view = viewOf('calendrier'), days = CalCore.byDay(data.events, range), today = todayISO();

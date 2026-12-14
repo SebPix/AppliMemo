@@ -23,6 +23,8 @@ const Gcal = (() => {
   const clientId = () => (prefs.gClient || '').trim() || DEFAULT_CLIENT_ID;
   const configured = () => !!clientId();
   const connected = () => !!token && Date.now() < expires;
+  /** La connexion peut partir toute seule : adresse Gmail renseignée, ou compte déjà connecté ici ; jamais après « Se déconnecter ». */
+  const autoReady = () => !prefs.gOff && (!!prefs.gOnce || Core.validEmail(prefs.gmail));
   /** Par défaut, seul le titre part chez Google (jamais le texte des notes) ; désactivable dans les Préférences. */
   const titleOnly = () => prefs.gTitleOnly !== false;
   const calId = () => (prefs.gCal || 'primary').trim() || 'primary';
@@ -94,20 +96,20 @@ const Gcal = (() => {
           if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return ko(new Error('Autorisation Agenda refusée : coche l’accès aux événements.'));
           token = r.access_token; expires = Date.now() + Math.max(60, (+r.expires_in || 3600) - 60) * 1000; lastError = '';
           if (choose || !prefs.gOnce) { try { localStorage.removeItem(HASH_KEY); } catch (e) { /* ignoré */ } }   // compte peut-être différent : tout sera renvoyé (idempotent)
-          if (!prefs.gOnce) { prefs.gOnce = true; savePrefs(); }   // compte déjà choisi une fois : les reconnexions suivantes se font sans écran de choix
+          if (!prefs.gOnce || prefs.gOff) { prefs.gOnce = true; delete prefs.gOff; savePrefs(); }   // compte déjà choisi une fois : les reconnexions suivantes se font sans écran de choix
           ok();
         },
         error_callback: e => ko(new Error(e && e.type === 'popup_closed' ? 'Connexion annulée.' : 'Connexion impossible' + (e && e.type ? ' (' + e.type + ')' : '') + '.')),
       });
       // le « hint » (adresse Gmail) n'est qu'une suggestion : sans cela Google prend le compte par défaut du navigateur, sans proposer d'en changer
-      tc.requestAccessToken(choose || !prefs.gOnce ? { prompt: 'select_account' } : {});
+      tc.requestAccessToken({ prompt: choose || !autoReady() ? 'select_account' : '' });   // '' : rien à toucher si l'accès est déjà accordé (par défaut, Google redemanderait le compte)
     });
   }
   /** Déjà connecté ? sinon ouvre la connexion (à appeler directement depuis un clic). */
   const ensure = () => (connected() ? Promise.resolve() : connect());
   function disconnect() {
     if (token && gsiReady()) try { google.accounts.oauth2.revoke(token); } catch (e) { /* ignoré */ }
-    token = ''; expires = 0; prefs.gOnce = false; savePrefs();
+    token = ''; expires = 0; prefs.gOnce = false; prefs.gOff = true; savePrefs();
     try { localStorage.removeItem(HASH_KEY); } catch (e) { /* ignoré */ }   // prochaine connexion : écran de choix du compte
   }
 
@@ -275,5 +277,5 @@ const Gcal = (() => {
     $('#g-out', root).onclick = () => { disconnect(); st(); toast('Déconnecté de Google.'); };
   }
 
-  return { configured, connected, calId, connect, listEvents, patchEvent, deleteEvent, desired, evId, linkNote, noteSheet, settingsCard, bindSettings, syncAll, preload, ensure };
+  return { configured, connected, autoReady, calId, connect, listEvents, patchEvent, deleteEvent, desired, evId, linkNote, noteSheet, settingsCard, bindSettings, syncAll, preload, ensure };
 })();

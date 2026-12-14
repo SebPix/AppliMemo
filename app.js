@@ -308,11 +308,12 @@ VIEWS.menu = app => {
   $$('[data-go]', app).forEach(b => (b.onclick = () => {
     const v = b.dataset.go;
     if (v === 'reglages') return nav('#/reglages');
-    if (v === 'calendrier') { calReset(); return nav('#/calendrier'); }   // depuis le Menu : toujours la journée en cours
+    if (v === 'calendrier') { calReset(); calAutoConnect(); return nav('#/calendrier'); }   // depuis le Menu : toujours la journée en cours
     if (v === 'notes') return nav('#/memos/type/divers');
     if (v === 'biblio' || v === 'quick') { libOverview = v === 'quick'; return nav('#/biblio'); }   // Bibliothèque et Accès rapide : deux boutons distincts
     nav(v === 'memos' ? '#/memos' : rememberedHash(v));   // « Mémos » depuis le menu : toujours la page des rubriques
   }));
+  if (Gcal.autoReady()) Gcal.preload();   // le script de Google est prêt quand on touche « Calendrier »
   $('#menu-note', app).onclick = quickNote;
   $('#menu-add', app).onclick = quickAddSheet;
   $('#menu-amelio', app).onclick = ameliToggle;
