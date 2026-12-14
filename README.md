@@ -24,10 +24,13 @@ Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris 
 - **Sélections multiples** (clavier) : ⌘ + glisser (Ctrl ailleurs que sur Mac) ajoute un morceau de texte ; la mise en forme s'applique à tous. ⌘ + clic sur un morceau le retire ; un clic simple ou une frappe les oublie.
 
 ## Calendrier
-Depuis le Menu : les évènements de l’agenda Google indiqué dans les Préférences (« Agenda cible »), en **consultation seule**.
+Depuis le Menu : les évènements de l’agenda Google indiqué dans les Préférences (« Agenda cible »).
 
 - À l’ouverture depuis le Menu : la **journée en cours**. La connexion à Google dure environ 1 h ; ensuite (ou après un rechargement), « Se connecter à Google ».
 - Sous la barre du haut : la période — jour en cours, une date, une période (début puis fin), la semaine en cours (du lundi au dimanche), une semaine, la semaine à venir (aujourd’hui et 6 jours), le mois en cours, un mois, le mois à venir (d’aujourd’hui à la veille du même jour le mois suivant). Elle se charge dès qu’on la choisit ; **⟳ Actualiser** la relit.
+- Flèches **‹ ›** : la période précédente ou suivante, au même pas (jour, semaine, mois ; une période donnée avance de sa propre longueur).
+- **Maintenir 1 s** un évènement : couleur (celle de Google Agenda), **#**, **clignotement**, changer la date, supprimer. En liste et évènements entiers, **glisser vers la gauche** montre les mêmes boutons. Tout est écrit dans Google Agenda ; les # et le clignotement ne se voient que dans AppliMémo (et pas dans les pages # de la Bibliothèque). Évènement répété : seule la date touchée est modifiée. La date d’un évènement venu d’une note est aussi changée (ou retirée) dans la note.
+- Fenêtre « Affichage » (maintenue 1 s) : **Stopper les évènements clignotants**, à toutes les dates.
 - Bouton **Affichage** : liste (1 ligne, à dérouler), évènements entiers, grandes (2 par ligne), moyennes (3) et petites icônes (4). Un clic : la vue suivante ; maintenu 1 s : choix de la vue par défaut.
 - Un évènement créé depuis une note propose « Ouvrir la note ».
 - Les évènements ne sont **pas enregistrés** : hors ligne, ou après fermeture de l’appli, ils ne sont pas consultables.

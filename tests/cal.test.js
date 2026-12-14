@@ -32,6 +32,25 @@ test('mois à venir : jusqu’à la veille du même quantième, ou fin du mois s
   assert.deepStrictEqual(r({ mode: 'nextMonth' }, '2027-01-31'), { from: '2027-01-31', to: '2027-02-28' });
 });
 
+const go = (sel, n, today = TODAY) => Cal.range(Cal.shift(sel, n), today);
+test('flèches : au pas de la période', () => {
+  assert.deepStrictEqual(go({ mode: 'today' }, -1), { from: '2026-12-16', to: '2026-12-16' });
+  assert.deepStrictEqual(go({ mode: 'date', date: '2026-12-31' }, 1), { from: '2027-01-01', to: '2027-01-01' });
+  assert.deepStrictEqual(go({ mode: 'week' }, 1), { from: '2026-12-21', to: '2026-12-27' });
+  assert.deepStrictEqual(go({ mode: 'weekOf', date: '2027-01-01' }, -1), { from: '2026-12-21', to: '2026-12-27' });
+  assert.deepStrictEqual(go({ mode: 'month' }, 2), { from: '2027-02-01', to: '2027-02-28' });
+  assert.deepStrictEqual(go({ mode: 'monthOf', month: '2027-01' }, -1), { from: '2026-12-01', to: '2026-12-31' });
+  assert.deepStrictEqual(go({ mode: 'next7' }, 1), { from: '2026-12-24', to: '2026-12-30' });
+  assert.deepStrictEqual(go({ mode: 'nextMonth' }, -1), { from: '2026-11-17', to: '2026-12-16' });
+  assert.deepStrictEqual(go({ mode: 'period', a: '2026-12-20', b: '2026-12-18' }, 1), { from: '2026-12-21', to: '2026-12-23' });
+});
+test('flèches : aller puis revenir ramène au même endroit', () => {
+  const s = Cal.shift(Cal.shift({ mode: 'month' }, 1), -1);
+  assert.deepStrictEqual(r(s), r({ mode: 'month' }));
+  assert.strictEqual(s.step, 0);
+  assert.strictEqual(Cal.addMonths('2027-01-31', 1), '2027-02-28');
+});
+
 const allDay = (a, b) => ({ start: { date: a }, end: { date: b } });
 const timed = (a, b) => ({ start: { dateTime: a }, end: { dateTime: b } });   // sans décalage : heure de l'appareil
 test('journée entière : la date de fin de Google est exclue', () => {
@@ -47,6 +66,15 @@ test('finir à minuit ne déborde pas sur le lendemain ; la journée entière vi
     { from: '2026-12-17', to: '2026-12-31' });
   assert.deepStrictEqual(d.map(x => x.day), ['2026-12-17']);
   assert.deepStrictEqual(d[0].items.map(i => i.time), ['Journée', '08:00–09:30', '23:00–00:00']);
+});
+
+test('déplacer : même durée, ou mêmes jours entiers', () => {
+  const t = Cal.moved(timed('2026-12-17T08:00:00', '2026-12-17T09:30:00'), '2026-12-20', '14:00', 'Europe/Paris');
+  assert.strictEqual(new Date(t.end.dateTime) - new Date(t.start.dateTime), 90 * 60000);
+  assert.strictEqual(Cal.iso(new Date(t.start.dateTime)), '2026-12-20');
+  assert.strictEqual(t.start.date, null);
+  const d = Cal.moved(allDay('2026-12-15', '2026-12-18'), '2026-12-30', '', 'Europe/Paris');
+  assert.deepStrictEqual([d.start.date, d.end.date, d.start.dateTime], ['2026-12-30', '2027-01-02', null]);
 });
 
 console.log(`\n${n} tests réussis`);

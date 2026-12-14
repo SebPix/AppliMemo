@@ -2,7 +2,8 @@
  * Sous la ligne (de droite à gauche) : supprimer · renommer · classer · télécharger. Appui d'une seconde sur la ligne : fenêtre centrale avec toutes les options
  * (dont partager, dupliquer, raccourcis #, durée de conservation, Google Agenda, protection).
  * Une seule ligne peut être ouverte à la fois : en glisser une autre referme la précédente.
- * Balisage : voir rowWrap() (notes.js) → <div class="rsw" data-nid><a class="lrow">…</a></div> ; la rangée d'icônes est créée à la première ouverture. */
+ * Balisage : voir rowWrap() (notes.js) → <div class="rsw" data-nid><a class="lrow">…</a></div> ; la rangée d’icônes est créée à la première ouverture.
+ * Page Calendrier : mêmes gestes avec <div class="rsw" data-ev> (options des évènements : voir calendrier.js). */
 'use strict';
 /** Toutes les options d'un document : [clé, icône, libellé]. */
 const RSW_FULL = n => ({
@@ -43,14 +44,15 @@ function rowAction(a, id) {
 (() => {
   let openRow = null, g = null, mute = 0, lpT = 0;   // ligne ouverte · geste en cours · fin de la période où un clic est ignoré
   const rowOf = el => (el && el.closest ? el.closest('.rsw') : null);
-  const face = r => r.querySelector(':scope > a, :scope > label, :scope > .vrow');
+  const face = r => r.querySelector(':scope > a, :scope > label, :scope > .vrow, :scope > .cal-ev, :scope > .cal-tile');
   function strip(r) {
     let s = r.querySelector(':scope > .rsw-acts'); if (s) return s;
-    const n = noteById(r.dataset.nid); if (!n) return null;
+    const ev = r.dataset.ev, n = ev ? null : noteById(r.dataset.nid);
+    const acts = ev ? calRowActs(ev) : n && RSW_ACTS(n); if (!acts) return null;
     s = document.createElement('div'); s.className = 'rsw-acts';
-    s.innerHTML = RSW_ACTS(n).map(([a, ic, label]) => (a === '|' ? '<i class="rsw-sep" aria-hidden="true"></i>'
+    s.innerHTML = acts.map(([a, ic, label]) => (a === '|' ? '<i class="rsw-sep" aria-hidden="true"></i>'
       : `<button type="button" data-a="${a}" aria-label="${esc(label)}" title="${esc(label)}">${ic}</button>`)).join('') + '<button type="button" class="rsw-close" data-a="close" aria-label="Refermer les options" title="Refermer">›</button>';
-    s.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'close') close(r); else rowAction(b.dataset.a, r.dataset.nid); };
+    s.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'close') close(r); else if (ev) calAction(b.dataset.a, ev); else rowAction(b.dataset.a, r.dataset.nid); };
     r.insertBefore(s, face(r));
     return s;
   }
@@ -89,7 +91,7 @@ function rowAction(a, id) {
     g = null;
     if (!r || !face(r) || !face(r).contains(e.target) || e.target.closest('input, textarea, select, audio, .vp, .vr-togs, .vr-pan')) return;
     clearTimeout(lpT);
-    lpT = setTimeout(() => { if (!g || g.mode || g.r !== r) return; g = null; mute = Date.now() + 800; if (openRow) close(openRow); rowMenu(r.dataset.nid); }, 1000);   // appui d'une seconde : toutes les options
+    lpT = setTimeout(() => { if (!g || g.mode || g.r !== r) return; g = null; mute = Date.now() + 800; if (openRow) close(openRow); if (r.dataset.ev) calMenu(r.dataset.ev); else rowMenu(r.dataset.nid); }, 1000);   // appui d'une seconde : toutes les options
     g = { r, x: e.clientX, y: e.clientY, id: e.pointerId, mode: '', base: r.classList.contains('open') ? -(r.querySelector(':scope > .rsw-acts') || { offsetWidth: 0 }).offsetWidth : 0, w: 0 };
   }, true);
   document.addEventListener('pointermove', e => {

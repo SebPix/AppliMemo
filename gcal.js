@@ -1,4 +1,4 @@
-/* Google Agenda (facultatif) : envoie une note dans l’agenda, à la date de ton choix, et lit les évènements pour la page Calendrier.
+/* Google Agenda (facultatif) : envoie une note dans l’agenda, à la date de ton choix, et lit ou modifie les évènements pour la page Calendrier.
  *
  * Principe : l'app reste « locale d'abord ». Rien n'est envoyé tant qu'on n'a pas accepté la fenêtre d'autorisation de Google.
  * Pas de serveur : la connexion se fait dans le navigateur (Google Identity Services, jeton valable ~1 h, gardé en mémoire seulement).
@@ -125,18 +125,24 @@ const Gcal = (() => {
   /** Crée ou remplace l'événement (identifiant déterministe) ; ressuscite un événement supprimé. */
   async function upsert(key, ev) {
     const id = evId(key);
+    // la couleur, les # et le clignotement donnés depuis la page Calendrier (ou dans Google) survivent au remplacement
+    const old = await api('GET', id);
+    if (old.ok) {
+      const o = await old.json();
+      ev = { ...ev, ...(o.colorId ? { colorId: o.colorId } : {}), extendedProperties: { private: { ...(o.extendedProperties || {}).private, ...ev.extendedProperties.private } } };
+    }
     let r = await api('PUT', id, { ...ev, id });
     if (r.status === 404 || r.status === 410) { r = await api('POST', '', { ...ev, id }); if (r.status === 409) r = await api('PUT', id, { ...ev, id }); }
     if (!r.ok) throw new Error('Événement non enregistré (' + r.status + ').');
   }
   const remove = async key => { const r = await api('DELETE', evId(key)); if (!r.ok && ![404, 410].includes(r.status)) throw new Error('Suppression impossible (' + r.status + ').'); };
 
-  /** Évènements de l’agenda cible entre deux instants (lecture seule), une ligne par occurrence d’un évènement répété.
+  /** Évènements de l’agenda cible répondant à ces critères (timeMin, timeMax…), une ligne par occurrence d’un évènement répété.
    *  Renvoie { items, more } ; more : au-delà de 2 500, la suite n’est pas lue. */
-  async function listEvents(timeMin, timeMax) {
+  async function listEvents(params) {
     const items = []; let page = '';
     for (let i = 0; i < 10; i++) {
-      const q = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
+      const q = new URLSearchParams({ singleEvents: 'true', maxResults: '250', ...params });
       if (page) q.set('pageToken', page);
       const r = await fetch(API + encodeURIComponent(calId()) + '/events?' + q, { headers: { Authorization: 'Bearer ' + token } });
       if (r.status === 401) { token = ''; expires = 0; throw Object.assign(new Error('Session Google expirée.'), { auth: true }); }
@@ -147,6 +153,16 @@ const Gcal = (() => {
       if (!page) break;
     }
     return { items, more: !!page };
+  }
+  /** Modifie un évènement (seuls les champs donnés ; null efface) et le renvoie complet. */
+  async function patchEvent(id, body) {
+    const r = await api('PATCH', encodeURIComponent(id), body);
+    if (!r.ok) throw new Error('Évènement introuvable dans Google Agenda : touche « Actualiser ».');
+    return r.json();
+  }
+  async function deleteEvent(id) {
+    const r = await api('DELETE', encodeURIComponent(id));
+    if (!r.ok && ![404, 410].includes(r.status)) throw new Error('Suppression impossible (' + r.status + ').');
   }
 
   /** Synchronise tout (idempotent). Renvoie { up, del, err }. */
@@ -259,5 +275,5 @@ const Gcal = (() => {
     $('#g-out', root).onclick = () => { disconnect(); st(); toast('Déconnecté de Google.'); };
   }
 
-  return { configured, connected, calId, connect, listEvents, desired, evId, linkNote, noteSheet, settingsCard, bindSettings, syncAll, preload, ensure };
+  return { configured, connected, calId, connect, listEvents, patchEvent, deleteEvent, desired, evId, linkNote, noteSheet, settingsCard, bindSettings, syncAll, preload, ensure };
 })();

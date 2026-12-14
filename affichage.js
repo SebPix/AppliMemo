@@ -48,6 +48,7 @@ const BINDER_OPTS = [['', '▤', 'Standard', 'Dossiers en tuiles, fichiers en li
   ['list', '☰', 'Liste', 'Arborescence : chaque dossier et son contenu en retrait']];
 const CAL_OPTS = [['list', '☰', 'Liste', '1 ligne par évènement'], ['full', '▤', 'Évènements entiers', 'Tout est déroulé'],
   ...['lg', 'md', 'sm'].map(k => [k, ...VIEW_MODES[k]])];
+const VIEW_EXTRA = {};   // clé → { label, fn } : un bouton de plus au bas de la fenêtre « Affichage » (voir calendrier.js)
 const viewNow = {};   // clé → vue choisie depuis l'ouverture de l'appli
 const viewOpts = key => (key === 'classeurs' ? BINDER_OPTS : key === 'calendrier' ? CAL_OPTS : LIST_OPTS);
 const knownView = (key, k) => viewOpts(key).some(o => o[0] === k);
@@ -78,7 +79,9 @@ function viewSheet(key) {
   const cur = viewOf(key), def = defaultView(key);
   openSheet(`<h3>Affichage</h3><div class="vm-head meta">Affichage par défaut</div><div class="btn-list">${viewOpts(key).map(([k, ic, label, desc]) => `<div class="vm-row">
     <button type="button" class="keepopt grow" data-k="${k}"><span class="ko-ic vm-ic">${ic}</span><span class="grow"><strong>${label}</strong>${desc ? `<br><span class="meta">${desc}</span>` : ''}</span>${k === cur ? '<b>✓</b>' : ''}</button>
-    <label class="vm-def"><input type="checkbox" data-def="${k}" ${k === def ? 'checked' : ''} aria-label="Affichage par défaut : ${label}"></label></div>`).join('')}</div>`, c => {
+    <label class="vm-def"><input type="checkbox" data-def="${k}" ${k === def ? 'checked' : ''} aria-label="Affichage par défaut : ${label}"></label></div>`).join('')}</div>
+    ${VIEW_EXTRA[key] ? `<div class="btn-list" style="margin-top:12px"><button type="button" data-extra>${VIEW_EXTRA[key].label}</button></div>` : ''}`, c => {
+    if (VIEW_EXTRA[key]) $('[data-extra]', c).onclick = () => { closeSheet(); VIEW_EXTRA[key].fn(); };
     $$('[data-k]', c).forEach(b => (b.onclick = () => { closeSheet(); setView(key, b.dataset.k); }));
     $$('[data-def]', c).forEach(b => (b.onchange = () => {
       const k = b.dataset.def;   // une seule case cochée : la décocher ne change rien

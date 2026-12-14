@@ -249,18 +249,37 @@ body.on-menu .top-row h1 { white-space: normal; line-height: 16px; font-size: 13
 
 /* ===== Calendrier ===== */
 .menu-small .ico-cal { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -.1em; }
-.cal-bar { display: flex; gap: 8px; max-width: 720px; margin: 0 auto; padding: 0 10px 8px; }
+.cal-bar { display: flex; max-width: 720px; margin: 0 auto; padding: 0 10px 8px; }
 :root[data-theme] .cal-bar button { min-height: 40px; padding: 4px 10px; background: rgba(255,255,255,.25); color: #fff; }
 :root[data-theme] .cal-bar .cal-mode { flex: 1; min-width: 0; text-align: left; line-height: 1.2; }
 .cal-mode strong, .cal-mode span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-mode strong { font-size: 14px; }
 .cal-mode span { font-size: 12px; opacity: .92; }
 :root[data-theme] .cal-bar .cal-refresh { flex: none; font-size: 13px; font-weight: 600; }
+:root[data-theme] .cal-bar .cal-arrow { flex: none; width: 36px; padding: 0; font-size: 24px; font-weight: 700; line-height: 1; }
+.cal-bar { gap: 6px; }
+@media (max-width: 420px) { .cal-refresh span { display: none; } :root[data-theme] .cal-bar .cal-refresh { width: 40px; padding: 0; font-size: 18px; } }
 :root[data-theme] .cal-bar .cal-refresh:disabled { opacity: .5; }
 .cal-day { font-size: 14px; font-weight: 700; margin: 14px 4px 6px; }
 .cal-day::first-letter { text-transform: uppercase; }
 .cal-day.today { color: var(--red); }
-.cal-ev { background: var(--card); border-radius: 12px; margin-bottom: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.cal-ev { background: var(--card); border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+#cal-list .rsw:not(.noswipe) { margin-bottom: 6px; }
+#cal-list .rsw > .cal-ev, #cal-list .rsw > .cal-tile { position: relative; z-index: 1; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#cal-list .rsw > .cal-tile { flex: 1; }
+/* couleur de Google Agenda : trait à gauche et fond teinté */
+.cal-ev.colored { background: linear-gradient(var(--et), var(--et)), var(--card); box-shadow: inset 5px 0 0 var(--ec); }
+/* clignotement : un cycle toutes les 1 500 ms */
+.cal-ev.blink, .cal-tile.blink { animation: calblink 1.5s ease-in-out infinite; }
+@keyframes calblink { 50% { opacity: .2; } }
+.cal-ev summary small { flex: none; max-width: 32%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.cal-ev[open] summary small { display: none; }
+.cal-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cal-tags .chip { margin: 0; }
+/* cinq options sous une ligne glissée : un peu plus étroites pour toutes tenir */
+#cal-list .rsw-acts { gap: 2px; padding: 0 2px; }
+:root[data-theme] #cal-list .rsw-acts button { width: 34px; height: 34px; margin: 0; font-size: 17px; }
+:root[data-theme] #cal-list .rsw-acts .rsw-close { width: 30px; height: auto; margin: 2px 0; }
 .cal-ev summary { display: flex; gap: 8px; align-items: baseline; padding: 9px 12px; cursor: pointer; list-style: none; }
 .cal-ev summary::-webkit-details-marker { display: none; }
 .cal-ev summary time { flex: none; min-width: 84px; font-size: 13px; font-weight: 700; }
@@ -270,6 +289,7 @@ body.on-menu .top-row h1 { white-space: normal; line-height: 16px; font-size: 13
 .cal-body:empty { display: none; }
 .cal-desc { white-space: pre-wrap; margin: 4px 0; }
 .cal-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+:root[data-theme] .cal-tile.colored { background: linear-gradient(var(--et), var(--et)), var(--card); box-shadow: inset 4px 0 0 var(--ec); }
 :root[data-theme] .cal-tile { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; min-height: 0; text-align: left; border-radius: 14px; background: var(--card); color: var(--ink); line-height: 1.25; gap: 3px; padding: 8px; }
 .cal-tile > * { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
 .cal-tile time { font-size: 12px; font-weight: 700; }

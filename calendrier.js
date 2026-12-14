@@ -1,11 +1,17 @@
-/* Page Calendrier (#/calendrier) : les évènements de l'agenda Google choisi dans les Préférences, en consultation seule.
+/* Page Calendrier (#/calendrier) : les évènements de l'agenda Google choisi dans les Préférences.
+ * Appui d'1 s sur un évènement (ou glissement vers la gauche en liste) : couleur, #, clignotement, date, suppression.
+ * Tout est écrit dans Google Agenda : la couleur est la sienne (colorId) ; les # et le clignotement, des propriétés privées (amTags, amBlink).
  * Périodes : voir cal-core.js. Vues : bouton « Affichage » (affichage.js, clé « calendrier »).
  * Rien n'est enregistré : seule la période affichée est gardée en mémoire, le temps que l'appli reste ouverte. */
 'use strict';
 
 const CAL_MODES = [['today', 'Jour en cours'], ['date', 'Une date donnée'], ['period', 'Une période donnée'], ['week', 'La semaine en cours'],
   ['weekOf', 'Une semaine donnée'], ['next7', 'La semaine à venir'], ['month', 'Le mois en cours'], ['monthOf', 'Un mois donné'], ['nextMonth', 'Le mois à venir']];
-let calSel = { mode: 'today' };   // période demandée (date, month, a, b selon le mode)
+const CAL_MOVED = { today: 'Jour', week: 'Semaine', next7: '7 jours', month: 'Mois', nextMonth: 'Mois glissant' };   // nom après avoir défilé
+/* les onze couleurs d'évènement de Google Agenda : [colorId, nom, teinte] */
+const CAL_COLORS = [['11', 'Tomate', '#d50000'], ['4', 'Flamant', '#e67c73'], ['6', 'Mandarine', '#f4511e'], ['5', 'Banane', '#f6bf26'], ['2', 'Sauge', '#33b679'],
+  ['10', 'Basilic', '#0b8043'], ['7', 'Paon', '#039be5'], ['9', 'Myrtille', '#3f51b5'], ['1', 'Lavande', '#7986cb'], ['3', 'Raisin', '#8e24aa'], ['8', 'Graphite', '#616161']];
+let calSel = { mode: 'today' };   // période demandée (date, month, a, b selon le mode ; step : défilement)
 let calData = null;               // { key, events, more, at } : ce qui a été lu chez Google
 let calFail = null;               // { key, msg } : dernière lecture en échec (pas de nouvel essai sans « Actualiser »)
 let calBusy = '';                 // clé de la période en cours de lecture
@@ -18,17 +24,18 @@ const calKey = ({ from, to }) => `${Gcal.calId()}|${from}|${to}`;
 function calReset() { calSel = { mode: 'today' }; calData = null; calFail = null; }
 
 /* ---------- Lecture ---------- */
+const calError = e => (e instanceof TypeError ? 'Google Agenda est injoignable : vérifie la connexion internet.' : e.message);
 async function calLoad() {
   if (!Gcal.connected()) return calPaint();
   const range = calRange(), key = calKey(range), seq = ++calSeq;
   calBusy = key; calFail = null; calPaint();
   try {
-    const { items, more } = await Gcal.listEvents(CalCore.dayOf(range.from).toISOString(), CalCore.dayOf(CalCore.addDays(range.to, 1)).toISOString());
+    const { items, more } = await Gcal.listEvents({ timeMin: CalCore.dayOf(range.from).toISOString(), timeMax: CalCore.dayOf(CalCore.addDays(range.to, 1)).toISOString(), orderBy: 'startTime' });
     if (seq !== calSeq) return;
     calData = { key, events: items, more, at: Date.now() };
   } catch (e) {
     if (seq !== calSeq) return;
-    calFail = { key, msg: e instanceof TypeError ? 'Google Agenda est injoignable : vérifie la connexion internet.' : e.message };
+    calFail = { key, msg: calError(e) };
   }
   calBusy = ''; calPaint();
 }
@@ -60,23 +67,38 @@ function calText(raw) {
   return s.replace(/↗ Ouvrir dans AppliMémo : \S+/g, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 const calTitle = ev => ev.summary || '(sans titre)';
+const calPrivate = ev => (ev.extendedProperties && ev.extendedProperties.private) || {};
 /** Note d'AppliMémo à l'origine de l'évènement, si elle existe encore ici. */
 function calNote(ev) {
-  const key = (ev.extendedProperties && ev.extendedProperties.private || {}).applimemo || '';
+  const key = calPrivate(ev).applimemo || '';
   return key.startsWith('n:') ? noteById(key.slice(2)) : null;
 }
+/** La même, seulement si l'évènement est bien celui que la note envoie (pas une copie faite dans Google) : sa date le suit. */
+const calOwnNote = ev => { const n = calNote(ev); return n && ev.id === Gcal.evId('n:' + n.id) ? n : null; };
+const calColor = ev => (CAL_COLORS.find(c => c[0] === ev.colorId) || [])[2] || '';
+const calBlinks = ev => calPrivate(ev).amBlink === '1';
+const calOwnTags = ev => (calPrivate(ev).amTags || '').split(' ').filter(Boolean);
+/** Les # donnés ici, et ceux déjà écrits dans le titre ou la description. */
+const calTags = ev => Core.extractTags([calTitle(ev), calText(ev.description), ...calOwnTags(ev).map(t => '#' + t)].join('\n'));
+const calTagsHTML = ev => calTags(ev).map(t => `<span class="chip cal-tag">#${esc(t.label)}</span>`).join('');
+/** Classes et couleur d'un évènement à l'écran. */
+function calLook(ev) {
+  const color = calColor(ev);
+  return { cls: `${color ? 'colored' : ''} ${calBlinks(ev) ? 'blink' : ''}`, style: color ? `style="--ec:${color};--et:${color}33"` : '' };
+}
 function calBody(ev) {
-  const sp = CalCore.span(ev), desc = calText(ev.description), n = calNote(ev), web = /^https:\/\//.test(ev.htmlLink || '') ? ev.htmlLink : '';
+  const sp = CalCore.span(ev), desc = calText(ev.description), n = calNote(ev), tags = calTagsHTML(ev), web = /^https:\/\//.test(ev.htmlLink || '') ? ev.htmlLink : '';
   return `${sp.first !== sp.last ? `<div class="meta">Du ${esc(calLong(sp.first))}${sp.allDay ? '' : ` à ${sp.start}`} au ${esc(calLong(sp.last))}${sp.allDay ? '' : ` à ${sp.end}`}</div>` : ''}
-    ${ev.location ? `<div>📍 ${esc(ev.location)}</div>` : ''}${desc ? `<div class="cal-desc">${esc(desc)}</div>` : ''}
+    ${ev.location ? `<div>📍 ${esc(ev.location)}</div>` : ''}${desc ? `<div class="cal-desc">${esc(desc)}</div>` : ''}${tags ? `<div class="cal-tags">${tags}</div>` : ''}
     <div class="cal-links">${n ? `<a class="btn" href="#/note/${n.id}">📝 Ouvrir la note</a>` : ''}${web ? `<a class="btn" href="${esc(web)}" target="_blank" rel="noopener">Ouvrir dans Google Agenda</a>` : ''}</div>`;
 }
-/** Une ligne dépliable (vues Liste et Évènements entiers) ou une tuile. */
+/** Une ligne dépliable (vues Liste et Évènements entiers) ou une tuile. Les deux dans un .rsw : appui d'1 s, et glissement pour les lignes. */
 function calItem({ ev, day, time }, i, view) {
-  if (!COLS[view]) return `<details class="cal-ev" ${view === 'full' ? 'open' : ''}><summary><time>${esc(time)}</time><b>${esc(calTitle(ev))}</b></summary><div class="cal-body">${calBody(ev)}</div></details>`;
-  const desc = view === 'lg' ? calText(ev.description) : '';
-  return `<button type="button" class="cal-tile" data-ev="${i}"><time>${view === 'lg' ? `${esc(calFmt(day, { weekday: 'short', day: 'numeric', month: 'short' }))} · ` : ''}${esc(time)}</time><b>${esc(calTitle(ev))}</b>
-    ${view !== 'sm' && ev.location ? `<span class="meta">📍 ${esc(ev.location)}</span>` : ''}${desc ? `<span class="meta cal-excerpt">${esc(desc)}</span>` : ''}</button>`;
+  const { cls, style } = calLook(ev);
+  if (!COLS[view]) return `<div class="rsw" data-ev="${esc(ev.id)}"><details class="cal-ev ${cls}" ${style} ${view === 'full' ? 'open' : ''}><summary><time>${esc(time)}</time><b>${esc(calTitle(ev))}</b>${calTags(ev).length ? `<small>${calTags(ev).map(t => '#' + esc(t.label)).join(' ')}</small>` : ''}</summary><div class="cal-body">${calBody(ev)}</div></details></div>`;
+  const desc = view === 'lg' ? calText(ev.description) : '', tags = view !== 'sm' && calTags(ev).map(t => '#' + t.label).join(' ');
+  return `<div class="rsw noswipe" data-ev="${esc(ev.id)}"><button type="button" class="cal-tile ${cls}" ${style} data-i="${i}"><time>${view === 'lg' ? `${esc(calFmt(day, { weekday: 'short', day: 'numeric', month: 'short' }))} · ` : ''}${esc(time)}</time><b>${esc(calTitle(ev))}</b>
+    ${view !== 'sm' && ev.location ? `<span class="meta">📍 ${esc(ev.location)}</span>` : ''}${desc ? `<span class="meta cal-excerpt">${esc(desc)}</span>` : ''}${tags ? `<span class="meta">${esc(tags)}</span>` : ''}</button></div>`;
 }
 function calListHTML(range, key) {
   const connected = Gcal.connected(), data = calData && calData.key === key ? calData : null, fail = calFail && calFail.key === key ? calFail : null;
@@ -96,9 +118,10 @@ function calListHTML(range, key) {
 }
 function calPaint() {
   const list = $('#cal-list'); if (!list) return;   // une autre page est affichée
-  const range = calRange(), key = calKey(range), label = CAL_MODES.find(m => m[0] === calSel.mode)[1];
+  const range = calRange(), key = calKey(range), label = (calSel.step && CAL_MOVED[calSel.mode]) || CAL_MODES.find(m => m[0] === calSel.mode)[1];
   $('#cal-bar').innerHTML = `<button type="button" class="cal-mode" aria-label="Choisir la période"><strong>${label} ▾</strong><span>${esc(calRangeText(range))}</span></button>
-    <button type="button" class="cal-refresh" ${calBusy === key ? 'disabled' : ''}>⟳ Actualiser</button>`;
+    <button type="button" class="cal-arrow" data-step="-1" aria-label="Période précédente" title="Période précédente">‹</button><button type="button" class="cal-arrow" data-step="1" aria-label="Période suivante" title="Période suivante">›</button>
+    <button type="button" class="cal-refresh" aria-label="Actualiser" ${calBusy === key ? 'disabled' : ''}>⟳<span> Actualiser</span></button>`;
   list.innerHTML = calListHTML(range, key);
 }
 function calDetail({ ev, day, time }) {
@@ -106,8 +129,107 @@ function calDetail({ ev, day, time }) {
     <div class="btn-list" style="margin-top:12px"><button type="button" class="btn-gold" data-no>Fermer</button></div>`, c => { $('[data-no]', c).onclick = closeSheet; });
 }
 
+/* ---------- Modifier un évènement ---------- */
+const calFind = id => calData && calData.events.find(e => e.id === id);
+/** À appeler dans un clic : se reconnecte au besoin, puis écrit dans Google Agenda. */
+function calWrite(job) {
+  return (Gcal.connected() ? Promise.resolve() : Gcal.connect()).then(job).catch(e => toast(calError(e)));
+}
+/** Écrit les changements et redessine avec la réponse de Google. */
+async function calPatch(id, body) {
+  const ev = await Gcal.patchEvent(id, body);
+  if (calData) calData.events = calData.events.map(x => (x.id === id ? ev : x));
+  calPaint();
+}
+const calSetPrivate = (id, props) => calPatch(id, { extendedProperties: { private: props } });
+
+const CAL_ACTS = ev => [['color', '🎨', 'Couleur'], ['tag', '#️⃣', 'Raccourcis (#)'], ['blink', calBlinks(ev) ? '⏹' : '✨', calBlinks(ev) ? 'Ne plus clignoter' : 'Faire clignoter'],
+  ['date', '📆', 'Changer la date'], ['del', '🗑', 'Supprimer']];
+/** Sous la ligne glissée (voir rowswipe.js). */
+const calRowActs = id => { const ev = calFind(id); return ev ? CAL_ACTS(ev) : null; };
+/** Appui d'1 s sur un évènement. */
+function calMenu(id) {
+  const ev = calFind(id); if (!ev) return;
+  openSheet(`<h3>${esc(calTitle(ev))}</h3>${ev.recurringEventId ? '<p class="meta">Évènement répété : seule cette date est modifiée.</p>' : ''}<div class="btn-list">${CAL_ACTS(ev).map(([a, ic, label]) =>
+    `<button type="button" class="keepopt" data-a="${a}" ${a === 'del' ? 'style="color:var(--red)"' : ''}><span class="ko-ic">${ic}</span><span class="grow"><strong>${label}</strong></span></button>`).join('')}</div>`, c =>
+    $$('[data-a]', c).forEach(b => (b.onclick = () => { closeSheet(); calAction(b.dataset.a, id); })));
+}
+function calAction(a, id) {
+  const ev = calFind(id); if (!ev) return;
+  if (a === 'color') calColorSheet(ev);
+  else if (a === 'tag') calTagSheet(ev);
+  else if (a === 'blink') calWrite(() => calSetPrivate(id, { amBlink: calBlinks(ev) ? null : '1' }));
+  else if (a === 'date') calDateSheet(ev);
+  else if (a === 'del') calDelete(ev);
+}
+function calColorSheet(ev) {
+  openSheet(`<h3>🎨 Couleur</h3><p class="meta">${esc(calTitle(ev))} — visible aussi dans Google Agenda.</p>
+    <div class="swatches">${[['', 'Sans couleur (celle de l’agenda)', ''], ...CAL_COLORS].map(([v, name, col]) => `<button type="button" class="swatch ${v === (ev.colorId || '') ? 'on' : ''}" data-v="${v}" style="background:${col || 'transparent'}" aria-label="${name}" title="${name}">${v ? '' : '∅'}</button>`).join('')}</div>
+    <div class="btn-list" style="margin-top:12px"><button type="button" data-no>Annuler</button></div>`, c => {
+    $('[data-no]', c).onclick = closeSheet;
+    $$('[data-v]', c).forEach(b => (b.onclick = () => { closeSheet(); calWrite(() => calPatch(ev.id, { colorId: b.dataset.v || null })); }));
+  });
+}
+/** Les # de l'évènement : on en coche, décoche ou écrit. */
+function calTagSheet(ev) {
+  const chosen = new Map(calOwnTags(ev).map(t => [Core.tagKey(t), t]));
+  const known = new Map([...allTags(buildIndex()), ...(calData ? calData.events.flatMap(calTags) : [])].map(t => [t.key, t.label]));
+  chosen.forEach((label, key) => known.set(key, label));
+  openSheet(`<h3>#️⃣ Raccourcis</h3><p class="meta">${esc(calTitle(ev))}</p>
+    ${known.size ? `<div class="aj-tags tgpick">${[...known].map(([key, label]) => `<button type="button" class="tgchip ${chosen.has(key) ? 'on' : ''}" data-k="${key}">#${esc(label)}</button>`).join('')}</div>` : '<p class="meta">Aucun # pour l’instant : crée le premier ci-dessous.</p>'}
+    <label>Nouveau # (plusieurs possibles, séparés par un espace)<input id="tg-new" autocomplete="off" autocapitalize="off" placeholder="#idée #voyage"></label>
+    <div class="row" style="margin-top:12px"><button class="grow" data-no>Annuler</button><button class="grow btn-gold" data-ok>Enregistrer</button></div>`, c => {
+    $$('[data-k]', c).forEach(b => (b.onclick = () => { const k = b.dataset.k; if (chosen.has(k)) chosen.delete(k); else chosen.set(k, known.get(k)); b.classList.toggle('on', chosen.has(k)); }));
+    $('[data-no]', c).onclick = closeSheet;
+    $('[data-ok]', c).onclick = () => {
+      $('#tg-new', c).value.split(/\s+/).map(w => w.replace(/^#+/, '')).filter(w => /^\p{L}[\p{L}\p{N}_-]{0,39}$/u.test(w)).forEach(w => chosen.set(Core.tagKey(w), w));
+      closeSheet(); calWrite(() => calSetPrivate(ev.id, { amTags: [...chosen.values()].join(' ') || null }));
+    };
+  });
+}
+function calDateSheet(ev) {
+  const sp = CalCore.span(ev), n = calOwnNote(ev);
+  openSheet(`<h3>📆 Changer la date</h3><p class="meta">${esc(calTitle(ev))}${ev.recurringEventId ? ' — évènement répété : seule cette date est déplacée.' : ''}${n ? ' La date de la note suit.' : ''}</p>
+    <form class="form"><label>Nouvelle date<input type="date" name="d" value="${sp.first}" required></label>
+      <label>Heure de début (vide : toute la journée)<input type="time" name="t" value="${sp.allDay ? '' : sp.start}"></label>
+      <div class="row"><button type="button" class="grow" data-no>Annuler</button><button class="grow btn-gold" type="submit">Déplacer</button></div></form>`, c => {
+    $('[data-no]', c).onclick = closeSheet;
+    $('form', c).onsubmit = e => {
+      e.preventDefault();
+      const d = e.target.elements.d.value, t = e.target.elements.t.value;
+      const zone = ev.start.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+      closeSheet();
+      calWrite(async () => {
+        await calPatch(ev.id, CalCore.moved(ev, d, t, zone, n ? 60 : 0));
+        if (n) { n.cal = d; if (t) n.calTime = t; else delete n.calTime; touch(n); save(); }   // sinon la note remettrait l'ancienne date
+        toast(`Déplacé au ${calLong(d)} ✓`);
+      });
+    };
+  });
+}
+function calDelete(ev) {
+  const n = calOwnNote(ev);
+  confirmSheet(`Supprimer « ${calTitle(ev)} » de Google Agenda ?${n ? ' La note est gardée, sans sa date.' : ''}`, 'Supprimer', () => calWrite(async () => {
+    await Gcal.deleteEvent(ev.id);
+    if (n) { delete n.cal; delete n.calTime; touch(n); save(); }
+    if (calData) calData.events = calData.events.filter(x => x.id !== ev.id);
+    calPaint(); toast('Supprimé de Google Agenda ✓');
+  }));
+}
+/** Fenêtre « Affichage » : plus aucun évènement ne clignote, quelle que soit sa date. */
+function calStopBlink() {
+  calWrite(async () => {
+    const { items } = await Gcal.listEvents({ privateExtendedProperty: 'amBlink=1' });
+    if (!items.length) return toast('Aucun évènement clignotant.');
+    const set = async v => { for (const e of items) await calSetPrivate(e.id, { amBlink: v }); };
+    await set(null);
+    toast(items.length > 1 ? `${items.length} évènements ne clignotent plus` : '1 évènement ne clignote plus', 'Annuler', () => calWrite(() => set('1')));
+  });
+}
+VIEW_EXTRA.calendrier = { label: '⏹ Stopper les évènements clignotants', fn: calStopBlink };
+
 /* ---------- Choix de la période ---------- */
-function calPick(sel) { calSel = sel; closeSheet(); calData = null; calLoad(); }
+function calPick(sel) { calSel = sel; closeSheet(); calData = null; calFail = null; calShow(); }
 function calModeSheet() {
   openSheet(`<h3>Afficher</h3><div class="btn-list">${CAL_MODES.map(([m, label]) => `<button type="button" data-m="${m}" class="${m === calSel.mode ? 'btn-gold' : ''}">${label}</button>`).join('')}</div>`, c => {
     $$('[data-m]', c).forEach(b => (b.onclick = () => {
@@ -176,13 +298,15 @@ VIEWS.calendrier = app => {
 };
 $('#cal-bar').addEventListener('click', e => {
   if (e.target.closest('.cal-mode')) return calModeSheet();
+  const arrow = e.target.closest('[data-step]');
+  if (arrow) return calPick(CalCore.shift(calSel, +arrow.dataset.step));
   if (e.target.closest('.cal-refresh')) return Gcal.connected() ? calLoad() : calConnect();
 });
 $('#app').addEventListener('click', e => {
   if (!e.target.closest('#cal-list')) return;
   if (e.target.closest('[data-connect]')) return calConnect();
-  const t = e.target.closest('[data-ev]');
-  if (t) calDetail(calShown[+t.dataset.ev]);
+  const t = e.target.closest('.cal-tile');
+  if (t) calDetail(calShown[+t.dataset.i]);
 });
 // l'appli restée ouverte : au retour au premier plan, « aujourd'hui » a pu changer
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#cal-list')) calShow(); });
