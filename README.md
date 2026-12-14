@@ -1,33 +1,46 @@
-# AppliMémo 1.2.4
+# AppliMémo 1.2.5
 
 Mes mémos. PWA installable, utilisable hors ligne.
 Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris un par un.
 
 ## Écrans
 - **Barre du bas** : Menu · Classeurs · Mémos · Bibliothèque / Accès rapide · ＋ Créer.
-- **Menu** (4 lignes, 2 colonnes) : Note rapide · Accès rapide / Classeurs · Mémos / Bibliothèque · ＋ Créer / Préférences · Améliorations.
+- **Menu** (4 lignes) : Note rapide · Notes · Accès rapide / Classeurs · Mémos / Bibliothèque · ＋ Créer / Préférences · Améliorations.
+- **Notes et Mémos** : « Notes » désigne les textes libres ; « Mémos » est l'ensemble (Notes, Coffres-forts, Écritures, Anniversaires…).
 - **Barre du haut** : sur Classeurs, Mémos, Bibliothèque et Accès rapide, toucher le titre ramène au **Menu**. Dans Accès rapide, les filtres de la liste complète s'ouvrent en retouchant **Liste complète ▾**.
 - **Mémos**, depuis le Menu : toujours la page des rubriques (Mémos, Coffres-forts…). La barre du bas, elle, ramène à la dernière page vue de l'onglet.
-- **Créer** un document l'ouvre directement, nommé à la date du jour. **Note rapide** : un mémo vierge, éphémère (24 h), prêt à écrire.
-- **Tout nouveau document** (mémos types compris) n'est enregistré qu'à partir de son premier contenu (1 caractère ou un élément ajouté) ; quitté vide, rien n'est gardé. Le nom, la durée et le classement ne comptent pas.
+- **Créer** un document l'ouvre directement, nommé à la date du jour. **Note rapide** (Menu ou ＋ Créer) : une note « Now ! » vierge, éphémère (24 h), prête à écrire.
+- **Tout nouveau document** (notes types comprises) n'est enregistré qu'à partir de son premier contenu (1 caractère ou un élément ajouté) ; quitté vide, rien n'est gardé. Le nom, la durée et le classement ne comptent pas.
 - **Classeurs** : tes dossiers, qui peuvent en contenir d'autres. Une note peut en avoir plusieurs ; sans classeur, elle est « non classée ».
-- **Onglet Mémos** : Mémos, Coffres-forts, écritures, anniversaires, adresses web, adresses mail, lieux, mémos vocaux.
-- **Mémos** : « ＋ Nouveau Mémo » et, à sa droite, « 📑 Mémo type » ; bouton **Filtre**, qui déroule la ligne **classeur · ★ Favoris · 🕘 Récents** (les 10 derniers modifiés) **· Durée** de conservation (actionné = en surbrillance ; ils se cumulent, et « Filtre (n) » reste allumé tant qu'ils agissent) ; recherche, mémos existants.
-- **Mémos types** : des modèles de mémo. En créer un vide ou **depuis un mémo** (ou titre d'un mémo → « Définir comme mémo type ») ; renommer, dupliquer, supprimer. Pour s'en servir : l'ouvrir puis titre → **Créer un mémo**, ou ＋ Créer → « Mémo depuis un mémo type ». Les puces y reviennent décochées.
-- La page Mémos peut n'**afficher qu'un classeur** (ses sous-classeurs compris) ou les non classés ; ce qu'on crée alors y est proposé.
+- **Onglet Mémos** : Notes, Coffres-forts, écritures, anniversaires, adresses web, adresses mail, lieux, mémos vocaux.
+- **Notes** : « ＋ Nouvelle Note » et, à sa droite, « 📑 Note type » ; bouton **Filtre**, qui déroule la ligne **classeur · ★ Favoris · 🕘 Récents** (les 10 derniers modifiés) **· Durée** de conservation (actionné = en surbrillance ; ils se cumulent, et « Filtre (n) » reste allumé tant qu'ils agissent) ; recherche, notes existantes.
+- **Notes types** : des modèles de note. En créer une vide ou **depuis une note** (ou titre d'une note → « Définir comme note type ») ; renommer, dupliquer, supprimer. Pour s'en servir : l'ouvrir puis titre → **Créer une note**, ou ＋ Créer → « Note depuis une note type ». Les puces y reviennent décochées.
+- La page Notes peut n'**afficher qu'un classeur** (ses sous-classeurs compris) ou les non classés ; ce qu'on crée alors y est proposé.
 - **Bibliothèque** (page 1/2) : classeurs et leur contenu, mémos par type, recherche, `#thèmes`, sélection pour export. **Accès rapide** (page 2/2) : favoris, récents, liste complète filtrable.
 - Les boutons d'une page (conservation, Google Agenda, PDF…) s'ouvrent en **touchant le titre** ; pour renommer : le nom ✏️ en haut de cette fenêtre. Dans la fenêtre de renommage, toucher le champ sélectionne tout le nom.
-- **Bande sous la barre du haut** : « Mise en forme » et « Ajouts » (dès qu'il y a un texte à remplir), le classement de la note, ses **#raccourcis** (les toucher : leurs notes), puis **annuler / rétablir** ↶ ↷ (notes et mémos types). Chaque onglet : toucher pour déployer ou rétracter ses 2 lignes ; glisser une poignée pour n'en garder qu'une.
+- **Bande sous la barre du haut** : « Mise en forme » et « Ajouts » (dès qu'il y a un texte à remplir), « Affichage » (sur un document : **Classer** et **Arborescence**), ses **#raccourcis** (les toucher : leurs notes), puis **annuler / rétablir** ↶ ↷ (notes et notes types). Chaque onglet : toucher pour déployer ou rétracter ses lignes ; glisser une poignée pour n'en garder qu'une.
+- **Arborescence** : fenêtre centrale sur fond flouté, « Classeurs › classeur › sous-classeur › note », chaque étape étant un lien.
+- **Document éphémère** : « +24h », à côté du temps restant, repousse sa suppression d'un jour.
+- **Sélections multiples** (clavier) : ⌘ + glisser (Ctrl ailleurs que sur Mac) ajoute un morceau de texte ; la mise en forme s'applique à tous. ⌘ + clic sur un morceau le retire ; un clic simple ou une frappe les oublie.
+
+## Affichage des classeurs et de la Bibliothèque
+- **Classeurs** (bouton **▦ Affichage**) : Standard (dossiers en tuiles, fichiers en lignes) · petites, moyennes ou grandes icônes (4, 3, 2 par ligne) · Liste (arborescence, contenu en retrait, dossiers repliables).
+- **Bibliothèque** (bouton dans la barre du haut) : Liste (par défaut) · grandes, moyennes ou petites icônes.
+- **Glisser-déposer** (pages des classeurs) : un fichier ou un dossier sur un dossier. À la souris : cliquer et glisser ; au doigt : maintenir un court instant puis glisser. Un bandeau en haut permet de remonter d'un niveau ou de sortir du dossier. Un fichier déplacé quitte le dossier d'où on l'a pris et garde ses autres classeurs ; « Annuler » revient en arrière.
+
+**Fenêtres** : toutes s'ouvrent au centre, sur un fond légèrement flouté (`--blur` dans `styles.css`) ; un toucher en dehors les referme.
 
 ## Ajouts (dans un texte)
 | Bouton | Effet |
 | --- | --- |
-| Puces à cocher | la ligne devient une puce ; cochée, elle est barrée. **Appui d'1 s sur la puce** : barrée ou non, supprimée ou non, taille, couleur ; pour toute la liste : **1, 2 ou 3 colonnes** et **ligne trop longue** (passer à la ligne, par défaut · dérouler ▾ · survol, ou appui sur écran tactile) |
+| Puces à cocher | la ligne devient une puce ; cochée, elle est barrée. Possible aussi dans une fenêtre déroulante. **Appui d'1 s sur la puce** : barrée ou non, supprimée ou non, taille, couleur (puce et texte) ; pour toute la liste : **1, 2 ou 3 colonnes** et **ligne trop longue** (passer à la ligne, par défaut · dérouler ▾ · survol, ou appui sur écran tactile) |
 | Listing | « Ajouter un ou plusieurs éléments » : une ligne = une puce |
 | Lien web | sur le texte sélectionné ; peut reprendre un lien des Adresses web, ou l'y enregistrer |
 | Vocal | enregistrement nommé (« vocal » par défaut) ; peut reprendre un mémo vocal, ou l'y enregistrer |
 | Fenêtre déroulante | une ligne quand elle est rétractée. **Appui d'1 s** (sur la fenêtre rétractée, ou sur son bord gauche) : couleur, état à l'ouverture, raccourci #, copie en note |
 | Raccourcis | insère un `#thème` existant ou nouveau |
+
+**Couleurs** : colorer un texte colore aussi sa puce (à cocher, « • » ou numéro). **Listes numérotées** : appui d'1 s sur un numéro → numéro de départ.
 
 ## Coffres-forts
 Mémos → **Coffres-forts** (aussi dans la Bibliothèque). Deux parties :
@@ -51,11 +64,10 @@ Mémos → **Coffres-forts** (aussi dans la Bibliothèque). Deux parties :
 ## Ranger dans des classeurs
 - **Créer un classeur** : onglet Classeurs, ou ＋ Créer.
 - **Créer dans un classeur** : depuis sa page, ce qui est créé y est rangé. Ailleurs, la fenêtre de création propose les classeurs.
-- **Ranger une note existante** : dans la bande sous la barre du haut de la note (« Non classée · Classer », ou « ✎ Classer »), bouton 📁 d'une ligne, « Choisir des notes » dans un classeur, ou plusieurs à la fois dans Mémos ou Liste (cocher puis « Classer »).
-- **Sous-classeur** : depuis la page d'un classeur (« Nouveau sous-classeur »). Pour réorganiser : titre → **Déplacer**.
+- **Ranger une note existante** : sur sa page, « Affichage » → « Classer », bouton 📁 d'une ligne, « Choisir des notes » dans un classeur, ou plusieurs à la fois dans Mémos ou Liste (cocher puis « Classer »).
+- **Sous-classeur** : depuis la page d'un classeur (« ＋ Sous-dossier »). Pour réorganiser : glisser-déposer, ou titre → **Déplacer**.
 - Supprimer un classeur ne supprime aucune note ; ses sous-classeurs remontent d'un niveau.
 - Un **document rangé dans un classeur coloré** en prend la couleur : sa ligne dans les listes et sa page. Un sous-classeur sans couleur prend celle de son parent ; avec plusieurs classeurs, c'est celui d'où l'on vient, sinon le premier coloré.
-- **Arborescence** : une note rangée affiche sous la bande « Classeurs › classeur › sous-classeur › note » (une ligne par classeur), chaque étape étant un lien.
 - **Couleur et icône** : bouton 🎨 de la page du classeur. 10 couleurs ou une couleur libre ; une icône proposée, un autre émoji, ou une image de l'appareil (réduite en vignette, synchronisée et exportée avec le classeur).
 
 ## Durée de conservation
@@ -111,7 +123,9 @@ Elle ne lit ni ne modifie les données de la 1.1.7.
 | `core.js` | modèle de données, nettoyage, fusion (sans écran) |
 | `app.js` | socle : état, fenêtres, menu, navigation, barre du haut |
 | `duree.js` | durée de conservation |
-| `rich.js` | mise en forme, lignes rétractables |
+| `rich.js` | mise en forme, sélections multiples, lignes rétractables |
+| `affichage.js` | onglet « Affichage », arborescence, modes icônes / liste |
+| `glisser.js` | glisser-déposer des classeurs |
 | `annuler.js`, `ajouts.js` | annuler / rétablir, éléments ajoutés dans un texte |
 | `notes.js` | accueil, page Mémos, page d'une note |
 | `memotypes.js` | mémos types |

@@ -139,7 +139,7 @@ function newVocalSheet() {
       if (rec) { go.classList.add('recording'); $('.vn-ic', go).textContent = '⏹'; $('.vn-tx', go).textContent = 'Terminer'; $('#v-timer', c).textContent = '0:00'; }
     };
     $('[data-no]', c).onclick = () => { if (rec) { rec.discard = true; stopRec(); } closeSheet(); };
-  }, { center: true });
+  });
 }
 
 /** Un ancien document « Mémos vocaux » pouvait contenir plusieurs enregistrements : chacun devient un document (comme un mémo).

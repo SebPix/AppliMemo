@@ -2,7 +2,7 @@
  * Les pages sont dans notes.js, lists.js, library.js, settings.js ; le démarrage dans main.js. */
 'use strict';
 
-const APP_VERSION = '1.2.4';
+const APP_VERSION = '1.2.5';
 // clés propres à la 1.2 : les données de la 1.1.7 ne sont ni lues ni modifiées (reprise par export / import .json)
 const STORE_KEY = 'applimemo2.data';
 const PREFS_KEY = 'applimemo2.prefs';   // préférences propres à l'appareil
@@ -11,7 +11,7 @@ const FAN_ICON = '<svg class="ico-fan" viewBox="-4.5 2 33 22" aria-hidden="true"
 const QUICK_ICON = '<svg class="ico-quick" viewBox="0 0 24 20" aria-hidden="true"><path d="M2 2 L11 10 L2 18 L2 13.5 L6 10 L2 6.5 Z M12 2 L22 10 L12 18 L12 13.5 L16 10 L12 6.5 Z" fill="#ffc800" stroke="#9a7200" stroke-width="1" stroke-linejoin="round"/></svg>';
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const TYPE_META = {
-  divers:    { icon: '📝', label: 'Mémos', one: 'Mémo', def: '' },
+  divers:    { icon: '📝', label: 'Notes', one: 'Note', def: '' },
   password:  { icon: '🔐', label: 'Coffres-forts', one: 'Coffre-fort', def: 'Coffres-forts' },   // rubrique : documents protégés et « Mes mots de passe », pas un type
   ecritures: { icon: '✍️', label: 'Écritures', one: 'Écriture', def: 'Écriture' },
   birthdays: { icon: '🎂', label: 'Anniversaires', one: 'Anniversaires', def: 'Anniversaires' },
@@ -141,40 +141,15 @@ function toast(msg, actionLabel, onAction) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.hidden = true), actionLabel ? 6000 : 2500);
 }
-function openSheet(html, bind, { center = false } = {}) {   // center : au milieu de l'écran, et non en bas
+/** Fenêtre au centre de l'écran, sur fond légèrement flouté ; un toucher en dehors la referme. */
+function openSheet(html, bind) {
   const s = $('#sheet');
-  s.classList.toggle('center', center);
   s.innerHTML = `<div class="sheet-card">${html}</div>`;
   s.hidden = false;
   s.onclick = e => { if (e.target === s) closeSheet(); };
-  s.style.background = '';
   const card = $('.sheet-card', s);
   bind && bind(card);
-  if (!center) swipeToClose(s, card);   // au centre : un toucher en dehors suffit
   return card;
-}
-/** Feuille du bas fermable en la glissant vers le bas. Désactivé si la feuille contient un champ de saisie
- *  (on ne perd pas un texte tapé par un geste involontaire) ; le geste ne démarre que si la feuille est défilée tout en haut. */
-function swipeToClose(s, card) {
-  if (card.querySelector('input, textarea, select, [contenteditable]')) return;
-  card.insertAdjacentHTML('afterbegin', '<div class="sheet-grip" aria-hidden="true"></div>');
-  let y0 = 0, dy = 0, drag = false, atTop = false;
-  card.addEventListener('touchstart', e => { if (e.touches.length !== 1) return; y0 = e.touches[0].clientY; dy = 0; drag = false; atTop = card.scrollTop <= 0; card.style.transition = 'none'; }, { passive: true });
-  card.addEventListener('touchmove', e => {
-    const d = e.touches[0].clientY - y0;
-    if (!drag) { if (atTop && d > 8) drag = true; else return; }
-    e.preventDefault();   // la feuille suit le doigt au lieu de défiler
-    dy = Math.max(0, d);
-    card.style.transform = `translateY(${dy}px)`;
-    s.style.background = `rgba(0,0,0,${.4 * (1 - Math.min(1, dy / (card.offsetHeight || 1)))})`;
-  }, { passive: false });
-  const end = () => {
-    if (!drag) return;
-    drag = false; card.style.transition = 'transform .18s ease-out';
-    if (dy > 80 || dy > card.offsetHeight * .3) { card.style.transform = 'translateY(100%)'; s.style.background = 'rgba(0,0,0,0)'; setTimeout(closeSheet, 170); }
-    else { card.style.transform = ''; s.style.background = ''; }
-  };
-  card.addEventListener('touchend', end); card.addEventListener('touchcancel', end);
 }
 function closeSheet() { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; }
 function confirmSheet(title, okLabel, onOk) {
@@ -194,14 +169,14 @@ function selectOnTap(input) {
   input.addEventListener('blur', () => { armed = true; });
 }
 /** Demande un texte : onOk(valeur, champs du formulaire). extra : champs supplémentaires. */
-function promptSheet(title, { label = '', value = '', okLabel = 'OK', prefix = '', extra = '', center = /^Renommer/.test(title) } = {}, onOk) {   // les fenêtres « Renommer… » sont centrées (fond flouté)
+function promptSheet(title, { label = '', value = '', okLabel = 'OK', prefix = '', extra = '' } = {}, onOk) {
   openSheet(`<h3>${esc(title)}</h3><form><label>${esc(label)}<div class="row">${prefix ? `<span style="font-weight:600">${esc(prefix)}</span>` : ''}
     <input type="text" name="v" value="${esc(value)}" autocomplete="off" class="grow"></div></label>${extra}
     <div class="row" style="margin-top:12px"><button type="button" class="grow" data-no>Annuler</button><button class="grow btn-gold" type="submit">${esc(okLabel)}</button></div></form>`, c => {
     const input = $('input', c); selectOnTap(input); setTimeout(() => { input.focus(); input.select(); }, 50);
     $('[data-no]', c).onclick = closeSheet;
     $('form', c).onsubmit = e => { e.preventDefault(); const v = input.value, fields = new FormData(e.target); closeSheet(); onOk(v, fields); };
-  }, { center });
+  });
 }
 
 /* ---------- Routeur (hash) ----------
@@ -249,17 +224,18 @@ function nav(hash) { if (location.hash === hash) render(); else location.hash = 
 
 /* ---------- Page MENU d'accueil (barre du bas masquée) ---------- */
 VIEWS.menu = app => {
-  // 4 lignes × 2 colonnes : petits boutons sur les lignes 1 et 4, grands boutons sur les lignes 2 et 3
+  // 4 lignes : 3 petits boutons (Note rapide · Notes · Accès rapide), 2 lignes de grands boutons, 2 petits boutons
   const btn = (cls, attrs, ic, lab) => `<button type="button" class="${cls}" ${attrs}><span class="mi">${ic}</span><strong>${lab}</strong></button>`;
   const big = (go, ic, lab) => btn('menu-btn', `data-go="${go}"`, ic, lab);
   app.innerHTML = `<div class="menu-wrap"><div class="menu-grid">
-    ${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="quick"', '<b class="rb-star">★</b>', 'Accès rapide')}
+    <div class="menu-top">${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="notes"', '📝', 'Notes')}${btn('menu-small', 'data-go="quick"', '<b class="rb-star">★</b>', 'Accès rapide')}</div>
     ${big('classeurs', FAN_ICON, 'Classeurs')}${big('memos', '📝', 'Mémos')}
     ${big('biblio', '📚', 'Bibliothèque')}${btn('menu-btn menu-create', 'id="menu-add"', '＋', 'Créer')}
     ${btn('menu-small', 'data-go="reglages"', '⚙︎', 'Préférences')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, '💡', 'Améliorations')}</div></div>`;
   $$('[data-go]', app).forEach(b => (b.onclick = () => {
     const v = b.dataset.go;
     if (v === 'reglages') return nav('#/reglages');
+    if (v === 'notes') return nav('#/memos/type/divers');
     if (v === 'biblio' || v === 'quick') { libOverview = v === 'quick'; return nav('#/biblio'); }   // Bibliothèque et Accès rapide : deux boutons distincts
     nav(v === 'memos' ? '#/memos' : rememberedHash(v));   // « Mémos » depuis le menu : toujours la page des rubriques
   }));
@@ -320,7 +296,7 @@ function render() {
     $('#top-back').hidden = !ico && !up;
   }
   setActions(null);
-  ['#class-slot', '#tag-slot', '#crumbs'].forEach(s => { $(s).innerHTML = ''; });   // classement, #raccourcis et arborescence : remplis par la page d'une note
+  $('#tag-slot').innerHTML = ''; delete $('#ft-view').dataset.on;   // #raccourcis et onglet « Affichage » : remplis par la page d'une note
   VIEWS[r.name](app, r);
   Hist.open();
   syncTop();
@@ -361,12 +337,11 @@ function updateTop() { document.documentElement.style.setProperty('--toph', $('.
 function syncTop() {
   renderBarPop(barOpen && topActions.length > 0);
   const hasText = !!$('#app .rte'), editable = typeof Hist !== 'undefined' && !!Hist.target();
-  const filing = $('#class-slot').childElementCount > 0, tagged = $('#tag-slot').childElementCount > 0;
-  $('#class-slot').hidden = !filing;
+  const viewing = !!$('#ft-view').dataset.on, tagged = $('#tag-slot').childElementCount > 0;
   $('#tag-slot').hidden = !tagged;
   $('.fmt-head').classList.toggle('has-tags', tagged);   // bande resserrée sur téléphone, voir styles.css
-  $('#crumbs').hidden = !$('#crumbs').childElementCount;
-  $('#fmt-strip').hidden = !hasText && !editable && !filing && !tagged;
+  $('#fmt-strip').hidden = !hasText && !editable && !viewing && !tagged;
+  ['#ft-view', '#view-bar'].forEach(s => { $(s).hidden = !viewing; });
   ['#ft-fmt', '#ft-add', '#fmt-bar', '#add-bar'].forEach(s => { $(s).hidden = !hasText; });
   $('#hist').hidden = !editable;
   if (!hasText) $('#fmt-pop').hidden = true;

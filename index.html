@@ -36,7 +36,8 @@
             aria-hidden="true"></i></button>
         <button type="button" id="ft-add" class="fmt-tab tab-aj" aria-controls="add-bar">Ajouts<i
             aria-hidden="true"></i></button>
-        <div id="class-slot" class="class-slot" hidden></div>
+        <button type="button" id="ft-view" class="fmt-tab tab-view" aria-controls="view-bar" hidden>Affichage<i
+            aria-hidden="true"></i></button>
         <div id="tag-slot" class="tag-slot" hidden></div>
         <div id="hist" class="hist">
           <button type="button" id="h-undo" aria-label="Annuler" title="Annuler" disabled><svg viewBox="0 0 24 24"
@@ -53,8 +54,8 @@
       </div>
       <div id="fmt-bar" class="fmt-host g-fmt"></div>
       <div id="add-bar" class="fmt-host g-add"></div>
+      <div id="view-bar" class="fmt-host g-view"></div>
     </div>
-    <nav id="crumbs" class="crumbs" aria-label="Emplacement dans les classeurs" hidden></nav>
     <div id="filter-rows" class="filter-rows" hidden></div>
     <div id="fmt-pop" class="fmt-pop" hidden></div>
     <div id="bar-pop" class="bar-pop" hidden>
@@ -107,6 +108,7 @@
   <script src="duree.js"></script>
   <script src="rich.js"></script>
   <script src="annuler.js"></script>
+  <script src="affichage.js"></script>
   <!-- mémos -->
   <script src="fiches.js"></script>
   <script src="coffre.js"></script>
@@ -124,6 +126,7 @@
   <script src="settings.js"></script>
   <script src="partage.js"></script>
   <script src="swipe.js"></script>
+  <script src="glisser.js"></script>
   <script src="rowswipe.js"></script>
   <script src="amelio.js"></script>
   <script src="sync.js"></script>

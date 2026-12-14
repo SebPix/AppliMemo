@@ -8,7 +8,7 @@ function quickAddSheet() {
   const here = binderById(presetBinder());
   openSheet(`<div class="qa-list">${here ? `<p class="qa-ctx">📁 Sera rangé dans « ${esc(here.name)} »</p>` : ''}
     ${group('classeurs', 'Classeurs', [item('binder', FAN_ICON, currentBinder() ? 'Nouveau sous-classeur' : 'Nouveau classeur')])}
-    ${group('mm', 'Mémos', [item('m-divers', '📝', 'Nouveau Mémo'), item('tpl', '📑', 'Mémo depuis un mémo type')])}
+    ${group('mm', 'Notes', [item('quick', QUICK_ICON, 'Note rapide'), item('m-divers', '📝', 'Nouvelle Note'), item('tpl', '📑', 'Note depuis une note type')])}
     ${group('memos', 'Autres mémos', [item('mdp-new', '🔑', 'Mot de passe personnel'), ...MEMO_CATS.filter(t => t !== 'divers' && t !== 'password').map(t => item('m-' + t, TYPE_META[t].icon, TYPE_META[t].one))])}</div>`, c => {
     $$('[data-qa]', c).forEach(b => (b.onclick = () => {
       const [kind, type] = b.dataset.qa.split('-');
@@ -16,6 +16,7 @@ function quickAddSheet() {
       if (kind === 'binder') createBinderFlow();
       else if (kind === 'mdp') mdpAdd();
       else if (kind === 'tpl') memoFromTemplate();
+      else if (kind === 'quick') quickNote();
       else createNoteFlow(type);
     }));
   });

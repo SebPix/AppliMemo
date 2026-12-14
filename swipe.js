@@ -31,6 +31,7 @@ function swipeGo(dir) {
   }, { passive: true });
   document.addEventListener('touchend', e => {
     if (!armed) return; armed = false;
+    if (document.body.classList.contains('dnd') || Date.now() < (window.dndUntil || 0)) return;   // glisser-déposer (glisser.js)
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - st > 800) return;   // franc, horizontal et assez vif
     swipeGo(dx < 0 ? 1 : -1);

@@ -191,7 +191,7 @@ function bindBinderFilter(app, key, notes) {
       ${branch('', 0)}${option(UNFILED, '📄', 'Non classé')}</div>`, c => {
       $$('[data-f]', c).forEach(btn => (btn.onclick = () => choose(btn.dataset.f)));
       $$('[data-t]', c).forEach(btn => (btn.onclick = () => { const id = btn.dataset.t; if (filterOpen.has(id)) filterOpen.delete(id); else filterOpen.add(id); draw(); }));
-    }, { center: true });
+    });
   };
   pick.onclick = () => {
     filterOpen.clear();
@@ -318,23 +318,71 @@ function pickNotesSheet(b) {
 
 /* ---------- Onglet Classeurs ---------- */
 const plural = (k, word) => `${k} ${word}${k > 1 ? 's' : ''}`;
-/** Tuile d'un classeur ; sans argument : « Non classé ». */
+/** Tuile d'un classeur ; sans argument : « Non classé ». On peut y déposer (et, pour un classeur, le prendre) : voir glisser.js. */
 function binderTile(b) {
   const id = b ? b.id : UNFILED, subs = b ? childrenOf(id).length : 0;
-  return `<a class="tile ${!b ? 'tile-unfiled' : b.color ? 'colored' : ''} ${b && b.id === VOCBOX ? 'tile-smart' : ''}" style="${colorVars(b && b.color)}" href="#/classeur/${id}"><span class="ti">${b ? binderIcon(b) : '📄'}</span><strong>${esc(b ? b.name : 'Non classé')}</strong>
+  return `<a class="tile ${!b ? 'tile-unfiled' : b.color ? 'colored' : ''} ${b && b.id === VOCBOX ? 'tile-smart' : ''}" style="${colorVars(b && b.color)}" href="#/classeur/${id}" data-drop="${id}" ${b ? `data-drag-b="${id}"` : ''}><span class="ti">${b ? binderIcon(b) : '📄'}</span><strong>${esc(b ? b.name : 'Non classé')}</strong>
     <span class="meta">${plural(notesUnder(id).length, 'élément')}${subs ? ' · ' + plural(subs, 'sous-classeur') : ''}</span></a>`;
+}
+/* Mode « Liste » : les dossiers et leur contenu en retrait ; on les replie avec leur flèche. */
+const treeShut = new Set();
+const byFav = (x, y) => (y.fav - x.fav) || noteTitle(x).localeCompare(noteTitle(y), 'fr');
+/** Fichiers à montrer sous un dossier : les siens (dossier « Vocaux » : aussi les vocaux rangés nulle part ailleurs dessous). */
+function folderNotes(id) {
+  if (id !== VOCBOX) return notesOfBinder(id);
+  const sub = new Set(subtreeIds(id).slice(1));
+  return notesUnder(id).filter(n => !(n.binders || []).some(x => sub.has(x)));
+}
+/** Une branche : en-tête du dossier puis son contenu (entry(n, id) : la ligne d'un fichier). */
+function treeNode({ id, icon, name, color = '', drag = false, count, inside }) {
+  const shut = treeShut.has(id);
+  return `<div class="tnode ${shut ? 'shut' : ''}"><div class="thead ${color ? 'colored' : ''}" style="${colorVars(color)}" data-drop="${id}" ${drag ? `data-drag-b="${id}"` : ''}>
+      <button type="button" class="ttgl" data-tgl="${id}" aria-expanded="${!shut}" aria-label="Déplier ou replier ${esc(name)}">${shut ? '▸' : '▾'}</button>
+      <a href="#/classeur/${id}"><span class="ti">${icon}</span> ${esc(name)}</a><span class="meta">${count}</span></div>
+    <div class="tkids">${inside}</div></div>`;
+}
+function treeHTML(parent, entry, list = folderNotes) {
+  return childrenOf(parent).map(b => {
+    const notes = list(b.id).sort(byFav), inside = treeHTML(b.id, entry, list) + notes.map(n => entry(n, b.id)).join('');
+    return treeNode({ id: b.id, icon: binderIcon(b), name: b.name, color: b.color, drag: true, count: notesUnder(b.id).length, inside: inside || '<p class="empty small">Vide.</p>' });
+  }).join('');
+}
+function bindTree(app) {
+  $$('[data-tgl]', app).forEach(t => (t.onclick = () => {
+    const id = t.dataset.tgl, shut = !treeShut.has(id);
+    if (shut) treeShut.add(id); else treeShut.delete(id);
+    t.closest('.tnode').classList.toggle('shut', shut); t.textContent = shut ? '▸' : '▾'; t.setAttribute('aria-expanded', String(!shut));
+  }));
+}
+/** La ligne (ou la tuile) d'un fichier vu depuis le dossier `from`. */
+function fileEntry(n, from, view, href = noteHref(n.id, from)) {
+  const item = COLS[view] ? noteTile(n, { href, from })
+    : noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow s-memos', { href, under: binderLabels(n, from), from });
+  return `<div class="cl-li" data-id="${n.id}" data-from="${from}">${item}</div>`;
 }
 /** Tuile du classeur intelligent « Classeur de # ». */
 const tagboxTile = () => `<a class="tile tile-smart" href="#/classeur/${TAGBOX}"><span class="ti">#️⃣</span><strong>Classeur de #</strong>
     <span class="meta">${plural(notesWithTags().length, 'élément')} · intelligent</span></a>`;
-const newTile = (label, cls = '') => `<button type="button" class="tile tile-new ${cls}" id="b-new"><span class="ti">＋</span><strong>${label}</strong></button>`;
+const newTile = label => `<button type="button" class="tile tile-new" id="b-new"><span class="ti">＋</span><strong>${label}</strong></button>`;
 
+const viewBtn = '<button type="button" class="new-side" id="b-view"><span aria-hidden="true">▦</span>Affichage</button>';
 VIEWS.classeurs = app => {
-  const roots = childrenOf('');
-  app.innerHTML = `<div class="tiles">${roots.map(binderTile).join('')}${tagboxTile()}${binderTile()}
-    ${newTile('Créer un classeur')}</div>
+  const roots = childrenOf(''), view = binderView();
+  let body;
+  if (view === 'list') {
+    const loose = notesOfBinder(UNFILED).sort(byFav);
+    body = `<div class="tree-list">${treeHTML('', (n, id) => fileEntry(n, id, view))}
+      ${treeNode({ id: UNFILED, icon: '📄', name: 'Non classé', count: loose.length, inside: loose.map(n => fileEntry(n, UNFILED, view)).join('') || '<p class="empty small">Vide.</p>' })}</div>
+      <div class="tiles">${tagboxTile()}${newTile('Créer un classeur')}</div>`;
+  } else {
+    body = `<div class="tiles ${COLS[view] ? 'cols-' + COLS[view] : ''}">${roots.map(binderTile).join('')}${tagboxTile()}${binderTile()}
+      ${newTile('Créer un classeur')}</div>`;
+  }
+  app.innerHTML = `<div class="row binder-acts end">${viewBtn}</div>${body}
     ${roots.some(b => b.id !== VOCBOX) ? '' : '<p class="empty">Aucun classeur pour l’instant.<br>Crée le premier pour y ranger tes notes et mémos.</p>'}`;
   $('#b-new', app).onclick = () => createBinderFlow('');
+  $('#b-view', app).onclick = binderViewSheet;
+  bindTree(app);
 };
 
 /* ---------- Page d'un classeur (ou « Non classé ») ---------- */
@@ -391,7 +439,7 @@ VIEWS.classeur = (app, r) => {
     setNoteTitle({ icon: binderIcon(b), name: b.name, sub: up ? 'Dans ' + binderPath(up) : 'Classeur', onEdit: () => renameBinder(b) });
     setActions([
       { icon: '🎨', label: 'Couleur et icône', fn: () => lookSheet(b) },
-      { icon: FAN_ICON, label: 'Nouveau sous-classeur', fn: () => createBinderFlow(b.id) },
+      { icon: FAN_ICON, label: 'Nouveau sous-dossier', fn: () => createBinderFlow(b.id) },
       { icon: '📂', label: 'Déplacer', fn: () => moveBinder(b) },
       { icon: '☑', label: 'Choisir des notes', fn: () => pickNotesSheet(b) },
       { icon: '📄', label: 'PDF', fn: () => printKeys(notesUnder(b.id).map(n => 'n:' + n.id)) },
@@ -399,19 +447,27 @@ VIEWS.classeur = (app, r) => {
     ]);
   }
   const empty = unfiled ? 'Tout est classé.' : subs.length ? 'Aucune note directement dans ce classeur.' : 'Ce classeur est vide.<br>Crée une note ici, ou choisis des notes existantes.';
+  const view = binderView(), cols = COLS[view], entries = notes.map(n => fileEntry(n, r.id, view)).join('');
+  const branches = view === 'list' && !unfiled ? treeHTML(b.id, (n, id) => fileEntry(n, id, view)) : '';
+  const searchable = notes.length || (view === 'list' && subs.length);
+  const folders = !unfiled && !cols && view !== 'list' && subs.length ? `<div class="tiles">${subs.map(binderTile).join('')}</div>` : '';
+  const list = cols ? `<div id="b-list" class="tiles cols-${cols}">${subs.map(binderTile).join('')}${entries}</div>${notes.length || subs.length ? '' : `<p class="empty">${empty}</p>`}`
+    : view === 'list' ? `<div id="b-list" class="tree-list">${branches}${entries}${notes.length || subs.length ? '' : `<p class="empty">${empty}</p>`}</div>`
+      : `<div id="b-list">${entries || `<p class="empty">${empty}</p>`}</div>`;
   app.innerHTML = `<div class="row binder-acts"><button class="btn-gold grow" id="b-add">${unfiled ? '＋ Créer' : '＋ Créer ici'}</button>
-      ${unfiled ? '' : '<button class="grow" id="b-pick">☑ Choisir des notes</button><button id="b-look" aria-label="Couleur et icône" title="Couleur et icône">🎨</button>'}</div>
-    ${unfiled ? '' : `<div class="tiles">${subs.map(binderTile).join('')}${newTile('Nouveau sous-classeur', 'tile-sub')}</div>`}
-    ${notes.length ? searchHTML('b-q', 'Rechercher…', bdQ) : ''}
-    <div id="b-list">${notes.length ? notes.map(n => `<div class="cl-li" data-id="${n.id}">${noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow s-memos', { href: noteHref(n.id, r.id), under: binderLabels(n, r.id), from: r.id })}</div>`).join('')
-      : `<p class="empty">${empty}</p>`}</div>`;
+      ${unfiled ? '' : '<button type="button" class="new-side" id="b-pick"><span aria-hidden="true">☑</span>Choisir des notes</button><button type="button" class="new-side" id="b-sub"><span aria-hidden="true">＋</span>Sous-dossier</button>'}${viewBtn}
+      ${unfiled ? '' : '<button type="button" class="new-side ico-only" id="b-look" title="Couleur et icône" aria-label="Couleur et icône"><span aria-hidden="true">🎨</span></button>'}</div>
+    ${folders}${searchable ? searchHTML('b-q', 'Rechercher…', bdQ) : ''}${list}`;
+  bindTree(app);
+  $('#b-view', app).onclick = binderViewSheet;
   const search = () => {
     const words = norm(bdQ).split(/\s+/).filter(Boolean);
-    $$('#b-list .cl-li', app).forEach(el => { const n = noteById(el.dataset.id); el.hidden = !words.every(w => norm(noteTitle(n) + ' ' + noteText(n)).includes(w)); });
+    const box = $('#b-list', app); box.classList.toggle('searching', !!words.length);   // une recherche regarde aussi dans les dossiers repliés
+    $$('.cl-li', box).forEach(el => { const n = noteById(el.dataset.id); el.hidden = !words.every(w => norm(noteTitle(n) + ' ' + noteText(n)).includes(w)); });
   };
   const q = $('#b-q', app); if (q) { q.oninput = debounce(e => { bdQ = e.target.value; search(); }, 120); search(); }
   $('#b-add', app).onclick = quickAddSheet;
   const pick = $('#b-pick', app); if (pick) pick.onclick = () => pickNotesSheet(b);
   const look = $('#b-look', app); if (look) look.onclick = () => lookSheet(b);
-  const sub = $('#b-new', app); if (sub) sub.onclick = () => createBinderFlow(b.id);
+  const sub = $('#b-sub', app); if (sub) sub.onclick = () => createBinderFlow(b.id);
 };

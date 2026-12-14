@@ -89,6 +89,8 @@
   const WIDGET_ATTRS = {
     div: [['data-ck', /^[01]$/], ['data-strike', /^0$/], ['data-del', /^1$/], ['data-box', /^[134]$/], ['data-col', /^[1-7]$/], ['data-cols', /^[23]$/], ['data-cut', /^(roll|hover)$/], ['data-fold', /^1$/], ['data-bg', /^[1-8]$/], ['data-shut', /^1$/]],
     span: [['data-voc', ID_RE], ['data-dur', /^\d{1,5}$/]],
+    li: [['data-col', /^[1-7]$/]],   // ligne colorée : puce (ou numéro) et texte
+    ol: [['start', /^\d{1,5}$/]],   // numéro de départ
   };
   /** Le html contient-il un de ces éléments ? (un texte « vide » doit alors quand même garder son html) */
   const hasWidget = h => /<(div|span)\b[^>]*\sdata-(ck|fold|voc)=/.test(h || '');

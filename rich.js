@@ -59,16 +59,169 @@ const Rich = (() => {
     if (t) { hostOf(e.target).focus(); document.execCommand('insertText', false, t); }
   });
 
-  function run(cmd, val, css = true) {
-    if (!active || !document.contains(active)) { toast('Touche d’abord un texte à mettre en forme.'); return; }
-    active.focus();
-    const s = getSelection();
-    if (saved) { s.removeAllRanges(); s.addRange(saved); }
+  /* ---------- Puces : la couleur de la puce suit celle du texte, et inversement ----------
+   * Ligne (puce à cocher, puce ou numéro) colorée en entier : data-col, qui colore la puce et le texte.
+   * Une partie seulement : la puce prend cette couleur à l'affichage (--pc, non enregistré, voir tintBullets). */
+  const LINES = 'li, [data-ck]';
+  const lineColor = i => COLORS[i - 1][1];   // data-col : 1…7, dans l'ordre de la palette
+  const uncolor = el => el.querySelectorAll('[style], font[color]').forEach(x => { if (x.matches(LINES)) return; x.style.color = ''; x.removeAttribute('color'); if (!x.getAttribute('style')) x.removeAttribute('style'); });
+  /** Couleur de ligne (0 : aucune) : la puce et tout le texte. */
+  function paintLine(el, i) {
+    el.style.color = ''; el.style.removeProperty('--pc'); uncolor(el);
+    if (!el.getAttribute('style')) el.removeAttribute('style');
+    if (i) el.setAttribute('data-col', String(i)); else el.removeAttribute('data-col');
+  }
+  function tintBullets(root) {
+    root.querySelectorAll(LINES).forEach(el => {
+      let c = '';
+      if (!el.hasAttribute('data-col')) {
+        const x = [el, ...el.querySelectorAll('[style], font[color]')].find(n => (n === el || n.closest(LINES) === el) && (n.style.color || n.getAttribute('color')));
+        if (x) c = x.style.color || x.getAttribute('color');
+      }
+      if (el.style.getPropertyValue('--pc') === c) return;
+      if (c) el.style.setProperty('--pc', c); else { el.style.removeProperty('--pc'); if (!el.getAttribute('style')) el.removeAttribute('style'); }
+    });
+  }
+  /** La partie de la ligne prise par la sélection. */
+  function partIn(el, r) {
+    const p = document.createRange(); p.selectNodeContents(el);
+    if (r.compareBoundaryPoints(Range.START_TO_START, p) > 0) p.setStart(r.startContainer, r.startOffset);
+    if (r.compareBoundaryPoints(Range.END_TO_END, p) < 0) p.setEnd(r.endContainer, r.endOffset);
+    return p.toString().trim();
+  }
+  /** Après une couleur (i : 1…7) ou un « effacer la mise en forme » (i : 0) : les lignes entièrement prises suivent. */
+  function colorLines(ed, r, i) {
+    ed.querySelectorAll(LINES).forEach(el => {
+      if (!r.intersectsNode(el)) return;
+      const all = el.textContent.trim(), part = partIn(el, r);
+      if (!i) { if (r.collapsed || part) paintLine(el, 0); }
+      else if (part === all) paintLine(el, i);
+    });
+  }
+
+  /** Puces / numéros sur une ligne VIDE d'une fenêtre déroulante : le navigateur les poserait sur la ligne du dessus ; on les crée nous-mêmes. */
+  function listInFold(cmd) {
+    const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return false;
+    let n = s.anchorNode, el = n.nodeType === 1 ? n : n.parentElement;
+    if (el.matches('[data-fold]')) el = el.childNodes[s.anchorOffset] || el;   // curseur posé « entre deux lignes »
+    const fold = el.nodeType === 1 && el.closest('[data-fold]');
+    if (!fold || el === fold || el.closest('li, [data-ck]')) return false;
+    const line = el.closest('div');
+    if (!line || line === fold || line.textContent || line.querySelector('[data-voc], ul, ol')) return false;
+    const list = document.createElement(cmd === 'insertOrderedList' ? 'ol' : 'ul'), li = document.createElement('li');
+    li.appendChild(document.createElement('br')); list.appendChild(li);
+    line.textContent = ''; line.appendChild(list);
+    const r = document.createRange(); r.setStart(li, 0); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+    return true;
+  }
+
+  function exec(cmd, val, css) {
     document.execCommand('styleWithCSS', false, css);
+    if (/^insert(Un)?[Oo]rderedList$/.test(cmd) && listInFold(cmd)) return;
     if (cmd === 'hiliteColor' && !document.execCommand(cmd, false, val)) document.execCommand('backColor', false, val);
     else if (cmd !== 'hiliteColor') document.execCommand(cmd, false, val);
+    const s = getSelection(); if (!s.rangeCount) return;
+    const i = cmd === 'foreColor' ? COLORS.findIndex(c => c[1] === val) + 1 : 0;
+    if (i || cmd === 'removeFormat') colorLines(active, s.getRangeAt(0), i);
+  }
+
+  /* ---------- Sélections multiples (⌘ + glisser ; Ctrl ailleurs que sur Mac) ----------
+   * Les morceaux sont gardés en positions de caractères (la mise en forme ne change pas le texte) et surlignés par-dessus. */
+  const multi = { ed: null, spans: [], down: null };
+  const layer = document.createElement('div');
+  layer.className = 'msel-layer'; layer.setAttribute('aria-hidden', 'true'); document.body.appendChild(layer);
+  function offsetOf(ed, node, off) { const r = document.createRange(); r.selectNodeContents(ed); r.setEnd(node, off); return r.toString().length; }
+  function rangeOf(ed, [a, b]) {
+    const r = document.createRange(), walk = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+    let at = 0, started = false;
+    for (let t; (t = walk.nextNode());) {
+      const end = at + t.length;
+      if (!started && a < end) { r.setStart(t, a - at); started = true; }
+      if (started && b <= end) { r.setEnd(t, b - at); return r; }
+      at = end;
+    }
+    return null;
+  }
+  function paint() {
+    layer.innerHTML = '';
+    if (!multi.ed) return;
+    if (!multi.ed.isConnected) return clearMulti();
+    layer.style.zIndex = multi.ed.closest('.amelio') ? 75 : '';   // au-dessus du panneau Améliorations
+    const box = multi.ed.getBoundingClientRect(), top = Math.max(box.top, $('.topbar').offsetHeight);
+    multi.spans.forEach(span => {
+      const r = rangeOf(multi.ed, span); if (!r) return;
+      for (const q of r.getClientRects()) {
+        if (q.bottom <= top || q.top >= box.bottom || !q.width) continue;
+        const m = document.createElement('i');
+        Object.assign(m.style, { left: q.left + 'px', top: Math.max(q.top, top) + 'px', width: q.width + 'px', height: (q.bottom - Math.max(q.top, top)) + 'px' });
+        layer.appendChild(m);
+      }
+    });
+  }
+  const paintSoon = () => requestAnimationFrame(paint);
+  function clearMulti() { multi.ed = null; multi.spans = []; layer.innerHTML = ''; }
+  /** Ajoute la sélection courante (les morceaux qui se chevauchent sont réunis). */
+  function addSelection(ed) {
+    const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return false;
+    const r = s.getRangeAt(0); if (!ed.contains(r.startContainer) || !ed.contains(r.endContainer)) return false;
+    let a = offsetOf(ed, r.startContainer, r.startOffset), b = offsetOf(ed, r.endContainer, r.endOffset);
+    if (a === b) return false;
+    if (multi.ed !== ed) { multi.ed = ed; multi.spans = []; }
+    multi.spans = multi.spans.filter(([x, y]) => { if (y <= a || x >= b) return true; a = Math.min(a, x); b = Math.max(b, y); return false; });
+    multi.spans.push([a, b]); multi.spans.sort((p, q) => p[0] - q[0]);
+    return true;
+  }
+  const withKey = e => e.metaKey || (e.ctrlKey && !/Mac/.test(navigator.platform));
+  document.addEventListener('mousedown', e => {
+    const ed = hostOf(e.target);
+    if (!ed || e.button !== 0) return;
+    if (!withKey(e)) return clearMulti();
+    if (multi.ed && multi.ed !== ed) clearMulti();
+    addSelection(ed);   // la sélection faite avant d'appuyer sur ⌘ compte aussi
+    getSelection().removeAllRanges();   // sinon, appuyer sur un texte déjà sélectionné le ferait glisser
+    multi.down = { ed, x: e.clientX, y: e.clientY };
+  }, true);
+  document.addEventListener('mouseup', e => {
+    const d = multi.down; multi.down = null;
+    if (!d) return;
+    setTimeout(() => {
+      if (!addSelection(d.ed) && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4 && multi.ed === d.ed) {   // ⌘ + clic sur un morceau : le retirer
+        const c = document.caretRangeFromPoint ? document.caretRangeFromPoint(d.x, d.y) : null;
+        if (c && d.ed.contains(c.startContainer)) { const at = offsetOf(d.ed, c.startContainer, c.startOffset); multi.spans = multi.spans.filter(([a, b]) => at < a || at > b); }
+      }
+      paint();
+    }, 0);
+  }, true);
+  window.addEventListener('scroll', paint, true);
+  window.addEventListener('resize', paint);
+  window.addEventListener('hashchange', clearMulti);
+  new ResizeObserver(paintSoon).observe($('.topbar'));
+  new MutationObserver(() => { if (multi.ed && !multi.ed.isConnected) clearMulti(); }).observe($('#app'), { childList: true, subtree: true });   // page redessinée
+  const TOGGLES = { b: 'bold', i: 'italic', u: 'underline' };
+  document.addEventListener('keydown', e => {
+    if (!multi.spans.length || ['Meta', 'Control', 'Shift', 'Alt', 'CapsLock'].includes(e.key)) return;
+    const cmd = withKey(e) && TOGGLES[e.key.toLowerCase()];
+    if (cmd) { e.preventDefault(); return run(cmd, null, false); }
+    if (!withKey(e) || ['x', 'v', 'z'].includes(e.key.toLowerCase())) clearMulti();   // on écrit : les morceaux ne veulent plus rien dire
+  }, true);
+
+  function run(cmd, val, css = true) {
+    if (!active || !document.contains(active)) { toast('Touche d’abord un texte à mettre en forme.'); return; }
+    const s = getSelection(), many = multi.ed === active && multi.spans.length;
+    active.focus({ preventScroll: !!many });
+    if (many) {
+      const spans = multi.spans.slice(), pick = span => { const r = rangeOf(active, span); if (r) { s.removeAllRanges(); s.addRange(r); } return !!r; };
+      // gras, italique, souligné : tous les morceaux finissent pareil (retirés seulement s'ils l'avaient tous)
+      const toggle = ['bold', 'italic', 'underline'].includes(cmd);
+      const on = toggle ? spans.map(x => pick(x) && document.queryCommandState(cmd)) : [], all = on.every(Boolean);
+      spans.forEach((span, i) => { if ((!toggle || on[i] === all) && pick(span)) exec(cmd, val, css); });
+    } else {
+      if (saved && !(s.rangeCount && active.contains(s.getRangeAt(0).commonAncestorContainer))) { s.removeAllRanges(); s.addRange(saved); }   // la sélection en place prime : « saved » peut avoir un temps de retard
+      exec(cmd, val, css);
+    }
     active.dispatchEvent(new Event('input', { bubbles: true }));
     if (s.rangeCount) saved = s.getRangeAt(0).cloneRange();
+    if (many) paintSoon();
   }
 
   /* ---------- Barre de mise en forme ---------- */
@@ -101,8 +254,8 @@ const Rich = (() => {
    *  `rows` : html des 2 lignes ; `key` : clé localStorage des lignes visibles ; `def` : état initial (« 11 » = les deux) ; `onChange` : à chaque changement. */
   function mountRows(host, rows, { key, def = '11', tab = null, label = '', onChange }) {
     let v = def;
-    try { const s = localStorage.getItem(key); if (/^[01]{2}$/.test(s || '')) v = s; } catch (e) { /* ignoré */ }
-    let shown = [v[0] === '1', v[1] === '1'];
+    try { const s = localStorage.getItem(key); if (/^[01]+$/.test(s || '') && s.length === rows.length) v = s; } catch (e) { /* ignoré */ }
+    let shown = rows.map((_, i) => v[i] === '1');
     host.classList.add('fmt-host'); host.setAttribute('role', 'toolbar'); host.setAttribute('aria-label', label);
     host.innerHTML = rows.map((row, r) => `<div class="fmt-row" data-r="${r}"><div class="fmt-grip" data-r="${r}" role="separator" aria-label="Glisser vers le haut pour rétracter cette ligne, vers le bas pour afficher les lignes cachées"></div><div class="fmt-bar" data-r="${r}">${row}</div></div>`).join('')
       + (tab ? '' : `<div class="fmt-reveal" role="button" tabindex="0" aria-label="Afficher : ${esc(label)} (glisser vers le bas)"><i aria-hidden="true"></i><span>${esc(label)}</span></div>`);
@@ -110,7 +263,7 @@ const Rich = (() => {
     function apply(st, save) {
       shown = st.slice();
       rowEls.forEach((el, i) => { el.classList.toggle('off', !shown[i]); el.setAttribute('aria-hidden', String(!shown[i])); if (shown[i]) el.removeAttribute('inert'); else el.setAttribute('inert', ''); });
-      const none = !shown[0] && !shown[1];
+      const none = !shown.some(Boolean);
       host.classList.toggle('all-off', none);
       if (tab) { tab.classList.toggle('open', !none); tab.setAttribute('aria-expanded', String(!none)); }
       else { reveal.hidden = !none; if (host.parentElement) host.parentElement.classList.toggle('fmt-allhidden', none); }
@@ -118,7 +271,7 @@ const Rich = (() => {
       host.dispatchEvent(new CustomEvent('fmtlayout', { bubbles: true }));   // la hauteur de la barre change : la page doit suivre (voir updateTop)
       if (save) { try { localStorage.setItem(key, shown.map(x => (x ? '1' : '0')).join('')); } catch (e) { /* ignoré */ } }
     }
-    const toggle = () => { const open = !shown[0] && !shown[1]; apply([open, open], true); };
+    const toggle = () => { const open = !shown.some(Boolean); apply(shown.map(() => open), true); };
     /** Glissement sur une poignée (r = 0 / 1) ou sur la commande (r = -1). */
     function drag(el, r) {
       let y0 = null, init = null, id = 0, moved = false;
@@ -133,11 +286,11 @@ const Rich = (() => {
         if (Math.abs(dy) > 6) moved = true;
         if (dy <= -UP1 && r >= 0 && init[r]) { st[r] = false; if (r === 1 && dy <= -UP2) st[0] = false; }
         else if (dy >= DOWN1) {
-          const hid = [0, 1].filter(i => !init[i]);
+          const hid = init.map((_, i) => i).filter(i => !init[i]);
           if (hid.length) st[hid[0]] = true;
           if (dy >= DOWN2 && hid.length > 1) st[hid[1]] = true;
         }
-        if (st[0] !== shown[0] || st[1] !== shown[1]) apply(st, false);
+        if (st.some((x, i) => x !== shown[i])) apply(st, false);
       });
       const end = e => { if (y0 === null) return; y0 = null; try { el.releasePointerCapture(id); } catch (x) { /* ignoré */ } if (!moved && r < 0 && e.type === 'pointerup') toggle(); else apply(shown, true); };
       el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
@@ -178,5 +331,5 @@ const Rich = (() => {
   document.addEventListener('mousedown', e => { if (e.target.closest(SKIP_FOCUS)) e.preventDefault(); });
   mountBar($('#fmt-bar'), $('#fmt-pop'), 'applimemo2.fmt.rows', $('#ft-fmt'));
 
-  return { editor, read, bind, view, append, content, mountBar, mountRows };
+  return { editor, read, bind, view, append, content, mountBar, mountRows, paintLine, lineColor, tintBullets };
 })();

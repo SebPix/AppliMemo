@@ -33,7 +33,7 @@ function applyTitle(n, v, notes) {
 /** Fenêtre « Renommer » (centrale, fond flou) ; un vocal a aussi une zone « Notes ». */
 function renameDoc(n, okLabel = 'Renommer') {
   const vo = n.type === 'voice' && n.data.items.length === 1;
-  promptSheet('Renommer', { label: 'Nom', value: noteTitle(n), okLabel, center: true,
+  promptSheet('Renommer', { label: 'Nom', value: noteTitle(n), okLabel,
     extra: vo ? `<label style="display:block;margin-top:10px">Notes<textarea name="notes" rows="4" style="min-height:90px" placeholder="Texte libre ; #mot pour le classer">${esc(n.data.items[0].note || '')}</textarea></label>` : '' },
     (v, f) => { applyTitle(n, v, vo ? f.get('notes') : undefined); render(); });
 }
@@ -41,14 +41,14 @@ const noteIcon = n => TYPE_META[n.type].icon;
 const tagChips = (text, max = 6) => Core.extractTags(text).slice(0, max).map(t => `<a class="chip" href="#/tag/${encodeURIComponent(t.key)}">#${esc(t.label)}</a>`).join('');
 /** Titre en HTML : l'heure finale d'un nom automatique (« … 14:35 ») est réduite. */
 const titleHTML = t => esc(t).replace(/\s(\d{2}:\d{2})$/, ' <small class="t-hm">$1</small>');
-/** Nom par défaut : la date du jour, suivie de (2), (3)… si ce nom est déjà pris. */
-function dateName(taken) {
-  const base = dateFR(Date.now()), used = new Set(taken);
+/** Nom par défaut (la date du jour si rien n'est précisé), suivi de (2), (3)… si ce nom est déjà pris. */
+function dateName(taken, base = dateFR(Date.now())) {
+  const used = new Set(taken);
   let name = base;
   for (let i = 2; used.has(name); i++) name = `${base} (${i})`;
   return name;
 }
-const newNoteName = type => dateName(liveNotes().filter(n => n.type === type).map(n => n.title));
+const newNoteName = (type, base) => dateName(liveNotes().filter(n => n.type === type).map(n => n.title), base);
 /** Ligne d'une note dans une liste : meta = texte à droite ; under = HTML sous le titre. */
 /** Enveloppe d'une ligne de document : on peut la glisser vers la gauche pour révéler ses options (voir rowswipe.js). */
 /** Bande de 4 caractères à droite d'une ligne : flèche « ‹ » ; on y glisse vers la gauche ou on la touche pour révéler / refermer les options. */
@@ -63,18 +63,18 @@ function draftNote(type, title, binders = [], data = defaultData(type)) {
   openDraft('notes', n);
   return n;
 }
-/** Crée le document et l'ouvre directement, nommé à la date du jour (renommable en touchant son nom). */
-function createNoteFlow(type, { eph = false } = {}) {
+/** Crée le document et l'ouvre directement, nommé à la date du jour ou `name` (renommable en touchant son nom). */
+function createNoteFlow(type, { eph = false, name } = {}) {
   const here = currentBinder(), pre = presetBinder(), loose = parseRoute().id === UNFILED;
-  const n = draftNote(type, newNoteName(type), pre ? [pre] : []);
+  const n = draftNote(type, newNoteName(type, name), pre ? [pre] : []);
   if (eph) { setKeep(n, 'eph'); toast('Éphémère : supprimée dans 24 heures.'); }
   // la note s'ouvre dans le classeur d'où on l'a créée (ou dans « Non classé »), si elle y est
   nav(noteHref(n.id, loose && !n.binders ? UNFILED : (n.binders || []).includes(here) ? here : ''));
 }
-/** « Note rapide » (menu) : un mémo vierge, éphémère, prêt à écrire. */
+/** « Note rapide » (menu, ＋ Créer) : une note vierge « Now ! », éphémère, prête à écrire. */
 function quickNote() {
   window.addEventListener('hashchange', () => { const ed = $('#app .rte'); if (ed) ed.focus(); }, { once: true });   // après le rendu de la page
-  createNoteFlow('divers', { eph: true });
+  createNoteFlow('divers', { eph: true, name: 'Now !' });
 }
 /** Copie d'une note (sans sa date Google Agenda : pas de second événement sans le demander). */
 function cloneNote(src) {
@@ -112,7 +112,7 @@ VIEWS.memos = app => {
   search();
 };
 
-/* ---------- Page « Mémos » : création, mémos types, affichage par classeur, recherche, sélection ---------- */
+/* ---------- Page « Notes » : création, notes types, affichage par classeur, recherche, sélection ---------- */
 const pageSel = { divers: new Set(), voice: new Set(), vocbox: new Set() };   // notes cochées
 const pageQ = { divers: '', voice: '', vocbox: '' };
 /* Bouton « Filtre » : déroule une ligne classeur · favoris · récents · durée de conservation ('' : toutes). open : ligne déroulée. */
@@ -139,20 +139,20 @@ function bindOptFilters(app, o, notes) {
   $('#nf-keep', app).onclick = () => {
     const option = (k, icon, name) => `<button type="button" class="fopt" data-k="${k}"><span>${icon}</span><span class="grow">${name}</span><span class="meta">${notes.filter(n => !k || keepOf(n) === k).length}</span>${k === o.keep ? '<b>✓</b>' : ''}</button>`;
     openSheet(`<h3>Durée de conservation</h3><div class="btn-list">${option('', '🗂', 'Toutes')}${Core.KEEPS.map(k => option(k, KEEP[k].icon, KEEP[k].label)).join('')}</div>`, c =>
-      $$('[data-k]', c).forEach(b => (b.onclick = () => { o.keep = b.dataset.k; closeSheet(); render(); })), { center: true });
+      $$('[data-k]', c).forEach(b => (b.onclick = () => { o.keep = b.dataset.k; closeSheet(); render(); })));
   };
 }
 /** Page « Mémos » / « Mémos vocaux ». ctx : la page du classeur « Vocaux » (mêmes boutons, plus ses sous-classeurs) = { key, binder }. */
 function notesPage(app, type, ctx = null) {
   const key = ctx ? ctx.key : type, sel = pageSel[key];
-  const voice = type === 'voice', what = voice ? 'vocal' : 'mémo';
+  const voice = type === 'voice', what = voice ? 'vocal' : 'note', none = voice ? 'Aucun' : 'Aucune', ce = voice ? 'ce' : 'cette';
   const vb = ctx ? binderById(ctx.binder) : null;
   if (ctx && !vb) return nav('#/classeurs');
   if (vb) {
     setNoteTitle({ icon: binderIcon(vb), name: vb.name, sub: 'Classeur · tous les vocaux', onEdit: () => renameBinder(vb) });
     setActions([
       { icon: '🎨', label: 'Couleur et icône', fn: () => lookSheet(vb) },
-      { icon: FAN_ICON, label: 'Nouveau sous-classeur', fn: () => createBinderFlow(vb.id) },
+      { icon: FAN_ICON, label: 'Nouveau sous-dossier', fn: () => createBinderFlow(vb.id) },
     ]);
   } else setTitle(TYPE_META[type].label.toUpperCase());
   const all = (ctx ? notesUnder(ctx.binder) : liveNotes().filter(n => n.type === type)).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
@@ -166,26 +166,39 @@ function notesPage(app, type, ctx = null) {
   let notes = inside.filter(n => (!opt.keep || keepOf(n) === opt.keep) && (!opt.fav || n.fav) && (!tsel.size || [...tsel].every(k => tagKeysOf(n).includes(k))));
   if (opt.rec) notes = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, RECENT_MAX);
   [...sel].forEach(id => { if (!notes.some(n => n.id === id)) sel.delete(id); });
-  const empty = opt.fav || opt.keep || tsel.size || (opt.rec && inside.length) ? `Aucun ${what} ne correspond à ces filtres.` : shownBinder ? `Aucun ${what} dans ce classeur.` : voice ? 'Aucun vocal pour l’instant.<br>Appuie sur « Nouveau vocal » pour enregistrer.' : 'Aucun mémo pour l’instant.';
-  app.innerHTML = `<div class="new-row"><button type="button" class="btn-gold new-memo" id="dv-new">${voice ? '＋ Nouveau vocal' : '＋ Nouveau Mémo'}</button>
-      ${ctx ? '<button type="button" class="new-side" id="dv-sub" title="Nouveau sous-classeur" aria-label="Nouveau sous-classeur"><span aria-hidden="true">＋</span>Sous-classeur</button>' : ''}
-      ${voice ? '' : '<button type="button" class="new-side" id="dv-tpl"><span aria-hidden="true">📑</span>Mémo type</button>'}<button type="button" class="new-side ${opt.select ? 'on' : ''}" id="dv-select" aria-pressed="${opt.select}"><span aria-hidden="true">☑</span>Sélectionner</button>${filterToggleHTML(key)}<button type="button" class="new-side new-hash ${opt.tagRow || tsel.size ? 'on' : ''}" id="dv-tags" aria-expanded="${opt.tagRow}" aria-controls="tg-row" title="Filtrer par #"><span aria-hidden="true">#</span>${tsel.size ? tsel.size : 'Tags'}</button></div>${opt.open ? filterRowHTML(key) : ''}
+  const empty = opt.fav || opt.keep || tsel.size || (opt.rec && inside.length) ? `${none} ${what} ne correspond à ces filtres.` : shownBinder ? `${none} ${what} dans ce classeur.` : voice ? 'Aucun vocal pour l’instant.<br>Appuie sur « Nouveau vocal » pour enregistrer.' : 'Aucune note pour l’instant.';
+  const view = ctx ? binderView() : '', cols = COLS[view];
+  const vsub = ctx ? new Set(subtreeIds(ctx.binder).slice(1)) : null;
+  const boxIn = n => (n.binders || []).find(x => vsub.has(x)) || ctx.binder;   // dossier d'où on prend le fichier (glisser-déposer)
+  const entry = (n, from) => {
+    const href = ctx ? noteHref(n.id, ctx.binder) : '#/note/' + n.id;
+    const item = cols ? noteTile(n, { href, from }) : noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow', { under: binderLabels(n, from), from, ...(ctx ? { href } : {}) });
+    return `<div class="cl-li" data-id="${n.id}" ${ctx ? `data-from="${from}"` : ''}>${opt.select ? `<input type="checkbox" data-sel aria-label="Sélectionner" ${sel.has(n.id) ? 'checked' : ''}>` : ''}
+      ${item}</div>`;
+  };
+  const asTree = view === 'list' && childrenOf(ctx.binder).length;
+  const listHTML = asTree
+    ? treeHTML(ctx.binder, entry, id => notes.filter(n => (n.binders || []).includes(id))) + notes.filter(n => !(n.binders || []).some(x => vsub.has(x))).map(n => entry(n, ctx.binder)).join('')
+    : (cols ? childrenOf(ctx.binder).map(binderTile).join('') : '') + notes.map(n => entry(n, ctx ? boxIn(n) : shownBinder)).join('');
+  app.innerHTML = `<div class="new-row ${ctx ? 'wraps' : ''}"><button type="button" class="btn-gold new-memo" id="dv-new">${voice ? '＋ Nouveau vocal' : '＋ Nouvelle Note'}</button>
+      ${ctx ? '<button type="button" class="new-side" id="dv-sub" title="Nouveau sous-classeur" aria-label="Nouveau sous-dossier"><span aria-hidden="true">＋</span>Sous-dossier</button><button type="button" class="new-side" id="b-view"><span aria-hidden="true">▦</span>Affichage</button>' : ''}
+      ${voice ? '' : '<button type="button" class="new-side" id="dv-tpl"><span aria-hidden="true">📑</span>Note type</button>'}<button type="button" class="new-side ${opt.select ? 'on' : ''}" id="dv-select" aria-pressed="${opt.select}"><span aria-hidden="true">☑</span>Sélectionner</button>${filterToggleHTML(key)}<button type="button" class="new-side new-hash ${opt.tagRow || tsel.size ? 'on' : ''}" id="dv-tags" aria-expanded="${opt.tagRow}" aria-controls="tg-row" title="Filtrer par #"><span aria-hidden="true">#</span>${tsel.size ? tsel.size : 'Tags'}</button></div>${opt.open ? filterRowHTML(key) : ''}
     ${opt.tagRow ? `<div class="tg-row" id="tg-row" role="group" aria-label="Filtrer par #">${tagMap.size ? [...tagMap.values()].sort((a, b) => a.label.localeCompare(b.label, 'fr')).map(t => `<button type="button" class="tgchip ${tsel.has(t.key) ? 'on' : ''}" data-tk="${esc(t.key)}" aria-pressed="${tsel.has(t.key)}">#${esc(t.label)} <span class="meta">${t.count}</span></button>`).join('') : '<span class="meta">Aucun # pour l’instant : écris #mot dans un document.</span>'}</div>` : ''}
-    ${ctx ? `<div class="tiles">${childrenOf(ctx.binder).map(binderTile).join('')}</div>` : ''}
+    ${ctx && !view ? `<div class="tiles">${childrenOf(ctx.binder).map(binderTile).join('')}</div>` : ''}
     ${voice ? `<div class="vtrans"><a class="btn-gold vtrans-btn" href="https://pocketweb.tools/transcription" target="_blank" rel="noopener noreferrer">Audio Transcription</a>
       <span class="meta">site en ligne permettant de transcrire un audio en texte, gratuit, sans compte, traité sur ton appareil (+ traduction possible vers l’anglais)</span></div>` : ''}
-    ${searchHTML('pg-q', `Rechercher un ${what}…`, pageQ[key])}
+    ${searchHTML('pg-q', voice ? 'Rechercher un vocal…' : 'Rechercher une note…', pageQ[key])}
     ${notes.length && opt.select ? `<div class="cl-sel"><label class="cl-all"><input type="checkbox" id="pg-all" aria-label="Tout sélectionner"> <span class="meta" id="pg-cnt"></span></label>
       <div class="cl-acts"><button class="mini" data-act="file">📁 Classer</button><button class="mini" data-act="rename">✎ Renommer</button>${voice ? '' : '<button class="mini" data-act="dup">⧉ Dupliquer</button>'}<button class="mini danger" data-act="del">🗑 Supprimer</button><i class="cl-sep" aria-hidden="true"></i><button class="mini" data-act="prot">🔐 Protéger</button><button class="mini" data-act="keep">⏱ Durée</button><button class="mini" data-act="cal">📆 Agenda</button><button class="mini" data-act="tag">#️⃣ Raccourcis</button><button class="mini" data-act="share">📤 Partager</button><button class="mini" data-act="dl">⬇️ Télécharger</button></div></div>` : ''}
-    <div id="pg-list">${notes.length ? notes.map(n => `<div class="cl-li" data-id="${n.id}">${opt.select ? `<input type="checkbox" data-sel aria-label="Sélectionner" ${sel.has(n.id) ? 'checked' : ''}>` : ''}
-      ${noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow', { under: binderLabels(n, ctx ? ctx.binder : shownBinder), from: ctx ? ctx.binder : shownBinder, ...(ctx ? { href: noteHref(n.id, ctx.binder) } : {}) })}</div>`).join('')
-      : `<p class="empty">${empty}</p>`}</div>`;
+    <div id="pg-list" class="${cols ? 'tiles cols-' + cols : asTree ? 'tree-list' : ''}">${listHTML}</div>${notes.length ? '' : `<p class="empty">${empty}</p>`}`;
+  if (ctx) { bindTree(app); $('#b-view', app).onclick = binderViewSheet; }
   const visible = () => {
     const words = norm(pageQ[key]).split(/\s+/).filter(Boolean);
     return notes.filter(n => words.every(w => norm(noteTitle(n) + ' ' + noteText(n)).includes(w)));
   };
   const sync = () => {
     const vis = visible(), ids = new Set(vis.map(n => n.id));
+    $('#pg-list', app).classList.toggle('searching', !!norm(pageQ[key]).trim());
     $$('#pg-list .cl-li', app).forEach(el => { el.hidden = !ids.has(el.dataset.id); const cb = $('[data-sel]', el); if (cb) cb.checked = sel.has(el.dataset.id); });
     const picked = vis.filter(n => sel.has(n.id)), box = $('#pg-all', app);
     if (!box) return;
@@ -250,14 +263,9 @@ VIEWS.note = (app, r) => {
   const seen = r.binder && binderById(r.binder) ? new Set(subtreeIds(r.binder)) : null;
   const bs = bindersOf(n).sort((a, b) => (seen ? seen.has(b.id) - seen.has(a.id) : 0));
   app.innerHTML = `${expiryHTML}<div id="n-body"></div>`;
-  // arborescence, sous la bande : une ligne par classeur contenant la note
-  $('#crumbs').innerHTML = bs.map(b => `<div class="crumb" style="${colorVars(binderColor(b))}"><a href="#/classeurs">${FAN_ICON} Classeurs</a>${lineage(b)
-    .map(x => `<i aria-hidden="true">›</i><a href="#/classeur/${x.id}">${binderIcon(x)} ${esc(x.name)}</a>`).join('')}<i aria-hidden="true">›</i><strong aria-current="page">${noteIcon(n)} ${esc(noteTitle(n))}</strong></div>`).join('');
-  // classement : dans la bande sous la barre du haut, à droite de « Mise en forme » et « Ajouts »
-  $('#class-slot').innerHTML = `<button type="button" class="bname bname-edit" id="n-file" aria-label="${bs.length ? 'Modifier les classeurs' : 'Non classée : classer'}" title="${bs.length ? 'Modifier les classeurs' : 'Classer'}">${
-    bs.length ? '<span>✎</span><span class="cs-long">Classer</span>' : '<span class="cs-long"><i class="cs-ic">📄 </i>Non classée ·</span><span>Classer</span>'}</button>`;
+  // onglet « Affichage » de la bande sous la barre du haut : classement et arborescence
   const file = () => fileSheet([n], render);
-  $('#n-file').onclick = file;
+  setViewBar({ filed: bs.length, onFile: file, onTree: () => treePop(n) });
   $('#view-title').classList.toggle('eph', eph);   // nom en rouge
   // #raccourcis de la note : dans la bande, à droite du classement
   const refreshTags = () => {   // différé pendant la saisie : la page a pu changer entre-temps
@@ -268,9 +276,17 @@ VIEWS.note = (app, r) => {
   refreshTags();
   const rename = () => renameDoc(n, 'OK');
   // un document éphémère ne peut pas être favori : le sablier prend la place de l'étoile, suivi du temps restant (le toucher : conservation)
-  const fav = eph ? `${ephGlass}<button type="button" class="eph-msg" id="n-keep" title="Conservation"><span>Éphémère </span><span>${hoursLeft(n).replace('moins d’', '<').replace(' h', 'h')}</span></button>` : `<button type="button" id="n-fav" class="title-fav" aria-label="Favori">${favStar(n.fav)}</button>`;
+  const fav = eph ? `${ephGlass}<button type="button" class="eph-msg" id="n-keep" title="Conservation"><span>Éphémère </span><span class="eph-left">${hoursShort(n)}</span></button><button type="button" class="eph-add" id="n-eph-add" title="Ajouter 24 heures">+24h</button>` : `<button type="button" id="n-fav" class="title-fav" aria-label="Favori">${favStar(n.fav)}</button>`;
   setNoteTitle({ icon: noteIcon(n), name: noteTitle(n), sub: n.title ? TYPE_META[n.type].one : '', onEdit: rename, extra: lockBadge(n) + fav });
   const keepBtn = $('#n-keep'); if (keepBtn) keepBtn.onclick = () => keepSheet(n, render);   // dans le titre (éphémère) ou dans la page (date)
+  const plus = $('#n-eph-add');
+  if (plus) plus.onclick = e => {
+    e.stopPropagation();
+    addDay(n);
+    const y = window.scrollY, by = document.body.scrollTop;
+    render(); document.body.scrollTop = by; if (y) window.scrollTo(0, y);
+    toast(`+24 h : supprimée dans ${hoursLeft(n)}.`);
+  };
   const star = $('#n-fav');
   if (star) star.onclick = e => { e.stopPropagation(); n.fav = !n.fav; touch(n); save(); star.innerHTML = favStar(n.fav); };
   // boutons de la page (lucarne : clic sur le titre)
@@ -283,7 +299,7 @@ VIEWS.note = (app, r) => {
     { icon: '📁', label: 'Classeurs', fn: file },
     { icon: n.cal ? '📆✓' : '📆', label: 'Google Agenda', fn: filled(() => Gcal.noteSheet(n, render)) },
     ...(!secured ? [{ icon: '📄', label: 'PDF', fn: filled(() => printKeys(['n:' + n.id])) }] : []),
-    ...(n.type === 'divers' && !secured ? [{ icon: '⭐', label: 'Définir comme mémo type', fn: filled(() => defineTemplate(n)) }] : []),
+    ...(n.type === 'divers' && !secured ? [{ icon: '⭐', label: 'Définir comme note type', fn: filled(() => defineTemplate(n)) }] : []),
     { icon: '⧉', label: 'Dupliquer', fn: filled(() => { const c = cloneNote(n); save(); toast('Note dupliquée.'); nav(noteHref(c.id, r.binder)); }) },
     secured ? { icon: '🔐', label: 'Protection', fn: () => protectionSheet(n) } : { icon: '🔐', label: 'Protéger par mot de passe', fn: filled(() => protectNote(n)) },
     { icon: '🗑', label: 'Supprimer', fn: delNote, cls: 'danger' },

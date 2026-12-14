@@ -25,7 +25,7 @@ function rowMenu(id) {
   const f = RSW_FULL(n), list = [f.name, f.file, f.dl, f.share, ...(n.type === 'voice' ? [] : [f.dup]), f.tag, f.keep, f.cal, f.prot, f.del];
   openSheet(`<h3>${noteIcon(n)} ${esc(noteTitle(n))}</h3><div class="btn-list">${list.map(([a, ic, label]) =>
     `<button type="button" class="keepopt" data-a="${a}" ${a === 'del' ? 'style="color:var(--red)"' : ''}><span class="ko-ic">${ic}</span><span class="grow"><strong>${label}</strong></span></button>`).join('')}</div>`, c =>
-    $$('[data-a]', c).forEach(b => (b.onclick = () => { closeSheet(); rowAction(b.dataset.a, id); })), { center: true });
+    $$('[data-a]', c).forEach(b => (b.onclick = () => { closeSheet(); rowAction(b.dataset.a, id); })));
 }
 function rowAction(a, id) {
   const n = noteById(id); if (!n) return;
@@ -94,9 +94,11 @@ function rowAction(a, id) {
   }, true);
   document.addEventListener('pointermove', e => {
     if (!g || e.pointerId !== g.id) return;
+    if (document.body.classList.contains('dnd')) { clearTimeout(lpT); g = null; return; }   // l'élément est en train d'être déposé ailleurs (glisser.js)
     const dx = e.clientX - g.x, dy = e.clientY - g.y;
     if (Math.hypot(dx, dy) > 8) clearTimeout(lpT);
     if (!g.mode) {
+      if (g.r.classList.contains('noswipe')) { if (Math.hypot(dx, dy) > 8) g = null; return; }   // tuile : appui long seulement
       if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g = null; return; }   // défilement vertical : on laisse faire
       if (Math.abs(dx) < 8 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
       if (dx > 0 && !g.base) { g = null; return; }   // vers la droite sur une ligne fermée : rien

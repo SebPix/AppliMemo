@@ -18,6 +18,7 @@ function hoursLeft(n) {
   return h <= 1 ? 'moins d’1 h' : `${h} h`;
 }
 const isEph = n => keepOf(n) === 'eph';
+const hoursShort = n => hoursLeft(n).replace('moins d’', '<').replace(' h', 'h');
 /** Sablier clignotant : repère d'un document éphémère (son nom est en rouge, voir styles.css « .eph »). */
 const ephGlass = '<span class="eph-glass" role="img" aria-label="Éphémère" title="Éphémère">⏳</span>';
 /** Résumé court ('' pour une note sans limite). */
@@ -32,6 +33,12 @@ function setKeep(n, k, until) {
   else { n.keep = k; n.until = k === 'eph' ? Date.now() + Core.EPH_MS : until; }
   if (k === 'eph') n.fav = false;   // un document éphémère ne peut pas être favori
   touch(n); save();
+}
+
+/** Bouton « +24h » d'un document éphémère : sa suppression est repoussée d'un jour. */
+function addDay(n) {
+  if (!isEph(n)) return;
+  n.until += Core.EPH_MS; touch(n); save();
 }
 
 /** Fenêtre de choix de la durée ; after() est appelé une fois le choix fait. */

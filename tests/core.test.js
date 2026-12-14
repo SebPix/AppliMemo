@@ -194,4 +194,10 @@ test('double vérification : gardée sur le coffre « perso » seulement, et jam
   assert.strictEqual(c('k1', good).mfa, undefined);
 });
 
+test('puces colorées et numéro de départ : attributs gardés, valeurs contrôlées', () => {
+  const h = '<ol start="5"><li data-col="2">a</li></ol><div data-ck="0" data-col="1" style="color:#d32f2f;--pc:red">b</div>';
+  assert.strictEqual(Core.cleanHtml(h), '<ol start="5"><li data-col="2">a</li></ol><div data-ck="0" data-col="1" style="color:#d32f2f">b</div>');
+  assert.strictEqual(Core.cleanHtml('<ol start="x&quot;"><li data-col="9">a</li></ol>'), '<ol><li>a</li></ol>');
+});
+
 console.log(`\n${n} tests réussis.`);

@@ -53,6 +53,17 @@ const row = (e, snip, inBinder) => {
     ? `<label class="lrow item ${e.cls} ${eph} s-memos" style="${colorVars(color)}"><input type="checkbox" data-sel="${e.key}" ${libSel.has(e.key) ? 'checked' : ''}> ${inner}</label>`
     : rowWrap(e.note, `<a class="lrow item ${e.cls} ${eph} s-memos" style="${colorVars(color)}" href="${e.href}">${inner}${rowHandle}</a>`);
 };
+/** Des fichiers : en lignes (par défaut) ou en tuiles (2, 3 ou 4 par ligne). */
+function entries(list, snip = () => '', inBinder) {
+  const cols = COLS[libView()];
+  if (!cols || !list.length) return list.map(e => row(e, snip(e), inBinder)).join('');
+  return `<div class="tiles cols-${cols}">${list.map(e => {
+    const color = docColor(e.note, inBinder);
+    return libSelect
+      ? `<label class="gtile ${e.cls} ${color ? 'bcol' : ''} ${isEph(e.note) ? 'eph' : ''}" style="${colorVars(color)}"><input type="checkbox" data-sel="${e.key}" ${libSel.has(e.key) ? 'checked' : ''}>${gtileInner(e.note)}</label>`
+      : noteTile(e.note, { href: e.href, from: inBinder });
+  }).join('')}</div>`;
+}
 const section = (k, icon, title, count, body, keys, cls = '', style = '') => `<details data-k="${k}" ${libOpen.has(k) ? 'open' : ''} class="tree ${cls}" style="${style}">
   <summary><span>${icon} ${esc(title)}</span><span class="meta">${count}</span>${libSelect && keys && keys.length ? `<button class="mini" data-all="${esc(keys.join(','))}">tout</button>` : ''}</summary>${body}</details>`;
 
@@ -67,7 +78,7 @@ function drawLibrary() {
     res.forEach(e => { if (!groups.has(e.kind)) groups.set(e.kind, []); groups.get(e.kind).push(e); });
     body.innerHTML = `${sugg.length ? `<div class="tags">${sugg.map(t => `<button class="chip" data-tag="${esc(t.label)}">#${esc(t.label)} <span class="meta">${t.count}</span></button>`).join('')}</div>` : ''}
       <div class="meta" style="margin:6px 4px">${res.length} résultat${res.length > 1 ? 's' : ''}</div>
-      ${[...groups].map(([k, list]) => `<div class="h2">${esc(k)}</div>${list.map(e => row(e, snippet(e, words, tagKeys))).join('')}`).join('')}`;
+      ${[...groups].map(([k, list]) => `<div class="h2">${esc(k)}</div>${entries(list, e => snippet(e, words, tagKeys))}`).join('')}`;
     $$('[data-tag]', body).forEach(b => (b.onclick = () => {
       const parts = libQuery.trim().split(/\s+/); parts[parts.length - 1] = '#' + b.dataset.tag; libQuery = parts.join(' ') + ' ';
       const i = $('#lib-q'); i.value = libQuery; i.focus(); drawLibrary();
@@ -77,17 +88,17 @@ function drawLibrary() {
     // un classeur : ses sous-classeurs puis ses notes ; le compteur et « tout » portent sur l'ensemble
     const folder = b => {
       const ids = new Set(subtreeIds(b.id)), all = E.filter(e => e.binders.some(id => ids.has(id)));
-      const inside = childrenOf(b.id).map(folder).join('') + E.filter(e => e.binders.includes(b.id)).map(e => row(e, '', b.id)).join('');
+      const inside = childrenOf(b.id).map(folder).join('') + entries(E.filter(e => e.binders.includes(b.id)), undefined, b.id);
       return section('binder:' + b.id, binderIcon(b), b.name, all.length, inside || '<p class="empty small">Vide.</p>', all.map(e => e.key), b.color ? 'colored' : '', colorVars(b.color));
     };
     const loose = E.filter(e => !e.binders.length);
-    const unfiled = section('binder:' + UNFILED, '📄', 'Non classé', loose.length, loose.map(e => row(e, '', UNFILED)).join('') || '<p class="empty small">Vide.</p>', loose.map(e => e.key));
+    const unfiled = section('binder:' + UNFILED, '📄', 'Non classé', loose.length, entries(loose, undefined, UNFILED) || '<p class="empty small">Vide.</p>', loose.map(e => e.key));
     body.innerHTML = [
       section('binders', FAN_ICON, 'Classeurs', binders.length, childrenOf('').map(folder).join('') + unfiled, null, 's-classeurs'),
       coffresSection(E),
       section('memos', '🧾', 'Par type', E.length, MEMO_CATS.filter(t => t !== 'password').map(t => {
         const l = E.filter(e => inCat(e.note, t));
-        return section('type:' + t, TYPE_META[t].icon, TYPE_META[t].label, l.length, l.length ? l.map(e => row(e)).join('') : '<p class="empty small">Vide.</p>', l.map(e => e.key));
+        return section('type:' + t, TYPE_META[t].icon, TYPE_META[t].label, l.length, l.length ? entries(l) : '<p class="empty small">Vide.</p>', l.map(e => e.key));
       }).join(''), E.map(e => e.key), 's-memos'),
       section('themes', '#', 'Thèmes', tags.length, tags.length ? `<div class="tags" style="padding:6px 10px">${tags.map(t =>
         `<a class="chip" href="#/tag/${encodeURIComponent(t.key)}">#${esc(t.label)} <span class="meta">${t.count}</span></a>`).join('')}</div>`
@@ -107,10 +118,10 @@ function drawLibrary() {
 /** Rubrique « Coffres-forts » de la Bibliothèque : les documents protégés (seuls ou par coffre) et l'accès à « Mes mots de passe ». */
 function coffresSection(E) {
   const docs = E.filter(e => e.note.lock);
-  const folder = c => { const mine = docs.filter(e => coffreOf(e.note) === c); return section('coffre:' + c.id, '🔒', c.name, mine.length, mine.map(e => row(e)).join('') || '<p class="empty small">Vide.</p>', mine.map(e => e.key)); };
+  const folder = c => { const mine = docs.filter(e => coffreOf(e.note) === c); return section('coffre:' + c.id, '🔒', c.name, mine.length, entries(mine) || '<p class="empty small">Vide.</p>', mine.map(e => e.key)); };
   const alone = docs.filter(e => !coffreOf(e.note));
   const perso = libSelect ? '' : '<a class="lrow item" href="#/mdp"><span>🔑</span><span class="grow"><strong>Mes mots de passe</strong></span><span class="meta">›</span></a>';
-  return section('coffres', '🔐', 'Coffres-forts', docs.length, perso + alone.map(e => row(e)).join('') + coffres().map(folder).join(''), docs.map(e => e.key));
+  return section('coffres', '🔐', 'Coffres-forts', docs.length, perso + entries(alone) + coffres().map(folder).join(''), docs.map(e => e.key));
 }
 function drawSelBar() {
   const bar = $('#sel-bar'); if (!bar) return;
@@ -224,6 +235,9 @@ function libraryOverview(app) {
 
 VIEWS.biblio = app => {
   if (libOverview) return libraryOverview(app);
+  $('#view-title').innerHTML = 'BIBLIOTHÈQUE<span class="vt-tgl"><button type="button" data-vt="view">▦ Affichage</button></span>';   // toucher le titre ramène toujours au Menu
+  $('#view-title [data-vt]').onclick = e => { e.stopPropagation(); libViewSheet(); };
+  $('.top-row').classList.add('has-tgl');
   app.innerHTML = `<div class="row" style="margin-bottom:10px"><input type="search" id="lib-q" class="grow" placeholder="Rechercher… (#thème, mot)" value="${esc(libQuery)}" autocomplete="off">
       <button id="lib-sel" class="${libSelect ? 'btn-gold' : ''}">${libSelect ? 'Annuler' : 'Sélection'}</button></div>
     <div id="lib-body"></div>

@@ -162,6 +162,7 @@ function printKeys(keys) {
     .filter(n => (n.lock ? (skipped++, false) : true)).sort((a, b) => Core.TYPES.indexOf(a.type) - Core.TYPES.indexOf(b.type) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
   if (!notes.length) return toast(skipped ? 'Les documents protégés ne s’exportent pas en PDF.' : 'Rien à exporter.');
   $('#print-root').innerHTML = notes.map(printNote).join('');
+  Rich.tintBullets($('#print-root'));
   if (skipped) toast('Documents protégés exclus du PDF.');
   setTimeout(() => window.print(), 150);
 }

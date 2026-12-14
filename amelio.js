@@ -74,7 +74,8 @@ function ameliEl() {
 /** Titre lisible de la page courante (affiché en tête de la fenêtre). */
 function ameliPageLabel() {
   if (amKey() === '#/menu' || amKey() === '#/') return 'Accueil';
-  const t = ($('#view-title') && $('#view-title').innerText || '').replace(/✏️/g, '').replace(/\s+/g, ' ').trim();
+  const h = $('#view-title').cloneNode(true); $$('.vt-tgl', h).forEach(x => x.remove());
+  const t = (h.textContent || '').replace(/✏️/g, '').replace(/\s+/g, ' ').trim();
   return t || amKey();
 }
 const AM_ROOTS = { mdp: 'Mes mots de passe', menu: 'Accueil', classeurs: 'Classeurs', memos: 'Mémos', biblio: 'Bibliothèque', reglages: 'Préférences' };
@@ -86,7 +87,7 @@ function amDescribe(key) {
   const safe = f => { try { return f(); } catch (e) { return ''; } };
   if (r === 'menu') return { label: 'Accueil', rank: 0 };
   if (r === 'memos' && p[1] === 'type') return { label: '📝 Mémos · ' + (safe(() => TYPE_META[p[2]].label) || p[2] || ''), rank: 2 };
-  if (r === 'memos' && p[1] === 'modele') return { label: '📑 Mémo type', rank: 3 };
+  if (r === 'memos' && p[1] === 'modele') return { label: '📑 Note type', rank: 3 };
   if (r === 'classeur') return { label: (p[1] === TAGBOX ? '#️⃣' : p[1] === VOCBOX ? '🎙️' : safe(() => iconText(binderById(p[1]))) || '📁') + ' ' + (p[1] === UNFILED ? 'Non classé' : p[1] === TAGBOX ? 'Classeur de #' : p[1] === VOCBOX ? 'Vocaux' : safe(() => binderPath(binderById(p[1]))) || 'Classeur supprimé'), rank: 1 };
   if (r === 'note') { const n = safe(() => noteById(p[1])); return { label: n ? TYPE_META[n.type].icon + ' ' + noteTitle(n) : '📝 Mémo supprimé', rank: 4 }; }
   if (r === 'tag') return { label: '# ' + (p[1] || ''), rank: 6 };

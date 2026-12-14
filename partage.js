@@ -37,7 +37,7 @@ function tagsSheet(notes, after) {
       if (!labels.length) return toast('Choisis ou écris au moins un #.');
       applyTags(ok, labels); closeSheet(); toast(`${labels.map(l => '#' + l).join(' ')} ajouté${labels.length > 1 ? 's' : ''} ✓`); after && after();
     };
-  }, { center: true });
+  });
 }
 
 /* ---------- Image JPG (texte dessiné à la main) ---------- */
@@ -95,7 +95,7 @@ async function shareFile(file, title) {
 }
 const isLockedNote = n => { if (n.lock) { toast('Document protégé : ouvre-le d’abord (il ne s’exporte pas en clair).'); return true; } return false; };
 const choiceSheet = (title, opts) => openSheet(`<h3>${title}</h3><div class="btn-list">${opts.map((o, i) => `<button type="button" class="keepopt" data-i="${i}"><span class="ko-ic">${o[0]}</span><span class="grow"><strong>${o[1]}</strong><br><span class="meta">${o[2]}</span></span></button>`).join('')}</div>`, c =>
-  $$('[data-i]', c).forEach(b => (b.onclick = () => { closeSheet(); opts[+b.dataset.i][3](); })), { center: true });
+  $$('[data-i]', c).forEach(b => (b.onclick = () => { closeSheet(); opts[+b.dataset.i][3](); })));
 
 async function shareNote(n) {
   if (n.type === 'voice') {
