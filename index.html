@@ -17,6 +17,12 @@
 </head>
 
 <body>
+  <!-- dégradés des icônes « Note rapide » et « Accès rapide » (app.js), définis une seule fois ; surtout pas en display:none, ils ne s'afficheraient plus -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <linearGradient id="quick-grad" gradientUnits="userSpaceOnUse" x1="1" y1="0" x2="30" y2="0"><stop offset="0" stop-color="#e5484d"/><stop offset=".2" stop-color="#f5822a"/><stop offset=".4" stop-color="#f7c600"/><stop offset=".6" stop-color="#2fa862"/><stop offset=".8" stop-color="#3d7edb"/><stop offset="1" stop-color="#8e5bc4"/></linearGradient>
+    <linearGradient id="star-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e5484d"/><stop offset=".2" stop-color="#f5822a"/><stop offset=".4" stop-color="#f7c600"/><stop offset=".6" stop-color="#2fa862"/><stop offset=".8" stop-color="#3d7edb"/><stop offset="1" stop-color="#8e5bc4"/></linearGradient>
+  </svg>
+
   <header class="topbar">
     <div class="top-row">
       <button id="top-back" class="top-back" type="button" aria-label="Page précédente" hidden>

@@ -134,7 +134,7 @@ body[data-sub] .top-row h1 { top: calc(50% - 7px); }
 .tabbar button > * { pointer-events: none; }
 /* icônes dessinées (voir app.js) : elles suivent la taille du texte, comme les émojis */
 .ico-fan { display: inline-block; width: 1.4em; height: .95em; vertical-align: -.12em; overflow: visible; }
-.ico-quick { display: inline-block; width: 1.2em; height: 1em; vertical-align: -.14em; }
+.ico-quick { display: inline-block; width: 1.45em; height: .94em; vertical-align: -.1em; }
 .ico-memo { display: inline-block; width: 1.1em; height: 1.3em; vertical-align: -.22em; }
 .top-ico .ico-memo rect { stroke: #fff; stroke-width: .7; }
 .ico-lib { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -.2em; overflow: visible; }
@@ -151,7 +151,7 @@ body[data-sub] .top-row h1 { top: calc(50% - 7px); }
 .tabbar button[data-view=biblio][data-pg=quick] { --tc: #fff; --tl: #b3b3b3; }
 :root[data-theme] .tabbar button[data-view] { background: var(--tc); color: #4a4a4a; }
 :root[data-theme] .tabbar button[data-view].on { color: #1a1a1a; font-weight: 700; box-shadow: inset 0 4px 0 var(--tl); }
-.rb-star { font-weight: 400; background: linear-gradient(90deg, #e74c3c, #f39c12, #f1c40f, #2ecc71, #3498db, #9b59b6); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.ico-star { display: inline-block; width: 1.2em; height: 1.16em; vertical-align: -.17em; overflow: visible; }
 
 /* ===== 5. Éléments communs ===== */
 .row { display: flex; gap: 8px; align-items: center; }
