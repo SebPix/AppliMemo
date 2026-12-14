@@ -248,13 +248,18 @@ body.on-menu .top-row h1 { white-space: normal; line-height: 16px; font-size: 13
 :root[data-theme] .qa-row:active { background: rgba(127,127,127,.15); }
 
 /* ===== Calendrier ===== */
+.top-ico .ico-cal { display: block; width: 30px; height: 30px; }
+/* barre du haut : la période affichée, sur deux lignes si elle est longue */
+body.on-cal .top-row h1 { white-space: normal; line-height: 17px; max-height: 34px; font-size: 14px; letter-spacing: .02em; }
+body.on-cal .top-row h1::first-letter { text-transform: uppercase; }
+.sheet-card .cal-opt { position: relative; padding-inline: 44px; }
+.cal-opt .ico-cal { position: absolute; left: 12px; top: 50%; width: 22px; height: 22px; transform: translateY(-50%); }
 .menu-small .ico-cal { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -.1em; }
 .cal-bar { display: flex; flex-wrap: wrap; gap: 4px; max-width: 720px; margin: 0 auto; padding: 0 8px 8px; }
 :root[data-theme] .cal-bar button { min-height: 40px; padding: 4px 10px; background: rgba(255,255,255,.25); color: #fff; }
 :root[data-theme] .cal-bar .cal-mode { flex: 1 1 120px; min-width: 0; padding-inline: 6px; text-align: left; line-height: 1.2; }
-.cal-mode strong, .cal-mode span { display: block; }
+.cal-mode strong { display: block; }
 .cal-mode strong { font-size: 12px; }
-.cal-mode span { font-size: 11.5px; opacity: .92; }
 .cal-steps { flex: none; display: flex; gap: 4px; margin-left: auto; }
 :root[data-theme] .cal-bar .cal-refresh { flex: none; width: 36px; padding: 0; font-size: 18px; font-weight: 600; }
 :root[data-theme] .cal-bar .cal-today { flex: none; padding-inline: 5px; font-size: 12px; font-weight: 700; }
@@ -710,6 +715,8 @@ body[data-sect=classeurs] { --sbar: #3d7edb; --sbg: #d9e7fc; }
 body[data-sect=memos] { --sbar: #e39f17; --sbg: #fadb9d; }
 body[data-sect=lib] { --sbar: #9278b0; --sbg: #d2c3e3; }
 body[data-sect=quick] { --sbar: #b3b3b3; --sbg: #fff; }
+body[data-sect=cal] { --sbar: #e8716d; --sbg: #fce3e1; }
+:root[data-theme] body[data-sect=cal] :is(.sheet-card .btn-gold, .sheet-card .cal-grid button.on, .sheet-card .cal-months button.on, #cal-list .btn-gold) { background: var(--sbar); color: #fff; }
 body[data-sect].binder-colored { --sbar: var(--bc); --sbg: var(--bc-bg); }
 /* documents d'un classeur coloré : leur ligne dans les listes, et le contenu de leur page, prennent sa couleur */
 .lrow.lrow.bcol, details.tree details.tree > .lrow.bcol, .pick.pick.bcol { background: linear-gradient(var(--tint), var(--tint)), var(--card); box-shadow: inset 0 0 0 1.5px var(--bc), 0 1px 3px rgba(0,0,0,.08); }

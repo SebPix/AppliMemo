@@ -320,10 +320,11 @@ VIEWS.menu = app => {
 
 /* Couleurs par rubrique : barre du haut (--sbar) et fond de page (--sbg), voir styles.css « body[data-sect] ».
  * MENU et Préférences gardent le jaune d'origine. */
-const SECT_BAR = { classeurs: '#3d7edb', memos: '#e39f17', lib: '#9278b0', quick: '#b3b3b3' };
+const SECT_BAR = { classeurs: '#3d7edb', memos: '#e39f17', lib: '#9278b0', quick: '#b3b3b3', cal: '#e8716d' };
 function sectionOf(r) {
   if (r.name === 'biblio') return libOverview ? 'quick' : 'lib';   // Accès rapide = page 2/2 de la Bibliothèque
   if (r.name === 'tag') return 'lib';
+  if (r.name === 'calendrier') return 'cal';
   if (r.name === 'classeurs' || r.name === 'classeur') return 'classeurs';
   return TAB_OF[r.name] === 'memos' ? 'memos' : '';
 }
@@ -359,6 +360,7 @@ function render() {
   applySection(sectionOf(r), color);
   document.body.classList.toggle('doc-colored', !!n && !!color);   // document d'un classeur coloré : son contenu l'est aussi
   document.body.classList.toggle('on-menu', r.name === 'menu');
+  document.body.classList.toggle('on-cal', r.name === 'calendrier');
   { const fr = $('#filter-rows'); fr.hidden = true; fr.innerHTML = ''; }   // lignes de filtres : propres à la liste complète d'Accès rapide
   { const cb = $('#cal-bar'); cb.hidden = true; cb.innerHTML = ''; }   // choix de la période : propre au Calendrier
   libChrome();
@@ -366,9 +368,9 @@ function render() {
   { // à gauche de la barre du haut : flèches « page précédente » + icône de la rubrique
     // rubrique Mémos : l'icône du type consulté (Adresses mail, Anniversaires…), celle des Mémos ailleurs
     const memoIco = r.name === 'type' && TYPE_META[r.type] ? TYPE_META[r.type].icon : r.name === 'mdp' ? TYPE_META.password.icon : n ? TYPE_META[n.type].icon : r.name === 'memos' ? MEMO_ICON : '📝';
-    const ico = { classeurs: FAN_ICON, memos: memoIco, biblio: libOverview ? STAR_ICON : LIB_ICON }[tab] || '';
+    const ico = r.name === 'calendrier' ? CAL_ICON : { classeurs: FAN_ICON, memos: memoIco, biblio: libOverview ? STAR_ICON : LIB_ICON }[tab] || '';
     const ti = $('#top-ico'); ti.innerHTML = ico; ti.hidden = !ico;
-    const up = !!parentHash(r);
+    const up = !!parentHash(r) && r.name !== 'calendrier';   // Calendrier : son icône seule ramène au Menu
     $('#top-arrow').hidden = !up;
     $('#top-back').hidden = !ico && !up;
   }

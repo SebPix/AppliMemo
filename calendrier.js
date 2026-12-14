@@ -11,6 +11,7 @@ const CAL_MOVED = { today: 'Jour', week: 'Semaine', next7: '7 jours', month: 'Mo
 /* les onze couleurs d'évènement de Google Agenda : [colorId, nom, teinte] */
 const CAL_COLORS = [['11', 'Tomate', '#d50000'], ['4', 'Flamant', '#e67c73'], ['6', 'Mandarine', '#f4511e'], ['5', 'Banane', '#f6bf26'], ['2', 'Sauge', '#33b679'],
   ['10', 'Basilic', '#0b8043'], ['7', 'Paon', '#039be5'], ['9', 'Myrtille', '#3f51b5'], ['1', 'Lavande', '#7986cb'], ['3', 'Raisin', '#8e24aa'], ['8', 'Graphite', '#616161']];
+const CAL_PICKS = ['date', 'period', 'weekOf', 'monthOf'];   // choix qui ouvrent un petit calendrier (icône devant eux)
 let calSel = { mode: 'today' };   // période demandée (date, month, a, b selon le mode ; step : défilement)
 let calData = null;               // { key, events, more, at } : ce qui a été lu chez Google
 let calFail = null;               // { key, msg } : dernière lecture en échec (pas de nouvel essai sans « Actualiser »)
@@ -120,7 +121,9 @@ function calListHTML(range, key) {
 function calPaint() {
   const list = $('#cal-list'); if (!list) return;   // une autre page est affichée
   const range = calRange(), key = calKey(range), label = (calSel.step && CAL_MOVED[calSel.mode]) || CAL_MODES.find(m => m[0] === calSel.mode)[1];
-  $('#cal-bar').innerHTML = `<button type="button" class="cal-mode" aria-label="Choisir la période"><strong>${label} ▾</strong><span>${esc(calRangeText(range))}</span></button>
+  const when = calRangeText(range), title = $('#view-title');
+  title.textContent = when; title.setAttribute('aria-label', `${when} : retour au menu`);
+  $('#cal-bar').innerHTML = `<button type="button" class="cal-mode" aria-label="Choisir la période"><strong>${label}&nbsp;▾</strong></button>
     <div class="cal-steps"><button type="button" class="cal-arrow" data-step="-1" aria-label="Période précédente" title="Période précédente">‹</button><button type="button" class="cal-today">Aujourd’hui</button><button type="button" class="cal-arrow" data-step="1" aria-label="Période suivante" title="Période suivante">›</button></div>
     <button type="button" class="cal-refresh" aria-label="Actualiser" title="Actualiser" ${calBusy === key ? 'disabled' : ''}>⟳</button>`;
   list.innerHTML = calListHTML(range, key);
@@ -232,7 +235,7 @@ VIEW_EXTRA.calendrier = { label: '⏹ Stopper les évènements clignotants', fn:
 /* ---------- Choix de la période ---------- */
 function calPick(sel) { calSel = sel; closeSheet(); calData = null; calFail = null; calShow(); }
 function calModeSheet() {
-  openSheet(`<h3>Afficher</h3><div class="btn-list">${CAL_MODES.map(([m, label]) => `<button type="button" data-m="${m}" class="${m === calSel.mode ? 'btn-gold' : ''}">${label}</button>`).join('')}</div>`, c => {
+  openSheet(`<h3>Afficher</h3><div class="btn-list">${CAL_MODES.map(([m, label]) => `<button type="button" data-m="${m}" class="cal-opt ${m === calSel.mode ? 'btn-gold' : ''}">${CAL_PICKS.includes(m) ? CAL_ICON : ''}${label}</button>`).join('')}</div>`, c => {
     $$('[data-m]', c).forEach(b => (b.onclick = () => {
       const m = b.dataset.m;
       if (m === 'date' || m === 'weekOf' || m === 'period') return calDayPicker(m);
