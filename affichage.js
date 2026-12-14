@@ -103,7 +103,7 @@ function viewButton(r) {
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, cancel));
   b.addEventListener('touchend', e => { if (long && e.cancelable) e.preventDefault(); });   // le doigt qui se lève ne doit pas refermer la fenêtre
   b.addEventListener('contextmenu', e => e.preventDefault());
-  b.addEventListener('click', () => { if (!long) nextView(b.dataset.key); long = false; });
+  b.addEventListener('click', () => { if (!long && $('#sheet').hidden) nextView(b.dataset.key); long = false; });
 })();
 
 /** Des documents : en lignes (rows) ou en tuiles, selon la vue. */

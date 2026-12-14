@@ -86,7 +86,7 @@ function amDescribe(key) {
   const p = key.replace(/^#\/?/, '').split('/').filter(Boolean), r = p[0] || 'menu';
   const safe = f => { try { return f(); } catch (e) { return ''; } };
   if (r === 'menu') return { label: 'Accueil', rank: 0 };
-  if (r === 'memos' && p[1] === 'type') return { label: '📝 Mémos · ' + (safe(() => TYPE_META[p[2]].label) || p[2] || ''), rank: 2 };
+  if (r === 'memos' && p[1] === 'type') return { label: 'Mémos · ' + (safe(() => TYPE_META[p[2]].label) || p[2] || ''), rank: 2 };
   if (r === 'memos' && p[1] === 'modele') return { label: '📑 Note type', rank: 3 };
   if (r === 'classeur') return { label: (p[1] === TAGBOX ? '#️⃣' : p[1] === VOCBOX ? '🎙️' : safe(() => iconText(binderById(p[1]))) || '📁') + ' ' + (p[1] === UNFILED ? 'Non classé' : p[1] === TAGBOX ? 'Classeur de #' : p[1] === VOCBOX ? 'Vocaux' : safe(() => binderPath(binderById(p[1]))) || 'Classeur supprimé'), rank: 1 };
   if (r === 'note') { const n = safe(() => noteById(p[1])); return { label: n ? TYPE_META[n.type].icon + ' ' + noteTitle(n) : '📝 Mémo supprimé', rank: 4 }; }

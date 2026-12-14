@@ -459,16 +459,14 @@ const Ajouts = (() => {
   }
 
   /* ---------- Fenêtre centrale sur fond flou (configuration) ---------- */
-  let popAt = 0;
   function popCard(html, bind) {
     const p = $('#pop');
     p.innerHTML = `<div class="pop-card aj-cfg" role="dialog">${html}</div>`;
-    p.hidden = false; popAt = Date.now();
+    p.hidden = false;
     const c = $('.pop-card', p);
     c.addEventListener('click', e => e.stopPropagation());   // seul un toucher en dehors ferme
     bind(c);
   }
-  window.addEventListener('click', e => { if (e.target === $('#pop') && Date.now() - popAt < 450) e.stopPropagation(); }, true);   // le doigt qui se lève après l'appui long
   window.addEventListener('hashchange', closePop);
   const seg = (k, opts, val) => `<div class="aj-seg" data-k="${k}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${v === val ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const bindSeg = (c, k, fn) => $$(`[data-k="${k}"] [data-v]`, c).forEach(b => (b.onclick = () => { $$(`[data-k="${k}"] [data-v]`, c).forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }));
@@ -555,7 +553,7 @@ const Ajouts = (() => {
     const p = $('#pop');
     p.innerHTML = '<div class="pop-card"><div class="pop-text"></div><div class="pop-tools"><button type="button" data-e>✎ Modifier</button></div></div>';
     ck.childNodes.forEach(x => $('.pop-text', p).appendChild(x.cloneNode(true)));
-    p.hidden = false; popAt = Date.now();
+    p.hidden = false;
     $('[data-e]', p).onclick = e => { e.stopPropagation(); closePop(); if (ck.isConnected) { setCaret(ed, ck); syncEditing(); } };
   }
 

@@ -144,7 +144,7 @@ $('#tabbar').addEventListener('click', e => {
 /** Appelé par render() avant chaque page : mémorise la page et dessine l'onglet (nom, icône, « 1/2 » ou « 2/2 »). */
 function libChrome() {
   try { localStorage.setItem(LIBPAGE_KEY, libOverview ? 'quick' : 'lib'); } catch (e) { /* ignoré */ }
-  const html = `<span class="ic">${libOverview ? '<b class="rb-star">★</b>' : '📚'}<sup class="pg">${libOverview ? '2/2' : '1/2'}</sup></span>${libOverview ? 'Accès rapide' : 'Bibliothèque'}`, tb = $('#tabbar [data-view=biblio]');
+  const html = `<span class="ic">${libOverview ? '<b class="rb-star">★</b>' : LIB_ICON}<sup class="pg">${libOverview ? '2/2' : '1/2'}</sup></span>${libOverview ? 'Accès rapide' : 'Bibliothèque'}`, tb = $('#tabbar [data-view=biblio]');
   tb.dataset.pg = libOverview ? 'quick' : 'lib';
   if (tb.dataset.h !== html) { tb.dataset.h = html; tb.innerHTML = html; }   // ne réécrit que si ça change : sinon la cible d'un clic sur l'icône disparaît entre appui et relâchement
 }

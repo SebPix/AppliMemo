@@ -6,9 +6,13 @@ const APP_VERSION = '1.2.5';
 // clés propres à la 1.2 : les données de la 1.1.7 ne sont ni lues ni modifiées (reprise par export / import .json)
 const STORE_KEY = 'applimemo2.data';
 const PREFS_KEY = 'applimemo2.prefs';   // préférences propres à l'appareil
-/* Icônes dessinées : Classeurs (éventail de feuilles multicolores) et Note rapide (deux flèches jaunes « >> »). */
+/* Icônes dessinées : Classeurs (éventail de feuilles multicolores), Note rapide (deux flèches jaunes « >> »)
+ * Mémos (carré de pixels multicolores qui s'estompe vers le haut, trois pixels s'en échappent) et Bibliothèque (pile de livres
+ * multicolores). Celles de la barre du bas sont recopiées dans index.html. */
 const FAN_ICON = '<svg class="ico-fan" viewBox="-4.5 2 33 22" aria-hidden="true"><g stroke="#fff" stroke-width=".8"><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#e5484d" transform="rotate(-48 12 20.5)"/><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#f5822a" transform="rotate(-29 12 20.5)"/><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#f7c600" transform="rotate(-10 12 20.5)"/><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#2fa862" transform="rotate(10 12 20.5)"/><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#3d7edb" transform="rotate(29 12 20.5)"/><rect x="8.8" y="3.5" width="6.4" height="18" rx="1.2" fill="#8e5bc4" transform="rotate(48 12 20.5)"/></g><circle cx="12" cy="19.6" r="1.4" fill="#fff" stroke="#555" stroke-width=".6"/></svg>';
 const QUICK_ICON = '<svg class="ico-quick" viewBox="0 0 24 20" aria-hidden="true"><path d="M2 2 L11 10 L2 18 L2 13.5 L6 10 L2 6.5 Z M12 2 L22 10 L12 18 L12 13.5 L16 10 L12 6.5 Z" fill="#ffc800" stroke="#9a7200" stroke-width="1" stroke-linejoin="round"/></svg>';
+const MEMO_ICON = '<svg class="ico-memo" viewBox="1 0 22 26" aria-hidden="true"><rect x="12.1" y="0.2" width="2.2" height="2.2" rx=".7" fill="#8e5bc4" opacity="0.4"/><rect x="6.6" y="2.2" width="3" height="3" rx=".7" fill="#3d7edb" opacity="0.65"/><rect x="16.2" y="3.6" width="2.6" height="2.6" rx=".7" fill="#f5822a" opacity="0.55"/><rect x="3.5" y="8.5" width="3.6" height="3.6" rx=".7" fill="#f7c600" opacity="0.4"/><rect x="8" y="8.5" width="3.6" height="3.6" rx=".7" fill="#e5484d" opacity="0.3"/><rect x="17" y="8.5" width="3.6" height="3.6" rx=".7" fill="#2fa862" opacity="0.45"/><rect x="3.3" y="12.8" width="4" height="4" rx=".7" fill="#2fa862" opacity="0.75"/><rect x="7.8" y="12.8" width="4" height="4" rx=".7" fill="#8e5bc4" opacity="0.7"/><rect x="12.3" y="12.8" width="4" height="4" rx=".7" fill="#3d7edb" opacity="0.65"/><rect x="16.8" y="12.8" width="4" height="4" rx=".7" fill="#d6559a" opacity="0.75"/><rect x="3.3" y="17.3" width="4" height="4" rx=".7" fill="#e5484d"/><rect x="7.8" y="17.3" width="4" height="4" rx=".7" fill="#f7c600"/><rect x="12.3" y="17.3" width="4" height="4" rx=".7" fill="#f5822a"/><rect x="16.8" y="17.3" width="4" height="4" rx=".7" fill="#8e5bc4"/><rect x="3.3" y="21.8" width="4" height="4" rx=".7" fill="#3d7edb"/><rect x="7.8" y="21.8" width="4" height="4" rx=".7" fill="#2fa862"/><rect x="12.3" y="21.8" width="4" height="4" rx=".7" fill="#d6559a"/><rect x="16.8" y="21.8" width="4" height="4" rx=".7" fill="#e5484d"/></svg>';
+const LIB_ICON = '<svg class="ico-lib" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="18.4" width="20" height="4.6" rx="1" fill="#8e5bc4" stroke="#fff" stroke-width=".8"/><rect x="18.4" y="19.4" width="3" height="2.6" rx=".4" fill="#fff" opacity=".92"/><path d="M5 19.0v3.4" stroke="#fff" stroke-width="1" opacity=".75"/><rect x="3.6" y="14" width="18.4" height="4.4" rx="1" fill="#3d7edb" stroke="#fff" stroke-width=".8"/><rect x="18.4" y="15" width="3" height="2.4" rx=".4" fill="#fff" opacity=".92"/><path d="M6.6 14.6v3.2" stroke="#fff" stroke-width="1" opacity=".75"/><rect x="1.6" y="9.8" width="18" height="4.2" rx="1" fill="#2fa862" stroke="#fff" stroke-width=".8"/><rect x="16.0" y="10.8" width="3" height="2.2" rx=".4" fill="#fff" opacity=".92"/><path d="M4.6 10.4v3.0" stroke="#fff" stroke-width="1" opacity=".75"/><rect x="3" y="5.8" width="17.4" height="4" rx="1" fill="#f7c600" stroke="#fff" stroke-width=".8"/><rect x="16.8" y="6.8" width="3" height="2" rx=".4" fill="#fff" opacity=".92"/><path d="M6 6.4v2.8" stroke="#fff" stroke-width="1" opacity=".75"/><g transform="rotate(-9 12 3.7)"><rect x="4.2" y="1.8" width="15.6" height="3.8" rx="1" fill="#e5484d" stroke="#fff" stroke-width=".8"/><rect x="16.2" y="2.8" width="3" height="1.8" rx=".4" fill="#fff" opacity=".92"/><path d="M7.2 2.4v2.6" stroke="#fff" stroke-width="1" opacity=".75"/></g></svg>';
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const TYPE_META = {
   divers:    { icon: '📝', label: 'Notes', one: 'Note', def: '' },
@@ -126,8 +130,18 @@ function withUndo(message, action, onUndo) {   // onUndo : ce qui est hors de «
   });
 }
 
+/* ---------- Fenêtres du premier plan ----------
+ * Une fenêtre ouverte par un appui d'1 s apparaît sous le doigt encore posé. Sur iPhone, le doigt qui se lève pouvait la refermer :
+ * un clic n'y compte donc que si l'appui a COMMENCÉ sur elle (les clics du clavier, sans appui, restent admis). */
+const pressedOn = new WeakSet();
+['#sheet', '#pop'].forEach(sel => {
+  const el = $(sel);
+  el.addEventListener('pointerdown', () => pressedOn.add(el), true);
+  el.addEventListener('click', e => { if (e.detail && !pressedOn.has(el)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+});
+
 /* ---------- Fenêtre centrale sur fond flou : un toucher la referme (sauf sur ses boutons) ---------- */
-function closePop() { const p = $('#pop'); p.hidden = true; p.innerHTML = ''; }
+function closePop() { const p = $('#pop'); p.hidden = true; p.innerHTML = ''; pressedOn.delete(p); }
 $('#pop').addEventListener('click', e => { if (!e.target.closest('.pop-tools') && !e.target.closest('textarea')) closePop(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#pop').hidden) closePop(); });
 
@@ -151,7 +165,7 @@ function openSheet(html, bind) {
   bind && bind(card);
   return card;
 }
-function closeSheet() { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; }
+function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; pressedOn.delete(s); }
 function confirmSheet(title, okLabel, onOk) {
   openSheet(`<h3>${esc(title)}</h3><div class="row"><button class="grow" data-no>Annuler</button><button class="grow btn-red" data-ok>${esc(okLabel)}</button></div>`, c => {
     $('[data-no]', c).onclick = closeSheet;
@@ -229,8 +243,8 @@ VIEWS.menu = app => {
   const big = (go, ic, lab) => btn('menu-btn', `data-go="${go}"`, ic, lab);
   app.innerHTML = `<div class="menu-wrap"><div class="menu-grid">
     <div class="menu-top">${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="notes"', '📝', 'Notes')}${btn('menu-small', 'data-go="quick"', '<b class="rb-star">★</b>', 'Accès rapide')}</div>
-    ${big('classeurs', FAN_ICON, 'Classeurs')}${big('memos', '📝', 'Mémos')}
-    ${big('biblio', '📚', 'Bibliothèque')}${btn('menu-btn menu-create', 'id="menu-add"', '＋', 'Créer')}
+    ${big('classeurs', FAN_ICON, 'Classeurs')}${big('memos', MEMO_ICON, 'Mémos')}
+    ${big('biblio', LIB_ICON, 'Bibliothèque')}${btn('menu-btn menu-create', 'id="menu-add"', '＋', 'Créer')}
     ${btn('menu-small', 'data-go="reglages"', '⚙︎', 'Préférences')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, '💡', 'Améliorations')}</div></div>`;
   $$('[data-go]', app).forEach(b => (b.onclick = () => {
     const v = b.dataset.go;
@@ -289,8 +303,8 @@ function render() {
   viewButton(r);
   { // à gauche de la barre du haut : flèches « page précédente » + icône de la rubrique
     // rubrique Mémos : l'icône du type consulté (Adresses mail, Anniversaires…), celle des Mémos ailleurs
-    const memoIco = r.name === 'type' && TYPE_META[r.type] ? TYPE_META[r.type].icon : r.name === 'mdp' ? TYPE_META.password.icon : n ? TYPE_META[n.type].icon : '📝';
-    const ico = { classeurs: FAN_ICON, memos: memoIco, biblio: libOverview ? '<b class="rb-star">★</b>' : '📚' }[tab] || '';
+    const memoIco = r.name === 'type' && TYPE_META[r.type] ? TYPE_META[r.type].icon : r.name === 'mdp' ? TYPE_META.password.icon : n ? TYPE_META[n.type].icon : r.name === 'memos' ? MEMO_ICON : '📝';
+    const ico = { classeurs: FAN_ICON, memos: memoIco, biblio: libOverview ? '<b class="rb-star">★</b>' : LIB_ICON }[tab] || '';
     const ti = $('#top-ico'); ti.innerHTML = ico; ti.hidden = !ico;
     const up = !!parentHash(r);
     $('#top-arrow').hidden = !up;
