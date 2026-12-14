@@ -270,6 +270,30 @@ const rememberedHash = tab => {
 };
 function nav(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 
+/* ---------- Dernier fichier ouvert : à l'accueil, un toucher sur la barre du haut le rouvre ----------
+ * Fichier = note, mémo, note type ou classeur. On garde les derniers, sur l'appareil : un fichier supprimé laisse la place au précédent. */
+const LAST_KEY = 'applimemo2.last';   // adresses, la plus récente d'abord
+const lastList = () => { try { const l = JSON.parse(localStorage.getItem(LAST_KEY)); return Array.isArray(l) ? l.filter(h => typeof h === 'string') : []; } catch (e) { return []; } };
+let shownPage = { hash: '', route: null };
+/** Appelé par render(). Revenir à un classeur depuis ce qu'il contient (flèche retour) n'est pas l'ouvrir : la note reste la dernière. */
+function rememberOpened(r) {
+  const hash = location.hash, from = shownPage.route;
+  if (hash === shownPage.hash) return;   // simple réaffichage de la même page
+  shownPage = { hash, route: r };
+  if (!['note', 'modele', 'classeur'].includes(r.name)) return;
+  const inside = from && (from.name === 'note' ? from.binder : from.name === 'classeur' ? from.id : '');
+  if (r.name === 'classeur' && inside && subtreeIds(r.id).includes(inside)) return;
+  try { localStorage.setItem(LAST_KEY, JSON.stringify([hash, ...lastList().filter(h => h !== hash)].slice(0, 10))); } catch (e) { /* ignoré */ }
+}
+function openLast() {
+  for (const hash of lastList()) {
+    const r = parseRoute(hash);
+    if (r.name === 'note' && noteById(r.id)) return nav(r.binder && !binderExists(r.binder) ? '#/note/' + r.id : hash);
+    if ((r.name === 'modele' && templateById(r.id)) || (r.name === 'classeur' && binderExists(r.id))) return nav(hash);
+  }
+  toast('Aucun fichier ouvert récemment.');
+}
+
 /* ---------- Page MENU d'accueil (barre du bas masquée) ---------- */
 VIEWS.menu = app => {
   // 4 lignes : 3 petits boutons (Note rapide · Notes · Accès rapide), 2 lignes de grands boutons, 2 petits boutons
@@ -318,6 +342,7 @@ function render() {
   const r = parseRoute(), app = $('#app');
   if (fresh && !((r.name === 'note' || r.name === 'modele') && r.id === fresh.id)) leaveFresh();
   renderTok++;
+  rememberOpened(r);
   const n = r.name === 'note' ? noteById(r.id) : null;
   const tab = tabOf(r);
   $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === tab));
@@ -326,7 +351,7 @@ function render() {
   $('#view-title').classList.remove('tt', 'eph'); topSub = ''; titleEdit = null;
   $('.top-row').classList.remove('has-tgl');
   titleHome = ['classeurs', 'memos', 'biblio'].includes(r.name) || (r.name === 'type' && r.type === 'divers');   // « divers » : la page titrée MÉMOS
-  $('#view-title').setAttribute('aria-label', titleHome ? 'Retour au menu' : 'Boutons de la page');
+  $('#view-title').setAttribute('aria-label', titleHome ? 'Retour au menu' : r.name === 'menu' ? 'Rouvrir le dernier fichier' : 'Boutons de la page');
   const binder = r.name === 'classeur' && binderById(r.id);
   const color = n ? docColor(n, r.binder) : (binder && binder.color) || '';
   applySection(sectionOf(r), color);
@@ -413,13 +438,15 @@ document.addEventListener('fmtlayout', updateTop);   // émis par Rich.mountBar 
 window.addEventListener('resize', updateTop);
 const titleEl = $('#view-title');
 const titleClick = e => {
-  if (e.target.closest('button, a')) return;
+  if (e.target.closest('button, a') || parseRoute().name === 'menu') return;   // à l'accueil, c'est toute la barre qui agit (voir plus bas)
   if (titleHome) return nav('#/menu');
   toggleBar(!barOpen);
 };
 titleEl.addEventListener('contextmenu', e => e.preventDefault());
 titleEl.addEventListener('click', titleClick);
-titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); titleClick(e); } });
+// accueil : toute la barre du haut rouvre le dernier fichier (au clavier : Entrée sur le titre)
+$('.topbar').addEventListener('click', e => { if (parseRoute().name === 'menu' && !e.target.closest('button, a')) openLast(); });
+titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (parseRoute().name === 'menu') openLast(); else titleClick(e); } });
 // un éditeur de texte qui apparaît / disparaît fait apparaître / disparaître la bande de mise en forme
 new MutationObserver(syncTop).observe($('#app'), { childList: true, subtree: true });
 window.addEventListener('hashchange', () => { barOpen = false; render(); });

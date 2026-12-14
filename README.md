@@ -7,7 +7,7 @@ Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris 
 - **Barre du bas** : Menu · Classeurs · Mémos · Bibliothèque / Accès rapide · ＋ Créer.
 - **Menu** (4 lignes) : Note rapide · Notes · Accès rapide / Classeurs · Mémos / Bibliothèque · ＋ Créer / Préférences · Améliorations.
 - **Notes et Mémos** : « Notes » désigne les textes libres ; « Mémos » est l'ensemble (Notes, Coffres-forts, Écritures, Anniversaires…).
-- **Barre du haut** : sur Classeurs, Mémos, Bibliothèque et Accès rapide, toucher le titre ramène au **Menu**. Dans Accès rapide, les filtres de la liste complète s'ouvrent en retouchant **Liste complète ▾**.
+- **Barre du haut** : au **Menu**, la toucher rouvre le **dernier fichier ouvert** (note, mémo, note type ou classeur), même après une fermeture de l'appli. Sur Classeurs, Mémos, Bibliothèque et Accès rapide, toucher le titre ramène au **Menu**. Dans Accès rapide, les filtres de la liste complète s'ouvrent en retouchant **Liste complète ▾**.
 - **Mémos**, depuis le Menu : toujours la page des rubriques (Mémos, Coffres-forts…). La barre du bas, elle, ramène à la dernière page vue de l'onglet.
 - **Créer** un document l'ouvre directement, nommé à la date du jour. **Note rapide** (Menu ou ＋ Créer) : une note « Now ! » vierge, éphémère (24 h), prête à écrire.
 - **Tout nouveau document** (notes types comprises) n'est enregistré qu'à partir de son premier contenu (1 caractère ou un élément ajouté) ; quitté vide, rien n'est gardé. Le nom, la durée et le classement ne comptent pas.

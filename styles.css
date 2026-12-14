@@ -206,6 +206,7 @@ a.chip, :root[data-theme] button.chip { text-decoration: none; color: inherit; m
 /* ===== 7. Menu d'accueil et ＋ Créer ===== */
 body.on-menu { padding-bottom: 0; }
 body.on-menu .tabbar { display: none; }
+body.on-menu .topbar { cursor: pointer; }   /* toute la barre rouvre le dernier fichier */
 body.on-menu #app { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 body.on-menu .top-row h1 { white-space: normal; line-height: 16px; font-size: 13px; max-height: 34px; max-width: calc(100% - 64px); letter-spacing: .03em; }
 /* côté d'un grand bouton carré : le plus grand qui tienne en largeur (2 colonnes) ET en hauteur (2 grandes rangées + 2 petites) */
