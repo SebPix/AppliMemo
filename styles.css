@@ -221,8 +221,18 @@ body.on-menu .top-row h1 { white-space: normal; line-height: 16px; font-size: 13
 .menu-grid > .menu-small:nth-child(even) { justify-self: end; margin-right: 10px; }
 :root[data-theme] .menu-small { width: 96px; height: var(--lowh); padding: 6px 4px; border-radius: 19px; background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; }
 .menu-small .mi { font-size: clamp(24px, calc(var(--lowh) * .34), 31px); line-height: 1; }
-:root[data-theme] .menu-btn.menu-create { background: var(--gold); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
-.menu-create .mi { font-weight: 300; }
+:root[data-theme] .menu-btn.menu-create { position: relative; border-radius: 0; background: transparent; box-shadow: none; }   /* fond blanc et contour : le dessin CREATE_RING (app.js), dans tous les thèmes */
+.create-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 2px 5px rgba(0,0,0,.18)); }
+/* « ＋ » et « Créer » : dégradé du bleu vers le rouge */
+.menu-create .mi, .menu-create strong, .tab-plus span, .tab-plus b { position: relative; display: inline-block; background: linear-gradient(90deg, #3d7edb, #2fa862, #e8ab00, #f5822a, #e5484d); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.menu-create .mi { font-weight: 600; font-size: clamp(36px, calc(var(--ms) * .34), 60px); background-image: linear-gradient(135deg, #3d7edb 30%, #2fa862 42%, #e8ab00 50%, #f5822a 58%, #e5484d 70%); }   /* en diagonale : les deux barres du « ＋ » vont du bleu au rouge */
+.menu-create strong { font-size: 17px; font-weight: 800; }
+/* « ＋ Créer » de la barre du bas : le même bouton en petit */
+:root[data-theme] .tabbar .tab-plus { position: relative; border-left: 0; }
+.tab-plus .create-ring { left: 50%; right: auto; top: calc(var(--tabh) / 2); bottom: auto; width: 52px; height: 52px; transform: translate(-50%, -50%); filter: none; }
+.tabbar .tab-plus span { font-weight: 600; background-image: linear-gradient(135deg, #3d7edb 30%, #2fa862 42%, #e8ab00 50%, #f5822a 58%, #e5484d 70%); }
+.tab-plus b { font-size: 10.5px; font-weight: 800; line-height: 1.2; }
+@media (max-width: 360px) { .tab-plus .create-ring { width: 43px; height: 43px; } .tabbar .tab-plus span { font-size: 21px; } .tab-plus b { font-size: 9.5px; } }
 :root[data-theme] .menu-small.menu-amelio { font-size: 10.5px; }
 :root[data-theme] .menu-small.menu-amelio.on { background: #f4d35e; color: #2b2b2b; box-shadow: 0 0 0 2px #c4a33f inset, 0 1px 4px rgba(0,0,0,.2); }
 /* menu ＋ Créer : chaque section aux couleurs de sa rubrique */

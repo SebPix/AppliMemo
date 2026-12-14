@@ -14,6 +14,39 @@ const QUICK_ICON = '<svg class="ico-quick" viewBox="0 0 31 20" aria-hidden="true
 const MEMO_ICON = '<svg class="ico-memo" viewBox="1 0 22 26" aria-hidden="true"><rect x="12.1" y="0.2" width="2.2" height="2.2" rx=".7" fill="#8e5bc4" opacity="0.4"/><rect x="6.6" y="2.2" width="3" height="3" rx=".7" fill="#3d7edb" opacity="0.65"/><rect x="16.2" y="3.6" width="2.6" height="2.6" rx=".7" fill="#f5822a" opacity="0.55"/><rect x="3.5" y="8.5" width="3.6" height="3.6" rx=".7" fill="#f7c600" opacity="0.4"/><rect x="8" y="8.5" width="3.6" height="3.6" rx=".7" fill="#e5484d" opacity="0.3"/><rect x="17" y="8.5" width="3.6" height="3.6" rx=".7" fill="#2fa862" opacity="0.45"/><rect x="3.3" y="12.8" width="4" height="4" rx=".7" fill="#2fa862" opacity="0.75"/><rect x="7.8" y="12.8" width="4" height="4" rx=".7" fill="#8e5bc4" opacity="0.7"/><rect x="12.3" y="12.8" width="4" height="4" rx=".7" fill="#3d7edb" opacity="0.65"/><rect x="16.8" y="12.8" width="4" height="4" rx=".7" fill="#d6559a" opacity="0.75"/><rect x="3.3" y="17.3" width="4" height="4" rx=".7" fill="#e5484d"/><rect x="7.8" y="17.3" width="4" height="4" rx=".7" fill="#f7c600"/><rect x="12.3" y="17.3" width="4" height="4" rx=".7" fill="#f5822a"/><rect x="16.8" y="17.3" width="4" height="4" rx=".7" fill="#8e5bc4"/><rect x="3.3" y="21.8" width="4" height="4" rx=".7" fill="#3d7edb"/><rect x="7.8" y="21.8" width="4" height="4" rx=".7" fill="#2fa862"/><rect x="12.3" y="21.8" width="4" height="4" rx=".7" fill="#d6559a"/><rect x="16.8" y="21.8" width="4" height="4" rx=".7" fill="#e5484d"/></svg>';
 const LIB_ICON = '<svg class="ico-lib" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="18.4" width="20" height="4.6" rx="1" fill="#8e5bc4" stroke="#fff" stroke-width=".8"/><rect x="18.4" y="19.4" width="3" height="2.6" rx=".4" fill="#fff" opacity=".92"/><path d="M5 19.0v3.4" stroke="#fff" stroke-width="1" opacity=".75"/><rect x="3.6" y="14" width="18.4" height="4.4" rx="1" fill="#3d7edb" stroke="#fff" stroke-width=".8"/><rect x="18.4" y="15" width="3" height="2.4" rx=".4" fill="#fff" opacity=".92"/><path d="M6.6 14.6v3.2" stroke="#fff" stroke-width="1" opacity=".75"/><rect x="1.6" y="9.8" width="18" height="4.2" rx="1" fill="#2fa862" stroke="#fff" stroke-width=".8"/><rect x="16.0" y="10.8" width="3" height="2.2" rx=".4" fill="#fff" opacity=".92"/><path d="M4.6 10.4v3.0" stroke="#fff" stroke-width="1" opacity=".75"/><rect x="3" y="5.8" width="17.4" height="4" rx="1" fill="#f7c600" stroke="#fff" stroke-width=".8"/><rect x="16.8" y="6.8" width="3" height="2" rx=".4" fill="#fff" opacity=".92"/><path d="M6 6.4v2.8" stroke="#fff" stroke-width="1" opacity=".75"/><g transform="rotate(-9 12 3.7)"><rect x="4.2" y="1.8" width="15.6" height="3.8" rx="1" fill="#e5484d" stroke="#fff" stroke-width=".8"/><rect x="16.2" y="2.8" width="3" height="1.8" rx=".4" fill="#fff" opacity=".92"/><path d="M7.2 2.4v2.6" stroke="#fff" stroke-width="1" opacity=".75"/></g></svg>';
 const STAR_ICON = '<svg class="ico-star" viewBox="1.8 1.8 20.4 19.7" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.9-4.7 4.5 1.2 6.4L12 17.4 6.3 20.5l1.2-6.4L2.8 9.6l6.4-.9z" fill="url(#star-grad)" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/></svg>';   // Accès rapide ; dégradé « star-grad » : voir index.html
+/* Contour du bouton « Créer » du Menu : une ligne de pixels qui se touchent, droits sur les côtés (14 par côté) et courbés dans les
+ * coins (4 par coin). Elle part du coin haut droit, tourne dans le sens des aiguilles d'une montre et revient s'y relier ;
+ * la toute fin est pastel. 36 teintes qui se suivent en dégradé, tirées de l'icône Mémos, parcourues deux fois : une teinte revient
+ * au plus deux fois. Le fond blanc du bouton est dessiné ici aussi. */
+const CREATE_RING = (() => {
+  const W = 5, R = 15, r = R - W, SIDE = (100 - 2 * R) / W, ARC = 4, HUES = 36;   // épaisseur, rayons extérieur et intérieur
+  const n = v => +v.toFixed(3);
+  const sector = (cx, cy, from, k) => {   // k-ième pixel courbe d'un coin (un cheveu de recouvrement évite les filets entre voisins)
+    const step = Math.PI / 2 / ARC, a = from + k * step, b = a + step + .006;
+    const p = (rad, ang) => `${n(cx + rad * Math.cos(ang))} ${n(cy + rad * Math.sin(ang))}`;
+    return `M${p(R, a)}A${R} ${R} 0 0 1 ${p(R, b)}L${p(r, b)}A${r} ${r} 0 0 0 ${p(r, a)}Z`;
+  };
+  const box = (x, y, w, h) => `M${n(x)} ${n(y)}h${n(w)}v${n(h)}h${n(-w)}Z`;
+  const corner = (cx, cy, from) => Array.from({ length: ARC }, (_, k) => sector(cx, cy, from, k));
+  const side = at => Array.from({ length: SIDE }, (_, k) => at(R + k * W));
+  const tr = corner(100 - R, R, -Math.PI / 2);
+  const shapes = [...tr.slice(ARC / 2), ...side(v => box(100 - W, v, W, W + .06)), ...corner(100 - R, 100 - R, 0),
+    ...side(v => box(100 - v - W - .06, 100 - W, W + .06, W)), ...corner(R, 100 - R, Math.PI / 2), ...side(v => box(0, 100 - v - W - .06, W, W + .06)),
+    ...corner(R, R, Math.PI), ...side(v => box(v, 0, W + .06, W)), ...tr.slice(0, ARC / 2)];
+  // teintes repères [rang sur 36, teinte, saturation, clarté] : rouge, orange, jaune, verts, bleu, violet, rose, puis retour au rouge ;
+  // du jaune au vert, plusieurs repères rapprochés : l'écart de teinte y est grand et le passage paraîtrait brusque
+  const marks = [[0, 358, 76, 59], [4, 26, 91, 56], [9, 46, 98, 50], [12, 62, 80, 48], [15, 84, 66, 47], [18, 112, 57, 45], [21, 144, 57, 42],
+    [26, 215, 69, 55], [29, 269, 46, 56], [32, 328, 63, 59], [HUES, 358, 76, 59]];
+  const color = (i, white) => {
+    const x = i % HUES, j = marks.findIndex(m => m[0] > x) - 1, f = (x - marks[j][0]) / (marks[j + 1][0] - marks[j][0]);
+    const a = marks[j].slice(1), b = marks[j + 1].slice(1);
+    const turn = ((b[0] - a[0] + 540) % 360) - 180, light = a[2] + (b[2] - a[2]) * f;
+    return `hsl(${Math.round((a[0] + turn * f + 360) % 360)},${Math.round(a[1] + (b[1] - a[1]) * f)}%,${Math.round(light + (90 - light) * white)}%)`;
+  };
+  const out = shapes.map((d, i) => `<path d="${d}" fill="${color(i, .62 * Math.max(0, (i / (shapes.length - 1) - .8) / .2))}"/>`).join('');
+  return `<svg class="create-ring" viewBox="0 0 100 100" aria-hidden="true"><rect x="4.9" y="4.9" width="90.2" height="90.2" rx="10.1" fill="#fff"/>${out}</svg>`;
+})();
+document.getElementById('tab-add').insertAdjacentHTML('afterbegin', CREATE_RING);   // « ＋ Créer » de la barre du bas : le même contour
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const TYPE_META = {
   divers:    { icon: '📝', label: 'Notes', one: 'Note', def: '' },
@@ -245,7 +278,7 @@ VIEWS.menu = app => {
   app.innerHTML = `<div class="menu-wrap"><div class="menu-grid">
     <div class="menu-top">${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="notes"', '📝', 'Notes')}${btn('menu-small', 'data-go="quick"', STAR_ICON, 'Accès rapide')}</div>
     ${big('classeurs', FAN_ICON, 'Classeurs')}${big('memos', MEMO_ICON, 'Mémos')}
-    ${big('biblio', LIB_ICON, 'Bibliothèque')}${btn('menu-btn menu-create', 'id="menu-add"', '＋', 'Créer')}
+    ${big('biblio', LIB_ICON, 'Bibliothèque')}<button type="button" class="menu-btn menu-create" id="menu-add">${CREATE_RING}<span class="mi">＋</span><strong>Créer</strong></button>
     ${btn('menu-small', 'data-go="reglages"', '⚙︎', 'Préférences')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, '💡', 'Améliorations')}</div></div>`;
   $$('[data-go]', app).forEach(b => (b.onclick = () => {
     const v = b.dataset.go;
