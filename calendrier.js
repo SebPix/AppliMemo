@@ -1,5 +1,5 @@
 /* Page Calendrier (#/calendrier) : les évènements de l'agenda Google choisi dans les Préférences, ou de plusieurs agendas
- * (option « Affichage par calendrier » : ceux cochés, tous si aucun ne l'est). Chaque évènement garde son agenda (amCal) et un repère unique (amKey).
+ * (option « Affichage par calendrier » : agendas et organisateurs cochés, tout si rien ne l'est). Chaque évènement garde son agenda (amCal) et un repère unique (amKey).
  * Appui d'1 s sur un évènement (ou glissement vers la gauche en liste) : couleur, #, clignotement, date, suppression.
  * Tout est écrit dans Google Agenda : la couleur est la sienne (colorId) ; les # et le clignotement, des propriétés privées (amTags, amBlink).
  * Périodes : voir cal-core.js. Vues : bouton « Affichage » (affichage.js, clé « calendrier »).
@@ -23,7 +23,7 @@ let calShown = [];                // évènements à l'écran, pour retrouver ce
 let calCals = null;               // agendas du compte, lus une fois par ouverture ; null : pas lus (seul l'agenda des Préférences est affiché)
 
 const calRange = () => CalCore.range(calSel, todayISO());
-const calKey = ({ from, to }) => `${Gcal.calId()}|${prefs.gList ? 'liste:' + (prefs.calShow || []).join() : ''}|${from}|${to}`;
+const calKey = ({ from, to }) => `${Gcal.calId()}|${prefs.gList ? 'liste:' + (prefs.calShow || []).join() + '/' + (prefs.calWho || []).join() : ''}|${from}|${to}`;
 /** Depuis le Menu : la journée en cours, relue chez Google. */
 function calReset() { calSel = { mode: 'today' }; calData = null; calFail = null; calCals = null; }
 
@@ -31,16 +31,23 @@ function calReset() { calSel = { mode: 'today' }; calData = null; calFail = null
 const calError = e => (e instanceof TypeError ? 'Google Agenda est injoignable : vérifie la connexion internet.' : e.message);
 /** Est-ce l'agenda des Préférences (celui où partent les dates de notes) ? */
 const calIsTarget = id => id === Gcal.calId() || (Gcal.calId() === 'primary' && !!(calCals || []).find(c => c.id === id && c.primary));
-/** Les agendas à lire : ceux cochés, tous si aucun ne l'est ; sans accès à la liste, celui des Préférences seul. */
+/** Les agendas à lire : tous ceux du compte (le tri se fait ensuite, voir calFilter) ; sans accès à leur liste, celui des Préférences seul. */
 async function calTargets(fresh) {
   if (!Gcal.listReady()) return [{ id: Gcal.calId() }];
   if (!calCals || fresh) calCals = (await Gcal.listCalendars()).filter(c => c.access !== 'freeBusyReader');   // « occupé / libre » seulement : illisible
-  const picked = calCals.filter(c => (prefs.calShow || []).includes(c.id));
-  return (picked.length ? picked : calCals).slice().sort((a, b) => calIsTarget(b.id) - calIsTarget(a.id));   // le sien d'abord : en cas de doublon, c'est lui qu'on garde
+  return calCals.slice().sort((a, b) => calIsTarget(b.id) - calIsTarget(a.id));   // le sien d'abord : en cas de doublon, c'est lui qu'on garde
+}
+/** Ce qui est coché : un évènement est montré s'il est dans un agenda coché, ou si son organisateur l'est (un agenda coché compte aussi
+ *  comme organisateur : une invitation venue de lui se trouve dans son propre agenda). Rien de coché : tout. */
+function calFilter() {
+  const cals = new Set((calCals || []).filter(c => (prefs.calShow || []).includes(c.id)).map(c => c.id)), who = new Set(prefs.calWho || []);
+  if (!Gcal.listReady() || (!cals.size && !who.size)) return () => true;
+  cals.forEach(id => who.add(id.toLowerCase()));
+  return (ev, cal) => cals.has(cal) || who.has((calOrganizer(ev) || {}).key);
 }
 const calTag = (ev, cal) => Object.assign(ev, { amCal: cal, amKey: `${cal}|${ev.id}` });
 /** Lit les évènements de ces agendas. Un agenda illisible n'empêche pas les autres (son nom est signalé). */
-async function calRead(cals, params) {
+async function calRead(cals, params, keep = () => true) {
   const got = await Promise.allSettled(cals.map(c => Gcal.listEvents(params, c.id)));
   const bad = got.find(r => r.status === 'rejected' && r.reason.auth) || (got.every(r => r.status === 'rejected') && got[0]);
   if (bad) throw bad.reason;
@@ -51,7 +58,7 @@ async function calRead(cals, params) {
     more = more || r.value.more;
     for (const ev of r.value.items) {   // une invitation présente dans deux agendas n'est montrée qu'une fois
       const mark = `${ev.iCalUID || ev.id}|${(ev.start || {}).dateTime || (ev.start || {}).date}`;
-      if (!seen.has(mark)) { seen.add(mark); events.push(calTag(ev, cals[i].id)); }
+      if (keep(ev, cals[i].id) && !seen.has(mark)) { seen.add(mark); events.push(calTag(ev, cals[i].id)); }
     }
   });
   return { events, more, lost };
@@ -61,7 +68,8 @@ async function calLoad(fresh) {
   const range = calRange(), key = calKey(range), seq = ++calSeq;
   calBusy = key; calFail = null; calPaint();
   try {
-    const read = await calRead(await calTargets(fresh), { timeMin: CalCore.dayOf(range.from).toISOString(), timeMax: CalCore.dayOf(CalCore.addDays(range.to, 1)).toISOString(), orderBy: 'startTime' });
+    const cals = await calTargets(fresh);
+    const read = await calRead(cals, { timeMin: CalCore.dayOf(range.from).toISOString(), timeMax: CalCore.dayOf(CalCore.addDays(range.to, 1)).toISOString(), orderBy: 'startTime' }, calFilter());
     if (seq !== calSeq) return;
     calData = { key, ...read, at: Date.now() };
   } catch (e) {
@@ -164,13 +172,15 @@ function calListHTML(range, key) {
   if (data.more) out += '<div class="card">⚠ Trop d’évènements : seuls les 2 500 premiers sont affichés. Choisis une période plus courte.</div>';
   return out + `<div class="empty small">${calBusy === key ? 'Actualisation…' : `À jour à ${new Date(data.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}</div>`;
 }
-/** Sous le titre : une pastille par agenda coché, à la couleur de cet organisateur ; sans couleur donnée, à celle de l'agenda dans Google. */
+/** Sous le titre : une pastille par agenda ou organisateur coché, à la couleur de l'organisateur ; sans couleur donnée, à celle de l'agenda dans Google. */
 function calDotsHTML() {
-  const shown = (calCals || []).filter(c => (prefs.calShow || []).includes(c.id));
+  const known = new Map(calWhoCache().map(o => [o.key, o.name]));
+  const shown = [...(calCals || []).filter(c => (prefs.calShow || []).includes(c.id)).map(c => ({ key: c.id.toLowerCase(), name: c.name, color: c.color })),
+    ...(prefs.gList ? prefs.calWho || [] : []).map(key => ({ key, name: known.get(key) || key, color: '' }))];
   if (!shown.length) return '';
-  return `<div class="cal-shown" role="img" aria-label="Agendas affichés : ${esc(shown.map(c => c.name).join(', '))}">${shown.map(c => {
-    const col = calHex((prefs.calOrg || {})[c.id.toLowerCase()]) || c.color;
-    return `<i class="cal-dot" title="${esc(c.name)}" ${col ? `style="background:${col}"` : ''}></i>`;
+  return `<div class="cal-shown" role="img" aria-label="Affichés : ${esc(shown.map(o => o.name).join(', '))}">${shown.map(o => {
+    const col = calHex((prefs.calOrg || {})[o.key]) || o.color;
+    return `<i class="cal-dot" title="${esc(o.name)}" ${col ? `style="background:${col}"` : ''}></i>`;
   }).join('')}</div>`;
 }
 function calPaint() {
@@ -345,20 +355,62 @@ function calCalendars() {
     await calTargets(true); calCalendarsSheet();
   }).catch(e => { closeSheet(); toast(calError(e)); });
 }
+/* Organisateurs : ceux de tous les évènements, toutes années confondues. Seul le champ « organisateur » est demandé à Google ; le résultat
+ * est gardé sur l'appareil pour que la liste s'ouvre tout de suite, puis relu à chaque ouverture. */
+const CAL_WHO_KEY = 'applimemo2.calwho';
+const calAccount = () => ((calCals || []).find(c => c.primary) || {}).id || '';
+function calWhoCache() {
+  try { const o = JSON.parse(localStorage.getItem(CAL_WHO_KEY)); return o && (!calCals || o.account === calAccount()) && Array.isArray(o.list) ? o.list : []; } catch (e) { return []; }
+}
+async function calScanWho() {
+  const got = await Promise.allSettled(calCals.map(c => Gcal.listEvents({ singleEvents: 'false', maxResults: '2500', fields: 'items(organizer),nextPageToken' }, c.id, 40)));
+  if (got.every(r => r.status === 'rejected')) throw got[0].reason;
+  const seen = new Map();
+  got.forEach(r => r.status === 'fulfilled' && r.value.items.forEach(ev => {
+    const who = calOrganizer(ev);
+    if (who) seen.set(who.key, { ...who, count: ((seen.get(who.key) || {}).count || 0) + 1 });
+  }));
+  const list = [...seen.values()];
+  try { localStorage.setItem(CAL_WHO_KEY, JSON.stringify({ account: calAccount(), list })); } catch (e) { /* ignoré */ }
+  return list;
+}
 function calCalendarsSheet() {
   if ($('#sheet').hidden || !$('#cal-list')) return;   // fenêtre refermée pendant le chargement
-  const chosen = new Set(prefs.calShow || []);
+  const chosen = new Set(prefs.calShow || []), who = new Set(prefs.calWho || []), ids = new Set(calCals.map(c => c.id.toLowerCase()));
   const list = calCals.slice().sort((a, b) => calIsTarget(b.id) - calIsTarget(a.id) || a.name.localeCompare(b.name, 'fr'));
-  openSheet(`<h3>🗓 Affichage par calendrier</h3><p class="meta">Coche les agendas à afficher. Aucun coché : tous sont affichés.</p>
-    <div class="btn-list">${list.map((o, i) => `<label class="cal-pick"><input type="checkbox" data-i="${i}" ${chosen.has(o.id) ? 'checked' : ''}><i class="cal-dot" ${o.color ? `style="background:${o.color};border-color:${o.color}"` : ''}></i>
+  const dot = col => `<i class="cal-dot" ${col ? `style="background:${col};border-color:${col}"` : ''}></i>`;
+  const card = openSheet(`<h3>🗓 Affichage par calendrier</h3><p class="meta">Coche ce que tu veux voir : des agendas, des organisateurs, ou les deux. Rien de coché : tout est affiché.</p>
+    <h4 class="cal-head">Agendas</h4>
+    <div class="btn-list">${list.map((o, i) => `<label class="cal-pick"><input type="checkbox" data-i="${i}" ${chosen.has(o.id) ? 'checked' : ''}>${dot(o.color)}
       <span class="grow"><strong>${esc(o.name)}</strong><span class="meta">${[calIsTarget(o.id) && 'agenda des Préférences', !calWritable(o) && 'consultation seule'].filter(Boolean).join(' · ')}</span></span></label>`).join('')}</div>
-    <div class="row sheet-foot"><button type="button" class="grow" data-none>Tout décocher</button><button type="button" class="grow btn-gold" data-ok>Afficher</button></div>`, c => {
-    $('[data-none]', c).onclick = () => $$('[data-i]', c).forEach(b => (b.checked = false));
-    $('[data-ok]', c).onclick = () => {
-      prefs.calShow = $$('[data-i]', c).filter(b => b.checked).map(b => list[+b.dataset.i].id);
-      savePrefs(); closeSheet(); calData = null; calFail = null; calShow();
-    };
-  });
+    <h4 class="cal-head">Organisateurs</h4>
+    <input type="search" class="cal-find" placeholder="Chercher un organisateur" autocomplete="off">
+    <div class="btn-list cal-who"></div><p class="meta cal-scan" role="status">Recherche dans tous tes évènements…</p>
+    <div class="row sheet-foot"><button type="button" class="grow" data-none>Tout décocher</button><button type="button" class="grow btn-gold" data-ok>Afficher</button></div>`);
+  const box = $('.cal-who', card), find = $('.cal-find', card), note = $('.cal-scan', card);
+  const sieve = () => { const q = norm(find.value); $$('.cal-pick', box).forEach(l => { l.hidden = !!q && !norm(l.textContent).includes(q); }); };
+  /** Les agendas, déjà listés au-dessus, ne sont pas répétés ; un organisateur coché reste listé même s'il n'est plus trouvé. */
+  const draw = found => {
+    const all = new Map(found.filter(o => !ids.has(o.key)).map(o => [o.key, o]));
+    who.forEach(key => { if (!all.has(key) && !ids.has(key)) all.set(key, { key, name: key, mail: '', count: 0 }); });
+    box.innerHTML = [...all.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(o => `<label class="cal-pick"><input type="checkbox" data-who="${esc(o.key)}" ${who.has(o.key) ? 'checked' : ''}>${dot(calHex((prefs.calOrg || {})[o.key]))}
+      <span class="grow"><strong>${esc(o.name)}</strong><span class="meta">${esc(o.mail !== o.name ? o.mail : '')}</span></span></label>`).join('');
+    find.hidden = all.size < 8;
+    sieve();
+    return all.size;
+  };
+  const cached = calWhoCache();
+  draw(cached);
+  find.oninput = sieve;
+  box.onchange = e => { const k = e.target.dataset.who; if (e.target.checked) who.add(k); else who.delete(k); };
+  calScanWho().then(found => { if (card.isConnected) note.textContent = draw(found) ? '' : 'Aucun autre organisateur que tes agendas.'; })
+    .catch(e => { if (card.isConnected) note.textContent = '⚠ Recherche impossible : ' + calError(e); });
+  $('[data-none]', card).onclick = () => { who.clear(); $$('input[type=checkbox]', card).forEach(b => (b.checked = false)); };
+  $('[data-ok]', card).onclick = () => {
+    prefs.calShow = $$('[data-i]', card).filter(b => b.checked).map(b => list[+b.dataset.i].id);
+    prefs.calWho = [...who];
+    savePrefs(); closeSheet(); calData = null; calFail = null; calShow();
+  };
 }
 
 /* ---------- Choix de la période ---------- */

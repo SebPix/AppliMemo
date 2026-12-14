@@ -285,6 +285,11 @@ body.on-cal .top-row h1::first-letter { text-transform: uppercase; }
 /* pastilles des agendas cochés, juste sous le titre */
 .cal-shown { flex: 0 0 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: -7px 0 3px; pointer-events: none; }
 .cal-shown .cal-dot { width: 13px; height: 13px; border: 2px solid #fff; background: #bbb; }
+.cal-head { margin: 12px 0 6px; font-size: 14px; }
+.cal-find { margin-bottom: 8px; }
+.cal-scan:empty { display: none; }
+.sheet-card .cal-pick .grow { min-width: 0; }
+.sheet-card .cal-pick .grow .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px dashed var(--muted); }
 /* clignotement discret (opacité 100 → 50 %) : un cycle toutes les 1 500 ms */
 .cal-ev.blink, .cal-tile.blink { animation: calblink 1.5s ease-in-out infinite; }

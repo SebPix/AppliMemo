@@ -116,7 +116,8 @@ const Gcal = (() => {
   const ensure = () => (connected() ? Promise.resolve() : connect());
   function disconnect() {
     if (token && gsiReady()) try { google.accounts.oauth2.revoke(token); } catch (e) { /* ignoré */ }
-    token = ''; expires = 0; hasList = false; prefs.gOnce = false; prefs.gOff = true; delete prefs.gList; savePrefs();
+    token = ''; expires = 0; hasList = false; try { localStorage.removeItem('applimemo2.calwho'); } catch (e) { /* liste des organisateurs, voir calendrier.js */ }
+    prefs.gOnce = false; prefs.gOff = true; delete prefs.gList; savePrefs();
     try { localStorage.removeItem(HASH_KEY); } catch (e) { /* ignoré */ }   // prochaine connexion : écran de choix du compte
   }
 
@@ -148,9 +149,9 @@ const Gcal = (() => {
 
   /** Évènements de l’agenda cible répondant à ces critères (timeMin, timeMax…), une ligne par occurrence d’un évènement répété.
    *  Renvoie { items, more } ; more : au-delà de 2 500, la suite n’est pas lue. */
-  async function listEvents(params, cal = calId()) {
+  async function listEvents(params, cal = calId(), pages = 10) {
     const items = []; let page = '';
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < pages; i++) {
       const q = new URLSearchParams({ singleEvents: 'true', maxResults: '250', ...params });
       if (page) q.set('pageToken', page);
       const r = await fetch(API + encodeURIComponent(cal) + '/events?' + q, { headers: { Authorization: 'Bearer ' + token } });
