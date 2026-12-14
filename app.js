@@ -286,6 +286,7 @@ function render() {
   document.body.classList.toggle('on-menu', r.name === 'menu');
   { const fr = $('#filter-rows'); fr.hidden = true; fr.innerHTML = ''; }   // lignes de filtres : propres à la liste complète d'Accès rapide
   libChrome();
+  viewButton(r);
   { // à gauche de la barre du haut : flèches « page précédente » + icône de la rubrique
     // rubrique Mémos : l'icône du type consulté (Adresses mail, Anniversaires…), celle des Mémos ailleurs
     const memoIco = r.name === 'type' && TYPE_META[r.type] ? TYPE_META[r.type].icon : r.name === 'mdp' ? TYPE_META.password.icon : n ? TYPE_META[n.type].icon : '📝';

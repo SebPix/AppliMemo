@@ -211,7 +211,7 @@ function coffresPage(app) {
   setTitle('COFFRES-FORTS');
   const docs = liveNotes().filter(isSecured).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
   const shown = [...coffres(), ...state.vaults.filter(c => c.id !== PERSO && c.deletedAt && docs.some(n => coffreOf(n) === c))];
-  const rows = list => list.map(n => noteRow(n, [TYPE_META[n.type].one, keepShort(n)].filter(Boolean).join(' · '))).join('');
+  const rows = list => docList(list, viewOf('password'), n => noteRow(n, [TYPE_META[n.type].one, keepShort(n)].filter(Boolean).join(' · ')));
   const alone = docs.filter(n => !coffreOf(n)), p = persoCoffre(), open = !!p && keys.has(p.salt);
   app.innerHTML = `<section class="part part-perso"><h2>🔑 Mes mots de passe</h2>
       <a class="lrow perso-go" href="#/mdp"><span>${open ? '🔓' : '🔒'}</span><span class="grow"><strong>${p ? 'Ouvrir mes mots de passe' : 'Créer mon espace « Mes mots de passe »'}</strong><span class="meta">Mes comptes et sites personnels, classés à ma façon</span></span><span aria-hidden="true">›</span></a></section>

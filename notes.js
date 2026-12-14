@@ -94,7 +94,7 @@ let mmQ = '';
 VIEWS.memos = app => {
   const notes = liveNotes();
   const favs = notes.filter(n => n.fav), recents = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
-  const list = arr => arr.map(n => noteRow(n)).join('');   // favoris et récents : le titre seulement
+  const list = arr => docList(arr, viewOf('memos'), n => noteRow(n));   // favoris et récents : le titre seulement
   app.innerHTML = `
     <div class="tiles">${MEMO_CATS.map(t => `<a class="tile" href="#/memos/type/${t}"><span class="ti">${TYPE_META[t].icon}</span>
       <strong>${TYPE_META[t].label}</strong><span class="meta">${notes.filter(n => inCat(n, t)).length}</span></a>`).join('')}</div>
@@ -106,7 +106,7 @@ VIEWS.memos = app => {
     res.hidden = !words.length; $('#mm-body', app).hidden = !!words.length;
     if (!words.length) return;
     const hits = notes.filter(n => words.every(w => norm(noteTitle(n) + ' ' + noteText(n)).includes(w))).sort((x, y) => y.updatedAt - x.updatedAt);
-    res.innerHTML = hits.length ? hits.map(n => noteRow(n, TYPE_META[n.type].one)).join('') : '<p class="empty small">Aucun mémo ne correspond.</p>';
+    res.innerHTML = hits.length ? docList(hits, viewOf('memos'), n => noteRow(n, TYPE_META[n.type].one)) : '<p class="empty small">Aucun mémo ne correspond.</p>';
   };
   $('#mm-q', app).oninput = debounce(e => { mmQ = e.target.value; search(); }, 120);
   search();
@@ -167,7 +167,7 @@ function notesPage(app, type, ctx = null) {
   if (opt.rec) notes = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, RECENT_MAX);
   [...sel].forEach(id => { if (!notes.some(n => n.id === id)) sel.delete(id); });
   const empty = opt.fav || opt.keep || tsel.size || (opt.rec && inside.length) ? `${none} ${what} ne correspond à ces filtres.` : shownBinder ? `${none} ${what} dans ce classeur.` : voice ? 'Aucun vocal pour l’instant.<br>Appuie sur « Nouveau vocal » pour enregistrer.' : 'Aucune note pour l’instant.';
-  const view = ctx ? binderView() : '', cols = COLS[view];
+  const view = ctx ? binderView() : viewOf(type), cols = COLS[view];
   const vsub = ctx ? new Set(subtreeIds(ctx.binder).slice(1)) : null;
   const boxIn = n => (n.binders || []).find(x => vsub.has(x)) || ctx.binder;   // dossier d'où on prend le fichier (glisser-déposer)
   const entry = (n, from) => {
@@ -176,12 +176,12 @@ function notesPage(app, type, ctx = null) {
     return `<div class="cl-li" data-id="${n.id}" ${ctx ? `data-from="${from}"` : ''}>${opt.select ? `<input type="checkbox" data-sel aria-label="Sélectionner" ${sel.has(n.id) ? 'checked' : ''}>` : ''}
       ${item}</div>`;
   };
-  const asTree = view === 'list' && childrenOf(ctx.binder).length;
+  const asTree = !!ctx && view === 'list' && childrenOf(ctx.binder).length > 0;
   const listHTML = asTree
     ? treeHTML(ctx.binder, entry, id => notes.filter(n => (n.binders || []).includes(id))) + notes.filter(n => !(n.binders || []).some(x => vsub.has(x))).map(n => entry(n, ctx.binder)).join('')
-    : (cols ? childrenOf(ctx.binder).map(binderTile).join('') : '') + notes.map(n => entry(n, ctx ? boxIn(n) : shownBinder)).join('');
+    : (cols && ctx ? childrenOf(ctx.binder).map(binderTile).join('') : '') + notes.map(n => entry(n, ctx ? boxIn(n) : shownBinder)).join('');
   app.innerHTML = `<div class="new-row ${ctx ? 'wraps' : ''}"><button type="button" class="btn-gold new-memo" id="dv-new">${voice ? '＋ Nouveau vocal' : '＋ Nouvelle Note'}</button>
-      ${ctx ? '<button type="button" class="new-side" id="dv-sub" title="Nouveau sous-classeur" aria-label="Nouveau sous-dossier"><span aria-hidden="true">＋</span>Sous-dossier</button><button type="button" class="new-side" id="b-view"><span aria-hidden="true">▦</span>Affichage</button>' : ''}
+      ${ctx ? '<button type="button" class="new-side" id="dv-sub" title="Nouveau sous-classeur" aria-label="Nouveau sous-dossier"><span aria-hidden="true">＋</span>Sous-dossier</button>' : ''}
       ${voice ? '' : '<button type="button" class="new-side" id="dv-tpl"><span aria-hidden="true">📑</span>Note type</button>'}<button type="button" class="new-side ${opt.select ? 'on' : ''}" id="dv-select" aria-pressed="${opt.select}"><span aria-hidden="true">☑</span>Sélectionner</button>${filterToggleHTML(key)}<button type="button" class="new-side new-hash ${opt.tagRow || tsel.size ? 'on' : ''}" id="dv-tags" aria-expanded="${opt.tagRow}" aria-controls="tg-row" title="Filtrer par #"><span aria-hidden="true">#</span>${tsel.size ? tsel.size : 'Tags'}</button></div>${opt.open ? filterRowHTML(key) : ''}
     ${opt.tagRow ? `<div class="tg-row" id="tg-row" role="group" aria-label="Filtrer par #">${tagMap.size ? [...tagMap.values()].sort((a, b) => a.label.localeCompare(b.label, 'fr')).map(t => `<button type="button" class="tgchip ${tsel.has(t.key) ? 'on' : ''}" data-tk="${esc(t.key)}" aria-pressed="${tsel.has(t.key)}">#${esc(t.label)} <span class="meta">${t.count}</span></button>`).join('') : '<span class="meta">Aucun # pour l’instant : écris #mot dans un document.</span>'}</div>` : ''}
     ${ctx && !view ? `<div class="tiles">${childrenOf(ctx.binder).map(binderTile).join('')}</div>` : ''}
@@ -191,7 +191,7 @@ function notesPage(app, type, ctx = null) {
     ${notes.length && opt.select ? `<div class="cl-sel"><label class="cl-all"><input type="checkbox" id="pg-all" aria-label="Tout sélectionner"> <span class="meta" id="pg-cnt"></span></label>
       <div class="cl-acts"><button class="mini" data-act="file">📁 Classer</button><button class="mini" data-act="rename">✎ Renommer</button>${voice ? '' : '<button class="mini" data-act="dup">⧉ Dupliquer</button>'}<button class="mini danger" data-act="del">🗑 Supprimer</button><i class="cl-sep" aria-hidden="true"></i><button class="mini" data-act="prot">🔐 Protéger</button><button class="mini" data-act="keep">⏱ Durée</button><button class="mini" data-act="cal">📆 Agenda</button><button class="mini" data-act="tag">#️⃣ Raccourcis</button><button class="mini" data-act="share">📤 Partager</button><button class="mini" data-act="dl">⬇️ Télécharger</button></div></div>` : ''}
     <div id="pg-list" class="${cols ? 'tiles cols-' + cols : asTree ? 'tree-list' : ''}">${listHTML}</div>${notes.length ? '' : `<p class="empty">${empty}</p>`}`;
-  if (ctx) { bindTree(app); $('#b-view', app).onclick = binderViewSheet; }
+  if (ctx) bindTree(app);
   const visible = () => {
     const words = norm(pageQ[key]).split(/\s+/).filter(Boolean);
     return notes.filter(n => words.every(w => norm(noteTitle(n) + ' ' + noteText(n)).includes(w)));
@@ -246,7 +246,7 @@ VIEWS.type = (app, r) => {
   setTitle(TYPE_META[t].label.toUpperCase());
   const notes = liveNotes().filter(n => n.type === t).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
   app.innerHTML = `<button class="btn-gold" id="t-new" style="width:100%;margin-bottom:12px">＋ Nouveau : ${esc(TYPE_META[t].one)}</button>
-    ${notes.length ? notes.map(n => noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '))).join('') : '<p class="empty">Rien ici pour l’instant.</p>'}`;
+    ${notes.length ? docList(notes, viewOf(t), n => noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '))) : '<p class="empty">Rien ici pour l’instant.</p>'}`;
   $('#t-new', app).onclick = () => createNoteFlow(t);
 };
 

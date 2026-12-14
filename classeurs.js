@@ -365,7 +365,6 @@ const tagboxTile = () => `<a class="tile tile-smart" href="#/classeur/${TAGBOX}"
     <span class="meta">${plural(notesWithTags().length, 'élément')} · intelligent</span></a>`;
 const newTile = label => `<button type="button" class="tile tile-new" id="b-new"><span class="ti">＋</span><strong>${label}</strong></button>`;
 
-const viewBtn = '<button type="button" class="new-side" id="b-view"><span aria-hidden="true">▦</span>Affichage</button>';
 VIEWS.classeurs = app => {
   const roots = childrenOf(''), view = binderView();
   let body;
@@ -378,10 +377,9 @@ VIEWS.classeurs = app => {
     body = `<div class="tiles ${COLS[view] ? 'cols-' + COLS[view] : ''}">${roots.map(binderTile).join('')}${tagboxTile()}${binderTile()}
       ${newTile('Créer un classeur')}</div>`;
   }
-  app.innerHTML = `<div class="row binder-acts end">${viewBtn}</div>${body}
+  app.innerHTML = `${body}
     ${roots.some(b => b.id !== VOCBOX) ? '' : '<p class="empty">Aucun classeur pour l’instant.<br>Crée le premier pour y ranger tes notes et mémos.</p>'}`;
   $('#b-new', app).onclick = () => createBinderFlow('');
-  $('#b-view', app).onclick = binderViewSheet;
   bindTree(app);
 };
 
@@ -405,7 +403,7 @@ function tagboxView(app, box = TAGBOX) {
       `<button type="button" class="tgchip ${tgSel.has(t.key) ? 'on' : ''}" data-k="${esc(t.key)}" aria-pressed="${tgSel.has(t.key)}">#${esc(t.label)} <span class="meta">${t.count}</span></button>`).join('')}</div>
     <div class="meta" id="tg-count" style="margin:2px 4px 6px"></div>
     ${notes.length ? searchHTML('b-q', 'Rechercher…', bdQ) : ''}
-    <div id="b-list">${notes.length ? notes.map(n => `<div class="cl-li" data-id="${n.id}">${noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '), 'grow s-memos', { href: noteHref(n.id, box), under: binderLabels(n, box), from: box })}</div>`).join('')
+    <div id="b-list" class="${COLS[binderView()] ? 'tiles cols-' + COLS[binderView()] : ''}">${notes.length ? notes.map(n => fileEntry(n, box, binderView())).join('')
       : '<p class="empty">Aucun document ne contient de #.<br>Écris par exemple #idée dans une note : elle apparaîtra ici.</p>'}</div>`;
   const apply = () => {
     const words = norm(bdQ).split(/\s+/).filter(Boolean);
@@ -455,11 +453,10 @@ VIEWS.classeur = (app, r) => {
     : view === 'list' ? `<div id="b-list" class="tree-list">${branches}${entries}${notes.length || subs.length ? '' : `<p class="empty">${empty}</p>`}</div>`
       : `<div id="b-list">${entries || `<p class="empty">${empty}</p>`}</div>`;
   app.innerHTML = `<div class="row binder-acts"><button class="btn-gold grow" id="b-add">${unfiled ? '＋ Créer' : '＋ Créer ici'}</button>
-      ${unfiled ? '' : '<button type="button" class="new-side" id="b-pick"><span aria-hidden="true">☑</span>Choisir des notes</button><button type="button" class="new-side" id="b-sub"><span aria-hidden="true">＋</span>Sous-dossier</button>'}${viewBtn}
+      ${unfiled ? '' : '<button type="button" class="new-side" id="b-pick"><span aria-hidden="true">☑</span>Choisir des notes</button><button type="button" class="new-side" id="b-sub"><span aria-hidden="true">＋</span>Sous-dossier</button>'}
       ${unfiled ? '' : '<button type="button" class="new-side ico-only" id="b-look" title="Couleur et icône" aria-label="Couleur et icône"><span aria-hidden="true">🎨</span></button>'}</div>
     ${folders}${searchable ? searchHTML('b-q', 'Rechercher…', bdQ) : ''}${list}`;
   bindTree(app);
-  $('#b-view', app).onclick = binderViewSheet;
   const search = () => {
     const words = norm(bdQ).split(/\s+/).filter(Boolean);
     const box = $('#b-list', app); box.classList.toggle('searching', !!words.length);   // une recherche regarde aussi dans les dossiers repliés

@@ -37,24 +37,80 @@ function treePop(n) {
   };
 }
 
-/* ---------- Modes d'affichage des fichiers et dossiers ---------- */
+/* ---------- Modes d'affichage des listes de documents (et des dossiers) ----------
+ * Bouton à droite du titre : un clic passe à la vue suivante ; maintenu 1 s, il ouvre la fenêtre « Affichage »,
+ * où l'on choisit une vue et celle « par défaut ». Une page = une clé (voir viewKey) ; tous les classeurs partagent « classeurs ».
+ * La vue en cours dure tant que l'appli est ouverte ; à l'ouverture, c'est celle par défaut (prefs.viewDef, propre à l'appareil). */
 const VIEW_MODES = { sm: ['▪▪▪▪', 'Petites icônes', '4 par ligne'], md: ['▪▪▪', 'Moyennes icônes', '3 par ligne'], lg: ['▪▪', 'Grandes icônes', '2 par ligne'], list: ['☰', 'Liste', ''] };
 const COLS = { sm: 4, md: 3, lg: 2 };
-/** Fenêtre centrale de choix ; options : [[clé, icône, libellé, précision]]. */
-function viewSheet(current, options, onPick) {
-  openSheet(`<h3>Affichage</h3><div class="btn-list">${options.map(([k, ic, label, desc]) => `<button type="button" class="keepopt" data-k="${k}"><span class="ko-ic vm-ic">${ic}</span>
-    <span class="grow"><strong>${label}</strong>${desc ? `<br><span class="meta">${desc}</span>` : ''}</span>${k === current ? '<b>✓</b>' : ''}</button>`).join('')}</div>`, c =>
-    $$('[data-k]', c).forEach(b => (b.onclick = () => { closeSheet(); onPick(b.dataset.k); })));
+const LIST_OPTS = ['list', 'lg', 'md', 'sm'].map(k => [k, ...VIEW_MODES[k]]);
+const BINDER_OPTS = [['', '▤', 'Standard', 'Dossiers en tuiles, fichiers en lignes'], ...['sm', 'md', 'lg'].map(k => [k, ...VIEW_MODES[k]]),
+  ['list', '☰', 'Liste', 'Arborescence : chaque dossier et son contenu en retrait']];
+const viewNow = {};   // clé → vue choisie depuis l'ouverture de l'appli
+const viewOpts = key => (key === 'classeurs' ? BINDER_OPTS : LIST_OPTS);
+const knownView = (key, k) => viewOpts(key).some(o => o[0] === k);
+function defaultView(key) {
+  const d = (prefs.viewDef || {})[key], old = key === 'lib' ? prefs.libView : key === 'classeurs' ? prefs.binderView : undefined;   // old : choix fait avant cette version
+  return [d, old, viewOpts(key)[0][0]].find(k => knownView(key, k));
 }
-/** Classeurs : « Standard » (dossiers en tuiles, fichiers en lignes) reste le choix de départ. */
-const binderView = () => (VIEW_MODES[prefs.binderView] ? prefs.binderView : '');
-const binderViewSheet = () => viewSheet(binderView(), [['', '▤', 'Standard', 'Dossiers en tuiles, fichiers en lignes'],
-  ...['sm', 'md', 'lg'].map(k => [k, ...VIEW_MODES[k]]), ['list', '☰', 'Liste', 'Arborescence : chaque dossier et son contenu en retrait']],
-  k => { prefs.binderView = k; savePrefs(); render(); });
-/** Bibliothèque : la liste reste le choix de départ. */
-const libView = () => (COLS[prefs.libView] ? prefs.libView : 'list');
-const libViewSheet = () => viewSheet(libView(), ['list', 'lg', 'md', 'sm'].map(k => [k, ...VIEW_MODES[k]]), k => { prefs.libView = k; savePrefs(); render(); });
+const viewOf = key => (knownView(key, viewNow[key]) ? viewNow[key] : defaultView(key));
+const binderView = () => viewOf('classeurs');
+const libView = () => viewOf('lib');
+/** La page affichée a-t-elle une liste de documents ? Sa clé, sinon ''. */
+function viewKey(r) {
+  if (r.name === 'biblio') return libOverview ? 'quick' : 'lib';
+  if (r.name === 'classeurs' || r.name === 'classeur') return 'classeurs';
+  if (r.name === 'type') return TYPE_META[r.type] ? r.type : '';
+  return r.name === 'memos' || r.name === 'tag' ? r.name : '';
+}
+/** Redessine la page sans la faire remonter. */
+function redrawView() { const y = window.scrollY, by = document.body.scrollTop; render(); document.body.scrollTop = by; if (y) window.scrollTo(0, y); }
+function setView(key, k) { viewNow[key] = k; redrawView(); }
+/** Clic : la vue suivante. */
+function nextView(key) {
+  const opts = viewOpts(key), i = opts.findIndex(o => o[0] === viewOf(key)), next = opts[(i + 1) % opts.length];
+  setView(key, next[0]); toast(next[2]);
+}
+/** Fenêtre « Affichage » : la vue à montrer (✓) et celle par défaut (case cochée). */
+function viewSheet(key) {
+  const cur = viewOf(key), def = defaultView(key);
+  openSheet(`<h3>Affichage</h3><div class="vm-head meta">Affichage par défaut</div><div class="btn-list">${viewOpts(key).map(([k, ic, label, desc]) => `<div class="vm-row">
+    <button type="button" class="keepopt grow" data-k="${k}"><span class="ko-ic vm-ic">${ic}</span><span class="grow"><strong>${label}</strong>${desc ? `<br><span class="meta">${desc}</span>` : ''}</span>${k === cur ? '<b>✓</b>' : ''}</button>
+    <label class="vm-def"><input type="checkbox" data-def="${k}" ${k === def ? 'checked' : ''} aria-label="Affichage par défaut : ${label}"></label></div>`).join('')}</div>`, c => {
+    $$('[data-k]', c).forEach(b => (b.onclick = () => { closeSheet(); setView(key, b.dataset.k); }));
+    $$('[data-def]', c).forEach(b => (b.onchange = () => {
+      const k = b.dataset.def;   // une seule case cochée : la décocher ne change rien
+      prefs.viewDef = { ...prefs.viewDef, [key]: k }; savePrefs(); setView(key, k); viewSheet(key);
+    }));
+  });
+}
+/** Appelé par render() : montre le bouton sur les pages à liste. */
+function viewButton(r) {
+  const key = viewKey(r), b = $('#top-view');
+  b.hidden = !key; b.dataset.key = key;
+  $('.top-row').classList.toggle('has-view', !!key);
+}
+(() => {
+  const b = $('#top-view');
+  let timer = 0, long = false, x = 0, y = 0;
+  const cancel = () => clearTimeout(timer);
+  b.addEventListener('pointerdown', e => {
+    cancel(); long = false; x = e.clientX; y = e.clientY;
+    if (e.button > 0) return;
+    timer = setTimeout(() => { long = true; if (navigator.vibrate) navigator.vibrate(15); viewSheet(b.dataset.key); }, 1000);
+  });
+  b.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 12) cancel(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, cancel));
+  b.addEventListener('touchend', e => { if (long && e.cancelable) e.preventDefault(); });   // le doigt qui se lève ne doit pas refermer la fenêtre
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('click', () => { if (!long) nextView(b.dataset.key); long = false; });
+})();
 
+/** Des documents : en lignes (rows) ou en tuiles, selon la vue. */
+function docList(notes, view, row, tileOpts = () => ({})) {
+  const cols = COLS[view];
+  return cols && notes.length ? `<div class="tiles cols-${cols}">${notes.map(n => noteTile(n, tileOpts(n))).join('')}</div>` : notes.map(row).join('');
+}
 /** Contenu d'une tuile de fichier. */
 const gtileInner = n => `<span class="gt-ic">${isEph(n) ? ephGlass : noteIcon(n)}</span><span class="nm">${titleHTML(noteTitle(n))}</span>${n.fav && !isEph(n) ? '<b class="gt-fav">★</b>' : ''}${lockBadge(n)}`;
 /** Fichier en tuile. Appui d'1 s : toutes les options (voir rowswipe.js) ; une tuile ne se glisse pas vers la gauche. */

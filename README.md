@@ -23,9 +23,15 @@ Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris 
 - **Document éphémère** : « +24h », à côté du temps restant, repousse sa suppression d'un jour.
 - **Sélections multiples** (clavier) : ⌘ + glisser (Ctrl ailleurs que sur Mac) ajoute un morceau de texte ; la mise en forme s'applique à tous. ⌘ + clic sur un morceau le retire ; un clic simple ou une frappe les oublie.
 
-## Affichage des classeurs et de la Bibliothèque
-- **Classeurs** (bouton **▦ Affichage**) : Standard (dossiers en tuiles, fichiers en lignes) · petites, moyennes ou grandes icônes (4, 3, 2 par ligne) · Liste (arborescence, contenu en retrait, dossiers repliables).
-- **Bibliothèque** (bouton dans la barre du haut) : Liste (par défaut) · grandes, moyennes ou petites icônes.
+## Affichage des listes
+Sur toute page qui liste des documents (Notes et autres mémos, accueil Mémos, Coffres-forts, Bibliothèque, Accès rapide, page d'un #, Classeurs), le bouton aux **neuf carrés**, à droite du titre :
+
+- **un clic** passe à la vue suivante ;
+- **maintenu 1 s**, il ouvre la fenêtre « Affichage » : choisir une vue, et cocher celle qui sera **par défaut**.
+
+Les vues : Liste · grandes, moyennes ou petites icônes (2, 3, 4 par ligne). Classeurs : Standard (dossiers en tuiles, fichiers en lignes) · petites, moyennes ou grandes icônes · Liste (arborescence, contenu en retrait, dossiers repliables).
+La vue par défaut est retenue sur l'appareil, pour chaque rubrique (tous les classeurs ensemble) ; la vue choisie par un clic dure tant que l'appli est ouverte.
+
 - **Glisser-déposer** (pages des classeurs) : un fichier ou un dossier sur un dossier. À la souris : cliquer et glisser ; au doigt : maintenir un court instant puis glisser. Un bandeau en haut permet de remonter d'un niveau ou de sortir du dossier. Un fichier déplacé quitte le dossier d'où on l'a pris et garde ses autres classeurs ; « Annuler » revient en arrière.
 
 **Fenêtres** : toutes s'ouvrent au centre, sur un fond légèrement flouté (`--blur` dans `styles.css`) ; un toucher en dehors les referme.

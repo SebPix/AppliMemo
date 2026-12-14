@@ -156,7 +156,7 @@ function fullItems() {
   return liveNotes().map(n => {
     const text = noteTitle(n) + '\n' + noteText(n), bs = bindersOf(n);
     return { at: n.updatedAt, name: noteTitle(n), cat: TYPE_META[n.type].label, keep: keepOf(n), themes: Core.extractTags(text).map(t => t.label),
-      binders: bs.length ? [...new Set(bs.flatMap(b => lineage(b).map(x => x.id)))] : [UNFILED], hay: norm([text, ...bs.map(binderPath)].join('\n')), html: quickRow(n) };   // filtrer un classeur inclut ses sous-classeurs
+      binders: bs.length ? [...new Set(bs.flatMap(b => lineage(b).map(x => x.id)))] : [UNFILED], hay: norm([text, ...bs.map(binderPath)].join('\n')), note: n };   // filtrer un classeur inclut ses sous-classeurs
   });
 }
 /* Filtres de la liste complète : les rubriques sont les boutons de la page ; chacune déploie ses propositions sous la barre (plusieurs choix possibles). */
@@ -170,7 +170,7 @@ function drawFullList(box, useFilters = false) {
   const items = fullItems()
     .filter(x => words.every(w => x.hay.includes(w)) && (!F.bd.size || x.binders.some(b => F.bd.has(b))) && (!F.cat.size || F.cat.has(x.cat)) && (!F.keep.size || F.keep.has(x.keep)) && (!thSet.size || x.themes.some(t => thSet.has(norm(t)))))
     .sort((x, y) => F.sort === 'name' ? x.name.localeCompare(y.name, 'fr') : F.sort === 'cat' ? x.cat.localeCompare(y.cat, 'fr') || y.at - x.at : y.at - x.at);
-  box.innerHTML = items.length ? items.map(x => x.html).join('') : '<p class="empty small">Rien ne correspond.</p>';
+  box.innerHTML = items.length ? docList(items.map(x => x.note), viewOf('quick'), quickRow) : '<p class="empty small">Rien ne correspond.</p>';
 }
 function fullFilterBar() {
   const E = fullItems();
@@ -219,7 +219,7 @@ function libraryOverview(app) {
   const part = (list, key, empty) => {
     if (!list.length) return `<p class="empty small">${empty}</p>`;
     const more = qMore[key], shown = more ? list : list.slice(0, 5);
-    return shown.map(quickRow).join('') + (list.length > 5 ? `<button type="button" class="more-row" data-more="${key}">${more ? 'Afficher moins ▴' : `Afficher plus (${list.length - 5}) ▾`}</button>` : '');
+    return docList(shown, viewOf('quick'), quickRow) + (list.length > 5 ? `<button type="button" class="more-row" data-more="${key}">${more ? 'Afficher moins ▴' : `Afficher plus (${list.length - 5}) ▾`}</button>` : '');
   };
   app.innerHTML = `${searchHTML('quick-q', 'Rechercher dans tous les mémos…', libFullQ)}<div id="quick-res" hidden></div>
     <div id="quick-body"><div class="h2">★ Favoris</div>${part(favs, 'fav', 'Aucun favori. Touche ☆ dans une note pour en ajouter.')}
@@ -235,9 +235,6 @@ function libraryOverview(app) {
 
 VIEWS.biblio = app => {
   if (libOverview) return libraryOverview(app);
-  $('#view-title').innerHTML = 'BIBLIOTHÈQUE<span class="vt-tgl"><button type="button" data-vt="view">▦ Affichage</button></span>';   // toucher le titre ramène toujours au Menu
-  $('#view-title [data-vt]').onclick = e => { e.stopPropagation(); libViewSheet(); };
-  $('.top-row').classList.add('has-tgl');
   app.innerHTML = `<div class="row" style="margin-bottom:10px"><input type="search" id="lib-q" class="grow" placeholder="Rechercher… (#thème, mot)" value="${esc(libQuery)}" autocomplete="off">
       <button id="lib-sel" class="${libSelect ? 'btn-gold' : ''}">${libSelect ? 'Annuler' : 'Sélection'}</button></div>
     <div id="lib-body"></div>
@@ -260,8 +257,10 @@ VIEWS.tag = (app, r) => {
   setTitle('#' + (tag ? tag.label : r.key).toUpperCase());
   const groups = new Map();
   res.forEach(e => { if (!groups.has(e.kind)) groups.set(e.kind, []); groups.get(e.kind).push(e); });
+  const tagRow = e => rowWrap(e.note, `<a class="lrow item ${isEph(e.note) ? 'eph' : ''} ${docColor(e.note) ? 'bcol' : ''}" style="${colorVars(docColor(e.note))}" href="${e.href}"><span>${isEph(e.note) ? ephGlass : e.icon}</span>
+      <span class="grow"><strong class="nm">${esc(e.title)}</strong><div class="meta">${esc(snippet(e, [], [r.key]))}</div></span>${lockBadge(e.note)}${rowHandle}</a>`);
+  const cols = COLS[viewOf('tag')];
   app.innerHTML = res.length ? `<div class="meta" style="margin:0 4px 6px">${res.length} page${res.length > 1 ? 's' : ''} contiennent <strong>#${esc(tag.label)}</strong></div>
-    ${[...groups].map(([k, list]) => `<div class="h2">${esc(k)}</div>${list.map(e => rowWrap(e.note, `<a class="lrow item ${isEph(e.note) ? 'eph' : ''} ${docColor(e.note) ? 'bcol' : ''}" style="${colorVars(docColor(e.note))}" href="${e.href}"><span>${isEph(e.note) ? ephGlass : e.icon}</span>
-      <span class="grow"><strong class="nm">${esc(e.title)}</strong><div class="meta">${esc(snippet(e, [], [r.key]))}</div></span>${lockBadge(e.note)}${rowHandle}</a>`)).join('')}`).join('')}`
+    ${[...groups].map(([k, list]) => `<div class="h2">${esc(k)}</div>${cols ? `<div class="tiles cols-${cols}">${list.map(e => noteTile(e.note, { href: e.href })).join('')}</div>` : list.map(tagRow).join('')}`).join('')}`
     : '<p class="empty">Plus aucune note ne contient ce thème.</p>';
 };
