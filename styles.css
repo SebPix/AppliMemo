@@ -216,10 +216,8 @@ body.on-menu .top-row h1 { white-space: normal; line-height: 16px; font-size: 13
 .menu-grid { display: grid; grid-template-columns: repeat(2, var(--ms)); grid-template-rows: var(--lowh) var(--ms) var(--ms) var(--lowh); gap: 14px 12px; justify-content: center; }
 :root[data-theme] .menu-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; padding: 6px 4px; border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); text-align: center; font-size: 15px; line-height: 1.2; }
 .menu-btn .mi { font-size: clamp(30px, calc(var(--ms) * .28), 50px); line-height: 1; }
-/* ligne 1 : trois petits boutons sur toute la largeur ; ligne 4 : deux petits boutons rapprochés du centre */
+/* lignes 1 et 4 : trois petits boutons sur toute la largeur */
 .menu-top { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; }
-.menu-grid > .menu-small:nth-child(odd) { justify-self: start; margin-left: 10px; }
-.menu-grid > .menu-small:nth-child(even) { justify-self: end; margin-right: 10px; }
 :root[data-theme] .menu-small { width: 96px; height: var(--lowh); padding: 6px 4px; border-radius: 19px; background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; }
 .menu-small .mi { font-size: clamp(24px, calc(var(--lowh) * .34), 31px); line-height: 1; }
 :root[data-theme] .menu-btn.menu-create { position: relative; border-radius: 0; background: transparent; box-shadow: none; }   /* fond blanc et contour : le dessin CREATE_RING (app.js), dans tous les thèmes */
@@ -248,6 +246,54 @@ body.on-menu .top-row h1 { white-space: normal; line-height: 16px; font-size: 13
 .qa-row span { width: 1.4em; text-align: center; flex: none; }
 :root[data-theme] .qa-row:last-child { border-bottom: 0; }
 :root[data-theme] .qa-row:active { background: rgba(127,127,127,.15); }
+
+/* ===== Calendrier ===== */
+.menu-small .ico-cal { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -.1em; }
+.cal-bar { display: flex; gap: 8px; max-width: 720px; margin: 0 auto; padding: 0 10px 8px; }
+:root[data-theme] .cal-bar button { min-height: 40px; padding: 4px 10px; background: rgba(255,255,255,.25); color: #fff; }
+:root[data-theme] .cal-bar .cal-mode { flex: 1; min-width: 0; text-align: left; line-height: 1.2; }
+.cal-mode strong, .cal-mode span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-mode strong { font-size: 14px; }
+.cal-mode span { font-size: 12px; opacity: .92; }
+:root[data-theme] .cal-bar .cal-refresh { flex: none; font-size: 13px; font-weight: 600; }
+:root[data-theme] .cal-bar .cal-refresh:disabled { opacity: .5; }
+.cal-day { font-size: 14px; font-weight: 700; margin: 14px 4px 6px; }
+.cal-day::first-letter { text-transform: uppercase; }
+.cal-day.today { color: var(--red); }
+.cal-ev { background: var(--card); border-radius: 12px; margin-bottom: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.cal-ev summary { display: flex; gap: 8px; align-items: baseline; padding: 9px 12px; cursor: pointer; list-style: none; }
+.cal-ev summary::-webkit-details-marker { display: none; }
+.cal-ev summary time { flex: none; min-width: 84px; font-size: 13px; font-weight: 700; }
+.cal-ev summary b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-ev[open] summary b { white-space: normal; }
+.cal-body { padding: 0 12px 10px; font-size: 14px; }
+.cal-body:empty { display: none; }
+.cal-desc { white-space: pre-wrap; margin: 4px 0; }
+.cal-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+:root[data-theme] .cal-tile { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; min-height: 0; text-align: left; border-radius: 14px; background: var(--card); color: var(--ink); line-height: 1.25; gap: 3px; padding: 8px; }
+.cal-tile > * { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
+.cal-tile time { font-size: 12px; font-weight: 700; }
+.cal-tile b { -webkit-line-clamp: 2; font-size: 14px; }
+.cal-tile .meta { font-size: 12px; }
+.cal-tile .cal-excerpt { -webkit-line-clamp: 3; }
+.cols-3 .cal-tile { padding: 6px; }
+.cols-3 .cal-tile b { font-size: 13px; }
+.cols-3 .cal-tile time, .cols-3 .cal-tile .meta { font-size: 11px; }
+.cols-4 .cal-tile { padding: 5px 4px; }
+.cols-4 .cal-tile b { font-size: 11.5px; -webkit-line-clamp: 3; }
+.cols-4 .cal-tile time { font-size: 10.5px; -webkit-line-clamp: 2; }
+/* choix d'une date, d'une semaine, d'une période ou d'un mois */
+.cal-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.cal-nav strong { text-transform: capitalize; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
+.cal-grid span { font-size: 12px; font-weight: 700; }
+.sheet-card .cal-grid button { padding: 0; min-height: 40px; border-radius: 8px; }
+.sheet-card .cal-grid button.other { opacity: .4; }
+.sheet-card .cal-grid button.today { box-shadow: 0 0 0 2px var(--red) inset; }
+.sheet-card .cal-grid button.on { background: var(--gold); color: #fff; opacity: 1; }
+.cal-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cal-months button { text-transform: capitalize; }
+.sheet-card .cal-months button.on { background: var(--gold); color: #fff; }
 
 /* ===== 8. Mémos, durée de conservation ===== */
 .k-never { --kc: #2b2b2b; } .k-eph { --kc: #12846e; } .k-date { --kc: #8e44ad; }

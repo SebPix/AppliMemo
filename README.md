@@ -1,11 +1,11 @@
-# AppliMémo 1.2.5
+# AppliMémo 1.2.6
 
 Mes mémos. PWA installable, utilisable hors ligne.
 Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris un par un.
 
 ## Écrans
 - **Barre du bas** : Menu · Classeurs · Mémos · Bibliothèque / Accès rapide · ＋ Créer.
-- **Menu** (4 lignes) : Note rapide · Notes · Accès rapide / Classeurs · Mémos / Bibliothèque · ＋ Créer / Préférences · Améliorations.
+- **Menu** (4 lignes) : Note rapide · Notes · Accès rapide / Classeurs · Mémos / Bibliothèque · ＋ Créer / Préférences · Calendrier · Améliorations.
 - **Notes et Mémos** : « Notes » désigne les textes libres ; « Mémos » est l'ensemble (Notes, Coffres-forts, Écritures, Anniversaires…).
 - **Barre du haut** : au **Menu**, la toucher rouvre le **dernier fichier ouvert** (note, mémo, note type ou classeur), même après une fermeture de l'appli. Sur Classeurs, Mémos, Bibliothèque et Accès rapide, toucher le titre ramène au **Menu**. Dans Accès rapide, les filtres de la liste complète s'ouvrent en retouchant **Liste complète ▾**.
 - **Mémos**, depuis le Menu : toujours la page des rubriques (Mémos, Coffres-forts…). La barre du bas, elle, ramène à la dernière page vue de l'onglet.
@@ -22,6 +22,15 @@ Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris 
 - **Arborescence** : fenêtre centrale sur fond flouté, « Classeurs › classeur › sous-classeur › note », chaque étape étant un lien.
 - **Document éphémère** : « +24h », à côté du temps restant, repousse sa suppression d'un jour.
 - **Sélections multiples** (clavier) : ⌘ + glisser (Ctrl ailleurs que sur Mac) ajoute un morceau de texte ; la mise en forme s'applique à tous. ⌘ + clic sur un morceau le retire ; un clic simple ou une frappe les oublie.
+
+## Calendrier
+Depuis le Menu : les évènements de l’agenda Google indiqué dans les Préférences (« Agenda cible »), en **consultation seule**.
+
+- À l’ouverture depuis le Menu : la **journée en cours**. La connexion à Google dure environ 1 h ; ensuite (ou après un rechargement), « Se connecter à Google ».
+- Sous la barre du haut : la période — jour en cours, une date, une période (début puis fin), la semaine en cours (du lundi au dimanche), une semaine, la semaine à venir (aujourd’hui et 6 jours), le mois en cours, un mois, le mois à venir (d’aujourd’hui à la veille du même jour le mois suivant). Elle se charge dès qu’on la choisit ; **⟳ Actualiser** la relit.
+- Bouton **Affichage** : liste (1 ligne, à dérouler), évènements entiers, grandes (2 par ligne), moyennes (3) et petites icônes (4). Un clic : la vue suivante ; maintenu 1 s : choix de la vue par défaut.
+- Un évènement créé depuis une note propose « Ouvrir la note ».
+- Les évènements ne sont **pas enregistrés** : hors ligne, ou après fermeture de l’appli, ils ne sont pas consultables.
 
 ## Affichage des listes
 Sur toute page qui liste des documents (Notes et autres mémos, accueil Mémos, Coffres-forts, Bibliothèque, Accès rapide, page d'un #, Classeurs), le bouton aux **neuf carrés**, à droite du titre :
@@ -142,6 +151,7 @@ Elle ne lit ni ne modifie les données de la 1.1.7.
 | `quickadd.js`, `library.js` | ＋ Créer, Bibliothèque et Accès rapide |
 | `settings.js` | préférences, export / import JSON, PDF, mise à jour |
 | `gcal.js` | Google Agenda |
+| `calendrier.js`, `cal-core.js` | page Calendrier, calcul des périodes |
 | `sync.js`, `sync-core.js`, `config.js` | synchronisation Firebase |
 | `amelio.js`, `swipe.js`, `sw.js` | Améliorations, glissement entre rubriques, hors ligne |
 
@@ -154,6 +164,7 @@ python3 -m http.server 8000     # puis http://localhost:8000
 node tests/core.test.js         # données, conservation, fusion, reprise de la 1.1.7
 node tests/vault.test.js        # chiffrement du coffre
 node tests/sync.test.js         # fusion entre appareils
+node tests/cal.test.js          # périodes et jours du calendrier
 ```
 
 ## Publier

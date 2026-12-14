@@ -2,7 +2,7 @@
  * Les pages sont dans notes.js, lists.js, library.js, settings.js ; le démarrage dans main.js. */
 'use strict';
 
-const APP_VERSION = '1.2.5';
+const APP_VERSION = '1.2.6';
 // clés propres à la 1.2 : les données de la 1.1.7 ne sont ni lues ni modifiées (reprise par export / import .json)
 const STORE_KEY = 'applimemo2.data';
 const PREFS_KEY = 'applimemo2.prefs';   // préférences propres à l'appareil
@@ -47,6 +47,7 @@ const CREATE_RING = (() => {
   return `<svg class="create-ring" viewBox="0 0 100 100" aria-hidden="true"><rect x="4.9" y="4.9" width="90.2" height="90.2" rx="10.1" fill="#fff"/>${out}</svg>`;
 })();
 document.getElementById('tab-add').insertAdjacentHTML('afterbegin', CREATE_RING);   // « ＋ Créer » de la barre du bas : le même contour
+const CAL_ICON = '<svg class="ico-cal" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3.5" width="20" height="19" rx="3" fill="#fff" stroke="#555" stroke-width=".8"/><path d="M2 9.5V6.5a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v3Z" fill="#e5484d"/><path d="M7 1.6v4M17 1.6v4" stroke="#555" stroke-width="1.6" stroke-linecap="round"/><g><rect x="5" y="12" width="3.4" height="3.2" rx=".7" fill="#3d7edb"/><rect x="10.3" y="12" width="3.4" height="3.2" rx=".7" fill="#2fa862"/><rect x="15.6" y="12" width="3.4" height="3.2" rx=".7" fill="#f7c600"/><rect x="5" y="17.2" width="3.4" height="3.2" rx=".7" fill="#f5822a"/><rect x="10.3" y="17.2" width="3.4" height="3.2" rx=".7" fill="#8e5bc4"/><rect x="15.6" y="17.2" width="3.4" height="3.2" rx=".7" fill="#d6559a"/></g></svg>';
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const TYPE_META = {
   divers:    { icon: '📝', label: 'Notes', one: 'Note', def: '' },
@@ -229,12 +230,12 @@ function promptSheet(title, { label = '', value = '', okLabel = 'OK', prefix = '
 
 /* ---------- Routeur (hash) ----------
  * #/menu  #/classeurs  #/classeur/<id>  #/classeur/<id>/note/<id>  #/memos  #/memos/type/<type>  #/memos/modele/<id>
- * #/note/<id>  #/biblio  #/tag/<clé>  #/reglages  #/mdp  #/mdp/<dossier> (Mes mots de passe) */
+ * #/note/<id>  #/biblio  #/tag/<clé>  #/reglages  #/calendrier  #/mdp  #/mdp/<dossier> (Mes mots de passe) */
 const VIEWS = {};            // rempli par les fichiers de pages : VIEWS[nom] = (app, params) => …
 let renderTok = 0;           // invalide les rendus asynchrones périmés
-const TITLES = { menu: `APPLI MEMO / version N° ${APP_VERSION}`, classeurs: 'CLASSEURS', memos: 'MÉMOS', biblio: 'BIBLIOTHÈQUE', reglages: 'PRÉFÉRENCES' };
+const TITLES = { menu: `APPLI MEMO / version N° ${APP_VERSION}`, classeurs: 'CLASSEURS', memos: 'MÉMOS', biblio: 'BIBLIOTHÈQUE', reglages: 'PRÉFÉRENCES', calendrier: 'CALENDRIER' };
 const TAB_OF = { mdp: 'memos', classeurs: 'classeurs', classeur: 'classeurs', memos: 'memos', type: 'memos', modele: 'memos', note: 'memos', biblio: 'biblio', tag: 'biblio' };
-const PARENT = { mdp: '#/memos/type/password', type: '#/memos', modele: '#/memos/type/divers', tag: '#/biblio', reglages: '#/menu' };
+const PARENT = { mdp: '#/memos/type/password', type: '#/memos', modele: '#/memos/type/divers', tag: '#/biblio', reglages: '#/menu', calendrier: '#/menu' };
 /** Onglet d'une page : une note ouverte depuis un classeur reste dans l'onglet Classeurs. */
 const tabOf = r => (r.name === 'note' && r.binder ? 'classeurs' : TAB_OF[r.name]);
 
@@ -296,17 +297,18 @@ function openLast() {
 
 /* ---------- Page MENU d'accueil (barre du bas masquée) ---------- */
 VIEWS.menu = app => {
-  // 4 lignes : 3 petits boutons (Note rapide · Notes · Accès rapide), 2 lignes de grands boutons, 2 petits boutons
+  // 4 lignes : 3 petits boutons (Note rapide · Notes · Accès rapide), 2 lignes de grands boutons, 3 petits boutons (Préférences · Calendrier · Améliorations)
   const btn = (cls, attrs, ic, lab) => `<button type="button" class="${cls}" ${attrs}><span class="mi">${ic}</span><strong>${lab}</strong></button>`;
   const big = (go, ic, lab) => btn('menu-btn', `data-go="${go}"`, ic, lab);
   app.innerHTML = `<div class="menu-wrap"><div class="menu-grid">
     <div class="menu-top">${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="notes"', '📝', 'Notes')}${btn('menu-small', 'data-go="quick"', STAR_ICON, 'Accès rapide')}</div>
     ${big('classeurs', FAN_ICON, 'Classeurs')}${big('memos', MEMO_ICON, 'Mémos')}
     ${big('biblio', LIB_ICON, 'Bibliothèque')}<button type="button" class="menu-btn menu-create" id="menu-add">${CREATE_RING}<span class="mi">＋</span><strong>Créer</strong></button>
-    ${btn('menu-small', 'data-go="reglages"', '⚙︎', 'Préférences')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, '💡', 'Améliorations')}</div></div>`;
+    <div class="menu-top">${btn('menu-small', 'data-go="reglages"', '⚙︎', 'Préférences')}${btn('menu-small', 'data-go="calendrier"', CAL_ICON, 'Calendrier')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, '💡', 'Améliorations')}</div></div></div>`;
   $$('[data-go]', app).forEach(b => (b.onclick = () => {
     const v = b.dataset.go;
     if (v === 'reglages') return nav('#/reglages');
+    if (v === 'calendrier') { calReset(); return nav('#/calendrier'); }   // depuis le Menu : toujours la journée en cours
     if (v === 'notes') return nav('#/memos/type/divers');
     if (v === 'biblio' || v === 'quick') { libOverview = v === 'quick'; return nav('#/biblio'); }   // Bibliothèque et Accès rapide : deux boutons distincts
     nav(v === 'memos' ? '#/memos' : rememberedHash(v));   // « Mémos » depuis le menu : toujours la page des rubriques
@@ -350,7 +352,7 @@ function render() {
   $('#view-title').textContent = TITLES[r.name] || '';
   $('#view-title').classList.remove('tt', 'eph'); topSub = ''; titleEdit = null;
   $('.top-row').classList.remove('has-tgl');
-  titleHome = ['classeurs', 'memos', 'biblio'].includes(r.name) || (r.name === 'type' && r.type === 'divers');   // « divers » : la page titrée MÉMOS
+  titleHome = ['classeurs', 'memos', 'biblio', 'calendrier'].includes(r.name) || (r.name === 'type' && r.type === 'divers');   // « divers » : la page titrée MÉMOS
   $('#view-title').setAttribute('aria-label', titleHome ? 'Retour au menu' : r.name === 'menu' ? 'Rouvrir le dernier fichier' : 'Boutons de la page');
   const binder = r.name === 'classeur' && binderById(r.id);
   const color = n ? docColor(n, r.binder) : (binder && binder.color) || '';
@@ -358,6 +360,7 @@ function render() {
   document.body.classList.toggle('doc-colored', !!n && !!color);   // document d'un classeur coloré : son contenu l'est aussi
   document.body.classList.toggle('on-menu', r.name === 'menu');
   { const fr = $('#filter-rows'); fr.hidden = true; fr.innerHTML = ''; }   // lignes de filtres : propres à la liste complète d'Accès rapide
+  { const cb = $('#cal-bar'); cb.hidden = true; cb.innerHTML = ''; }   // choix de la période : propre au Calendrier
   libChrome();
   viewButton(r);
   { // à gauche de la barre du haut : flèches « page précédente » + icône de la rubrique

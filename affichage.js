@@ -46,8 +46,10 @@ const COLS = { sm: 4, md: 3, lg: 2 };
 const LIST_OPTS = ['list', 'lg', 'md', 'sm'].map(k => [k, ...VIEW_MODES[k]]);
 const BINDER_OPTS = [['', '▤', 'Standard', 'Dossiers en tuiles, fichiers en lignes'], ...['sm', 'md', 'lg'].map(k => [k, ...VIEW_MODES[k]]),
   ['list', '☰', 'Liste', 'Arborescence : chaque dossier et son contenu en retrait']];
+const CAL_OPTS = [['list', '☰', 'Liste', '1 ligne par évènement'], ['full', '▤', 'Évènements entiers', 'Tout est déroulé'],
+  ...['lg', 'md', 'sm'].map(k => [k, ...VIEW_MODES[k]])];
 const viewNow = {};   // clé → vue choisie depuis l'ouverture de l'appli
-const viewOpts = key => (key === 'classeurs' ? BINDER_OPTS : LIST_OPTS);
+const viewOpts = key => (key === 'classeurs' ? BINDER_OPTS : key === 'calendrier' ? CAL_OPTS : LIST_OPTS);
 const knownView = (key, k) => viewOpts(key).some(o => o[0] === k);
 function defaultView(key) {
   const d = (prefs.viewDef || {})[key], old = key === 'lib' ? prefs.libView : key === 'classeurs' ? prefs.binderView : undefined;   // old : choix fait avant cette version
@@ -61,7 +63,7 @@ function viewKey(r) {
   if (r.name === 'biblio') return libOverview ? 'quick' : 'lib';
   if (r.name === 'classeurs' || r.name === 'classeur') return 'classeurs';
   if (r.name === 'type') return TYPE_META[r.type] ? r.type : '';
-  return r.name === 'memos' || r.name === 'tag' ? r.name : '';
+  return ['memos', 'tag', 'calendrier'].includes(r.name) ? r.name : '';
 }
 /** Redessine la page sans la faire remonter. */
 function redrawView() { const y = window.scrollY, by = document.body.scrollTop; render(); document.body.scrollTop = by; if (y) window.scrollTo(0, y); }

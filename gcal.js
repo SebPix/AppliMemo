@@ -1,4 +1,4 @@
-/* Google Agenda (facultatif) : envoie une note dans l'agenda, à la date de ton choix.
+/* Google Agenda (facultatif) : envoie une note dans l’agenda, à la date de ton choix, et lit les évènements pour la page Calendrier.
  *
  * Principe : l'app reste « locale d'abord ». Rien n'est envoyé tant qu'on n'a pas accepté la fenêtre d'autorisation de Google.
  * Pas de serveur : la connexion se fait dans le navigateur (Google Identity Services, jeton valable ~1 h, gardé en mémoire seulement).
@@ -131,6 +131,24 @@ const Gcal = (() => {
   }
   const remove = async key => { const r = await api('DELETE', evId(key)); if (!r.ok && ![404, 410].includes(r.status)) throw new Error('Suppression impossible (' + r.status + ').'); };
 
+  /** Évènements de l’agenda cible entre deux instants (lecture seule), une ligne par occurrence d’un évènement répété.
+   *  Renvoie { items, more } ; more : au-delà de 2 500, la suite n’est pas lue. */
+  async function listEvents(timeMin, timeMax) {
+    const items = []; let page = '';
+    for (let i = 0; i < 10; i++) {
+      const q = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
+      if (page) q.set('pageToken', page);
+      const r = await fetch(API + encodeURIComponent(calId()) + '/events?' + q, { headers: { Authorization: 'Bearer ' + token } });
+      if (r.status === 401) { token = ''; expires = 0; throw Object.assign(new Error('Session Google expirée.'), { auth: true }); }
+      if (r.status === 404) throw new Error(`Agenda « ${calId()} » introuvable : vérifie « Agenda cible » dans les Préférences.`);
+      if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) { /* ignoré */ } throw new Error(`Google Agenda (${r.status}) ${m}`.trim()); }
+      const j = await r.json();
+      items.push(...(j.items || [])); page = j.nextPageToken || '';
+      if (!page) break;
+    }
+    return { items, more: !!page };
+  }
+
   /** Synchronise tout (idempotent). Renvoie { up, del, err }. */
   async function syncAll() {
     if (!connected()) return null;
@@ -203,7 +221,7 @@ const Gcal = (() => {
     : `Non connecté (la connexion dure ~1 h, un clic suffit pour la renouveler).${lastError ? ' ⚠ ' + lastError : ''}`;
   function settingsCard() {
     return `<div class="card"><h3>📆 Google Agenda</h3>
-      <p class="meta">Facultatif. Envoie une note dans ton agenda à la date de ton choix ; l’événement contient un lien qui rouvre la note dans l’app. Aucune donnée ne part tant que tu n’es pas connecté.</p>
+      <p class="meta">Facultatif. Envoie une note dans ton agenda à la date de ton choix (l’événement contient un lien qui rouvre la note dans l’app) et affiche tes évènements dans la page Calendrier. Aucune donnée ne part tant que tu n’es pas connecté.</p>
       <label>Adresse Gmail <input id="g-mail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="prenom.nom@gmail.com" value="${esc(prefs.gmail)}"></label>
       <label style="display:block;margin-top:8px">Agenda cible <input id="g-cal" autocapitalize="off" placeholder="primary (agenda principal)" value="${esc(prefs.gCal === 'primary' ? '' : prefs.gCal)}"></label>
       <label class="row" style="margin-top:10px;align-items:flex-start"><input type="checkbox" id="g-title" style="width:22px;flex:none;margin-top:2px" ${titleOnly() ? 'checked' : ''}>
@@ -241,5 +259,5 @@ const Gcal = (() => {
     $('#g-out', root).onclick = () => { disconnect(); st(); toast('Déconnecté de Google.'); };
   }
 
-  return { configured, connected, desired, evId, linkNote, noteSheet, settingsCard, bindSettings, syncAll, preload, ensure };
+  return { configured, connected, calId, connect, listEvents, desired, evId, linkNote, noteSheet, settingsCard, bindSettings, syncAll, preload, ensure };
 })();
