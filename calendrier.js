@@ -54,8 +54,8 @@ function calConnect() {
 const calFmt = (day, opts) => CalCore.dayOf(day).toLocaleDateString('fr-FR', opts);
 const calLong = day => calFmt(day, { weekday: 'long', day: 'numeric', month: 'long', ...(day.slice(0, 4) === todayISO().slice(0, 4) ? {} : { year: 'numeric' }) });
 function calRangeText({ from, to }) {
-  if (from === to) return calFmt(from, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const full = { day: 'numeric', month: 'long', year: 'numeric' };
+  if (from === to) return calFmt(from, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const full = { day: 'numeric', month: 'short', year: 'numeric' };
   if (from.slice(0, 7) === to.slice(0, 7)) return `${+from.slice(8)} – ${calFmt(to, full)}`;
   return `${calFmt(from, from.slice(0, 4) === to.slice(0, 4) ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })} – ${calFmt(to, { day: 'numeric', month: 'short', year: 'numeric' })}`;
 }
@@ -75,8 +75,9 @@ function calNote(ev) {
 }
 /** La même, seulement si l'évènement est bien celui que la note envoie (pas une copie faite dans Google) : sa date le suit. */
 const calOwnNote = ev => { const n = calNote(ev); return n && ev.id === Gcal.evId('n:' + n.id) ? n : null; };
-const calColor = ev => (CAL_COLORS.find(c => c[0] === ev.colorId) || [])[2] || '';
 const calBlinks = ev => calPrivate(ev).amBlink === '1';
+/** Teinte à l'écran : celle choisie ; à défaut, un évènement qui clignote est rouge (« Tomate »), le temps qu'il clignote. */
+const calColor = ev => (CAL_COLORS.find(c => c[0] === (ev.colorId || (calBlinks(ev) ? '11' : ''))) || [])[2] || '';
 const calOwnTags = ev => (calPrivate(ev).amTags || '').split(' ').filter(Boolean);
 /** Les # donnés ici, et ceux déjà écrits dans le titre ou la description. */
 const calTags = ev => Core.extractTags([calTitle(ev), calText(ev.description), ...calOwnTags(ev).map(t => '#' + t)].join('\n'));
@@ -120,8 +121,8 @@ function calPaint() {
   const list = $('#cal-list'); if (!list) return;   // une autre page est affichée
   const range = calRange(), key = calKey(range), label = (calSel.step && CAL_MOVED[calSel.mode]) || CAL_MODES.find(m => m[0] === calSel.mode)[1];
   $('#cal-bar').innerHTML = `<button type="button" class="cal-mode" aria-label="Choisir la période"><strong>${label} ▾</strong><span>${esc(calRangeText(range))}</span></button>
-    <button type="button" class="cal-arrow" data-step="-1" aria-label="Période précédente" title="Période précédente">‹</button><button type="button" class="cal-arrow" data-step="1" aria-label="Période suivante" title="Période suivante">›</button>
-    <button type="button" class="cal-refresh" aria-label="Actualiser" ${calBusy === key ? 'disabled' : ''}>⟳<span> Actualiser</span></button>`;
+    <div class="cal-steps"><button type="button" class="cal-arrow" data-step="-1" aria-label="Période précédente" title="Période précédente">‹</button><button type="button" class="cal-today">Aujourd’hui</button><button type="button" class="cal-arrow" data-step="1" aria-label="Période suivante" title="Période suivante">›</button></div>
+    <button type="button" class="cal-refresh" aria-label="Actualiser" title="Actualiser" ${calBusy === key ? 'disabled' : ''}>⟳</button>`;
   list.innerHTML = calListHTML(range, key);
 }
 function calDetail({ ev, day, time }) {
@@ -298,6 +299,7 @@ VIEWS.calendrier = app => {
 };
 $('#cal-bar').addEventListener('click', e => {
   if (e.target.closest('.cal-mode')) return calModeSheet();
+  if (e.target.closest('.cal-today')) return calPick({ mode: 'today' });
   const arrow = e.target.closest('[data-step]');
   if (arrow) return calPick(CalCore.shift(calSel, +arrow.dataset.step));
   if (e.target.closest('.cal-refresh')) return Gcal.connected() ? calLoad() : calConnect();
