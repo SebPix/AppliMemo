@@ -3,8 +3,8 @@
 'use strict';
 
 /* ---------- Onglet « Affichage » de la bande sous la barre du haut (même modèle que « Mise en forme » et « Ajouts ») ---------- */
-const viewBarActions = { file: null, tree: null };
-Rich.mountRows($('#view-bar'), ['<button type="button" data-vw="file"><span>📁</span><b></b></button><button type="button" data-vw="tree"><span>🌳</span>Arborescence</button>'],
+const viewBarActions = { file: null, tree: null, full: () => enterFull() };
+Rich.mountRows($('#view-bar'), ['<button type="button" data-vw="file"><span>📁</span><b></b></button><button type="button" data-vw="tree"><span>🌳</span>Arborescence</button><button type="button" data-vw="full"><span>⛶</span>Plein écran</button>'],
   { key: 'applimemo2.view.rows', def: '0', tab: $('#ft-view'), label: 'Affichage' });
 $('#view-bar').addEventListener('click', e => { const b = e.target.closest('button[data-vw]'), fn = b && viewBarActions[b.dataset.vw]; if (fn) fn(); });
 /** Appelé par la page d'une note : filed = nombre de classeurs qui la contiennent. */
@@ -13,6 +13,26 @@ function setViewBar({ filed, onFile, onTree }) {
   $('#view-bar [data-vw=file] b').textContent = filed ? `Classer (${filed})` : 'Classer · non classée';
   $('#ft-view').dataset.on = '1';
 }
+
+/* ---------- Plein écran : le contenu de la note occupe tout l'écran ; la croix (ou Échap) en sort ----------
+ * Barres du haut et du bas masquées (body.note-full, voir styles.css). On quitte aussi en changeant de page. */
+const fullBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'full-x', hidden: true, textContent: '✕' });
+fullBtn.setAttribute('aria-label', 'Quitter le plein écran'); fullBtn.title = 'Quitter le plein écran';
+document.body.appendChild(fullBtn);
+function enterFull() {
+  document.body.classList.add('note-full'); fullBtn.hidden = false;
+  const el = document.documentElement;   // en plus, si le navigateur sait : vrai plein écran (inconnu sur iPhone, ignoré)
+  try { const p = el.requestFullscreen && !document.fullscreenElement ? el.requestFullscreen() : null; if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignoré */ }
+}
+function exitFull() {
+  if (!document.body.classList.contains('note-full')) return;
+  document.body.classList.remove('note-full'); fullBtn.hidden = true;
+  try { if (document.fullscreenElement && document.exitFullscreen) { const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } } catch (e) { /* ignoré */ }
+}
+fullBtn.addEventListener('click', exitFull);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') exitFull(); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) exitFull(); });   // sorti par le navigateur (Échap, geste)
+window.addEventListener('hashchange', exitFull);
 
 /* ---------- Arborescence : fenêtre centrale sur fond flouté ---------- */
 function treePop(n) {

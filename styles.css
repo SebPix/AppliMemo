@@ -29,6 +29,12 @@ textarea { resize: vertical; min-height: 120px; }
 :root[data-theme] input[type=search] { color: #4b1f73; background: #efe6f8; border-color: #cdb6e6; }
 input[type=search]::placeholder { color: #4b1f73; opacity: .75; }
 input[type=search]:focus { outline: 2px solid #9b6fcf; outline-offset: 0; }
+/* « Plein écran » d'une note (voir affichage.js) : seul le contenu reste, avec une croix pour en sortir */
+body.note-full .topbar, body.note-full .tabbar, body.note-full .selbar { display: none; }
+body.note-full #app { position: fixed; inset: 0; z-index: 30; max-width: none; margin: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--sbg, var(--bg)); padding: calc(52px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+body.note-full .rte.big { min-height: calc(100vh - 110px); }
+.full-x { position: fixed; z-index: 31; top: calc(8px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; line-height: 40px; text-align: center; cursor: pointer; touch-action: manipulation; }
+.full-x[hidden] { display: none; }
 #app { max-width: 720px; margin: 0 auto; padding: 12px 12px 28px; }
 
 /* ===== 2. Barre du haut ===== */
