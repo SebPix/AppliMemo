@@ -297,20 +297,36 @@ function openLast() {
 }
 
 /* ---------- Onglets de l'accueil : les notes ouvertes pendant cette session (6 au plus) ----------
- * Aucun onglet à l'ouverture de l'appli (rien n'est enregistré). Une note déjà présente garde sa place ; au-delà de 6, la plus ancienne part.
+ * Par défaut, aucun onglet à l'ouverture de l'appli. Avec la préférence « Garder les onglets » (prefs.keepTabs), ils sont enregistrés sur l'appareil
+ * et retrouvés à l'ouverture. Une note déjà présente garde sa place ; au-delà de 6, la plus ancienne part. Pas d'onglet pour les classeurs.
  * Tant qu'il y a un onglet, la barre du haut n'ouvre plus le dernier fichier (voir plus bas) et le titre de l'appli est caché. */
 const OPEN_TABS_MAX = 6;
+const TABS_KEY = 'applimemo2.tabs';
 let openTabs = [];   // { id, hash } : la plus ancienne d'abord
 let lastTabId = '';
+/** Enregistre les onglets (préférence cochée) ou efface l'enregistrement (décochée). */
+function saveTabs() {
+  try { if (prefs.keepTabs) localStorage.setItem(TABS_KEY, JSON.stringify({ tabs: openTabs, last: lastTabId })); else localStorage.removeItem(TABS_KEY); } catch (e) { /* ignoré */ }
+}
+(() => {   // à l'ouverture de l'appli
+  if (!prefs.keepTabs) return;
+  try {
+    const s = JSON.parse(localStorage.getItem(TABS_KEY)) || {};
+    openTabs = (Array.isArray(s.tabs) ? s.tabs : []).filter(t => t && typeof t.id === 'string' && typeof t.hash === 'string').slice(-OPEN_TABS_MAX);
+    lastTabId = typeof s.last === 'string' ? s.last : '';
+  } catch (e) { /* ignoré */ }
+})();
 function addOpenTab(id, hash) {
   const t = openTabs.find(x => x.id === id);
   if (t) t.hash = hash; else openTabs.push({ id, hash });
   while (openTabs.length > OPEN_TABS_MAX) openTabs.shift();
   lastTabId = id;
+  saveTabs();
 }
 /** Appelé par render() : dessine les onglets dans la barre du haut de l'accueil (une note supprimée n'a plus d'onglet). */
 function renderTopTabs(r) {
-  openTabs = openTabs.filter(t => noteById(t.id));
+  const kept = openTabs.filter(t => noteById(t.id));
+  if (kept.length !== openTabs.length) { openTabs = kept; saveTabs(); }
   const box = $('#top-tabs'), show = r.name === 'menu' && openTabs.length > 0;
   box.hidden = !show;
   $('.top-row').classList.toggle('has-otabs', show);
