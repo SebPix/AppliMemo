@@ -332,9 +332,46 @@ function renderTopTabs(r) {
   $('.top-row').classList.toggle('has-otabs', show);
   document.body.classList.toggle('has-otabs', show);
   box.innerHTML = show ? openTabs.map(t => { const n = noteById(t.id);
-    return `<button type="button" role="tab" class="top-tab ${t.id === lastTabId ? 'on' : ''}" data-tab="${t.id}" title="${esc(noteTitle(n))}" aria-selected="${t.id === lastTabId}"><span class="tt-i">${noteIcon(n)}</span><span class="tt-n">${esc(noteTitle(n))}</span></button>`; }).join('') : '';
+    const color = docColor(n, parseRoute(t.hash).binder || '');   // la couleur qu'a la note dans son classeur
+    return `<button type="button" role="tab" class="top-tab ${t.id === lastTabId ? 'on' : ''} ${color ? 'colored' : ''}" style="${colorVars(color)}" data-tab="${t.id}" title="${esc(noteTitle(n))}" aria-selected="${t.id === lastTabId}"><span class="tt-i">${noteIcon(n)}</span><span class="tt-n">${esc(noteTitle(n))}</span></button>`; }).join('') : '';
 }
+/** Ferme un onglet (la note, elle, reste). */
+function closeOpenTab(id) {
+  openTabs = openTabs.filter(t => t.id !== id);
+  if (lastTabId === id) lastTabId = '';
+  saveTabs(); renderTopTabs(parseRoute());
+}
+/* Balayer un onglet vers le haut le ferme ; un geste trop court le ramène à sa place (et ne l'ouvre pas). */
+(() => {
+  const box = $('#top-tabs'), CLOSE_DY = 26;
+  let el = null, x0 = 0, y0 = 0, dy = 0, drag = false;
+  box.addEventListener('pointerdown', e => {
+    el = e.button > 0 ? null : e.target.closest('button[data-tab]');
+    if (!el) return;
+    x0 = e.clientX; y0 = e.clientY; dy = 0; drag = false; el.style.transition = 'none';
+    try { el.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ }
+  });
+  box.addEventListener('pointermove', e => {
+    if (!el) return;
+    const dx = e.clientX - x0; dy = Math.min(0, e.clientY - y0);   // seul le haut compte
+    if (!drag && -dy > 8 && -dy > Math.abs(dx)) drag = true;
+    if (drag) { el.style.transform = `translateY(${dy}px)`; el.style.opacity = String(Math.max(.25, 1 + dy / 80)); }
+  });
+  const end = e => {
+    if (!el) return;
+    const b = el; el = null;
+    if (drag && dy <= -CLOSE_DY && e.type === 'pointerup') {
+      b.style.transition = 'transform .15s, opacity .15s'; b.style.transform = 'translateY(-70px)'; b.style.opacity = '0';
+      setTimeout(() => closeOpenTab(b.dataset.tab), 140);
+    } else { b.style.transition = 'transform .15s, opacity .15s'; b.style.transform = ''; b.style.opacity = ''; }
+    if (!drag) return;
+    box.dataset.swiped = '1'; setTimeout(() => { delete box.dataset.swiped; }, 0);   // le « click » qui suit le geste n'ouvre pas la note
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+})();
 $('#top-tabs').addEventListener('click', e => {
+  if ($('#top-tabs').dataset.swiped) return;
   const b = e.target.closest('button[data-tab]'), t = b && openTabs.find(x => x.id === b.dataset.tab); if (!t) return;
   const r = parseRoute(t.hash);
   nav(r.binder && !binderExists(r.binder) ? '#/note/' + t.id : t.hash);
