@@ -281,6 +281,7 @@ function rememberOpened(r) {
   const hash = location.hash, from = shownPage.route;
   if (hash === shownPage.hash) return;   // simple réaffichage de la même page
   shownPage = { hash, route: r };
+  if (r.name === 'note' && r.id) addOpenTab(r.id, hash);
   if (!['note', 'modele', 'classeur'].includes(r.name)) return;
   const inside = from && (from.name === 'note' ? from.binder : from.name === 'classeur' ? from.id : '');
   if (r.name === 'classeur' && inside && subtreeIds(r.id).includes(inside)) return;
@@ -294,6 +295,34 @@ function openLast() {
   }
   toast('Aucun fichier ouvert récemment.');
 }
+
+/* ---------- Onglets de l'accueil : les notes ouvertes pendant cette session (6 au plus) ----------
+ * Aucun onglet à l'ouverture de l'appli (rien n'est enregistré). Une note déjà présente garde sa place ; au-delà de 6, la plus ancienne part.
+ * Tant qu'il y a un onglet, la barre du haut n'ouvre plus le dernier fichier (voir plus bas) et le titre de l'appli est caché. */
+const OPEN_TABS_MAX = 6;
+let openTabs = [];   // { id, hash } : la plus ancienne d'abord
+let lastTabId = '';
+function addOpenTab(id, hash) {
+  const t = openTabs.find(x => x.id === id);
+  if (t) t.hash = hash; else openTabs.push({ id, hash });
+  while (openTabs.length > OPEN_TABS_MAX) openTabs.shift();
+  lastTabId = id;
+}
+/** Appelé par render() : dessine les onglets dans la barre du haut de l'accueil (une note supprimée n'a plus d'onglet). */
+function renderTopTabs(r) {
+  openTabs = openTabs.filter(t => noteById(t.id));
+  const box = $('#top-tabs'), show = r.name === 'menu' && openTabs.length > 0;
+  box.hidden = !show;
+  $('.top-row').classList.toggle('has-otabs', show);
+  document.body.classList.toggle('has-otabs', show);
+  box.innerHTML = show ? openTabs.map(t => { const n = noteById(t.id);
+    return `<button type="button" role="tab" class="top-tab ${t.id === lastTabId ? 'on' : ''}" data-tab="${t.id}" title="${esc(noteTitle(n))}" aria-selected="${t.id === lastTabId}"><span class="tt-i">${noteIcon(n)}</span><span class="tt-n">${esc(noteTitle(n))}</span></button>`; }).join('') : '';
+}
+$('#top-tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]'), t = b && openTabs.find(x => x.id === b.dataset.tab); if (!t) return;
+  const r = parseRoute(t.hash);
+  nav(r.binder && !binderExists(r.binder) ? '#/note/' + t.id : t.hash);
+});
 
 /* ---------- Page MENU d'accueil (barre du bas masquée) ---------- */
 VIEWS.menu = app => {
@@ -366,6 +395,7 @@ function render() {
   { const cb = $('#cal-bar'); cb.hidden = true; cb.innerHTML = ''; }   // choix de la période : propre au Calendrier
   libChrome();
   viewButton(r);
+  renderTopTabs(r);
   { // à gauche de la barre du haut : flèches « page précédente » + icône de la rubrique
     // rubrique Mémos : l'icône du type consulté (Adresses mail, Anniversaires…), celle des Mémos ailleurs
     const memoIco = r.name === 'type' && TYPE_META[r.type] ? TYPE_META[r.type].icon : r.name === 'mdp' ? TYPE_META.password.icon : n ? TYPE_META[n.type].icon : r.name === 'memos' ? MEMO_ICON : '📝';
@@ -452,8 +482,8 @@ const titleClick = e => {
 titleEl.addEventListener('contextmenu', e => e.preventDefault());
 titleEl.addEventListener('click', titleClick);
 // accueil : toute la barre du haut rouvre le dernier fichier (au clavier : Entrée sur le titre)
-$('.topbar').addEventListener('click', e => { if (parseRoute().name === 'menu' && !e.target.closest('button, a')) openLast(); });
-titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (parseRoute().name === 'menu') openLast(); else titleClick(e); } });
+$('.topbar').addEventListener('click', e => { if (parseRoute().name === 'menu' && !openTabs.length && !e.target.closest('button, a')) openLast(); });   // avec des onglets : ne fait plus rien
+titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (parseRoute().name === 'menu') { if (!openTabs.length) openLast(); } else titleClick(e); } });
 // un éditeur de texte qui apparaît / disparaît fait apparaître / disparaître la bande de mise en forme
 new MutationObserver(syncTop).observe($('#app'), { childList: true, subtree: true });
 window.addEventListener('hashchange', () => { barOpen = false; render(); });
