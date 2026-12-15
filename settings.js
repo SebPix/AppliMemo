@@ -175,6 +175,10 @@ VIEWS.reglages = app => {
     <div class="card"><h3>🎨 Apparence</h3>
       <select id="p-theme"><option value="auto">Automatique (selon l’appareil)</option><option value="light">Clair</option><option value="dark">Sombre</option></select></div>
 
+    <div class="card"><h3>🗂 Onglets de l’accueil</h3>
+      <label class="row" style="gap:8px"><input type="checkbox" id="p-keeptabs" style="width:auto;flex:none"><span>Garder les onglets à la fermeture de l’appli</span></label>
+      <p class="meta">Décoché : l’appli s’ouvre sans onglet. Coché : les notes ouvertes (6 au plus) sont retrouvées à la prochaine ouverture.</p></div>
+
     <div class="card"><h3>💾 Sauvegarde (.json)</h3>
       <p class="meta">Un fichier .json contient tout : documents, mémos types, classeurs, coffres-forts, « Mes mots de passe », sons, notes Améliorations et réglages. Les documents protégés et vos mots de passe y restent chiffrés. L’import accepte aussi les sauvegardes de la 1.1.7 (mémos ; ses listes deviennent des mémos).</p>
       <div class="btn-list"><button id="p-exp">⬇︎ Exporter tout (JSON)</button><button id="p-exp-sel">⬇︎ Exporter une sélection (JSON)…</button><button id="p-imp">⬆︎ Importer un fichier…</button></div></div>
@@ -202,6 +206,7 @@ VIEWS.reglages = app => {
 
     <p class="meta" style="text-align:center">AppliMémo ${APP_VERSION} · données ${Sync.enabled() ? 'synchronisées avec ton compte' : 'stockées sur cet appareil'}</p>`;
   $('#p-theme').value = prefs.theme; $('#p-theme').onchange = e => { prefs.theme = e.target.value; savePrefs(); };
+  $('#p-keeptabs').checked = !!prefs.keepTabs; $('#p-keeptabs').onchange = e => { prefs.keepTabs = e.target.checked; savePrefs(); saveTabs(); };
   $('#p-lock').value = String(prefs.autoLock); $('#p-lock').onchange = e => { prefs.autoLock = +e.target.value; savePrefs(); armLock(); persistKeys(); };
   const pick = what => { libSelect = true; libOverview = false; nav('#/biblio'); toast(`Coche les pages puis touche « ${what} ».`); };
   $('#p-exp').onclick = () => exportJSON();

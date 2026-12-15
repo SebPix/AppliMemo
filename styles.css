@@ -213,6 +213,16 @@ a.chip, :root[data-theme] button.chip { text-decoration: none; color: inherit; m
 body.on-menu { padding-bottom: 0; }
 body.on-menu .tabbar { display: none; }
 body.on-menu .topbar { cursor: pointer; }   /* toute la barre rouvre le dernier fichier */
+/* Onglets de l'accueil (voir app.js, renderTopTabs) : ils prennent la place du titre de l'appli */
+.top-tabs { position: absolute; left: 8px; right: 8px; top: 8px; bottom: 8px; display: flex; gap: 4px; }
+.top-tabs[hidden] { display: none; }
+.top-row.has-otabs h1 { display: none; }
+body.on-menu.has-otabs .topbar { cursor: default; }
+.top-tab { flex: 0 1 130px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0 3px; border: 0; border-radius: 10px; background: rgba(255,255,255,.25); color: inherit; font: inherit; font-size: 11px; font-weight: 600; line-height: 1.15; touch-action: manipulation; cursor: pointer; }
+.top-tab.on { background: rgba(255,255,255,.6); color: #2b2b2b; }
+.top-tab .tt-i { flex: none; font-size: 15px; line-height: 1.1; }
+.top-tab .tt-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-row.has-otabs .save-state { visibility: hidden; }
 body.on-menu #app { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 body.on-menu .top-row h1 { white-space: normal; line-height: 16px; font-size: 13px; max-height: 34px; max-width: calc(100% - 64px); letter-spacing: .03em; }
 /* côté d'un grand bouton carré : le plus grand qui tienne en largeur (2 colonnes) ET en hauteur (2 grandes rangées + 2 petites) */
