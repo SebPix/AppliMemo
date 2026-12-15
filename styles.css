@@ -223,6 +223,9 @@ body.on-menu.has-otabs .topbar { cursor: default; }
 .top-tab .tt-i { flex: none; font-size: 15px; line-height: 1.1; }
 .top-tab .tt-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-row.has-otabs .save-state { visibility: hidden; }
+.top-tab { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.top-tab.colored { background: linear-gradient(var(--tint), var(--tint)), var(--card); color: var(--ink); box-shadow: inset 0 0 0 2px var(--bc); }
+.top-tab.colored.on { box-shadow: inset 0 0 0 3px var(--bc), 0 0 0 2px #fff; }
 body.on-menu #app { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 body.on-menu .top-row h1 { white-space: normal; line-height: 16px; font-size: 13px; max-height: 34px; max-width: calc(100% - 64px); letter-spacing: .03em; }
 /* côté d'un grand bouton carré : le plus grand qui tienne en largeur (2 colonnes) ET en hauteur (2 grandes rangées + 2 petites) */
