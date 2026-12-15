@@ -341,30 +341,46 @@ function closeOpenTab(id) {
   if (lastTabId === id) lastTabId = '';
   saveTabs(); renderTopTabs(parseRoute());
 }
-/* Balayer un onglet vers le haut le ferme ; un geste trop court le ramène à sa place (et ne l'ouvre pas). */
+/* Gestes sur un onglet : balayé vers le haut, il se ferme ; glissé sur le côté, il change de place parmi les autres.
+ * Un geste trop court remet tout en place (et n'ouvre pas la note). */
 (() => {
-  const box = $('#top-tabs'), CLOSE_DY = 26;
-  let el = null, x0 = 0, y0 = 0, dy = 0, drag = false;
+  const box = $('#top-tabs'), CLOSE_DY = 26, EASE = 'transform .15s, opacity .15s';
+  let el = null, mode = '', x0 = 0, y0 = 0, dx = 0, dy = 0, from = 0, to = 0, rects = [], els = [];
   box.addEventListener('pointerdown', e => {
     el = e.button > 0 ? null : e.target.closest('button[data-tab]');
     if (!el) return;
-    x0 = e.clientX; y0 = e.clientY; dy = 0; drag = false; el.style.transition = 'none';
+    x0 = e.clientX; y0 = e.clientY; dx = dy = 0; mode = '';
+    els = [...box.querySelectorAll('button[data-tab]')]; rects = els.map(b => b.getBoundingClientRect()); from = to = els.indexOf(el);
+    els.forEach(b => { b.style.transition = 'none'; });
     try { el.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ }
   });
   box.addEventListener('pointermove', e => {
     if (!el) return;
-    const dx = e.clientX - x0; dy = Math.min(0, e.clientY - y0);   // seul le haut compte
-    if (!drag && -dy > 8 && -dy > Math.abs(dx)) drag = true;
-    if (drag) { el.style.transform = `translateY(${dy}px)`; el.style.opacity = String(Math.max(.25, 1 + dy / 80)); }
+    dx = e.clientX - x0; dy = Math.min(0, e.clientY - y0);   // vers le bas : rien
+    if (!mode && Math.max(-dy, Math.abs(dx)) > 8) mode = Math.abs(dx) > -dy ? 'move' : 'up';   // la direction se décide une fois
+    if (mode === 'up') { el.style.transform = `translateY(${dy}px)`; el.style.opacity = String(Math.max(.25, 1 + dy / 80)); }
+    if (mode === 'move') {
+      el.style.transform = `translateX(${dx}px)`; el.style.zIndex = '2'; el.style.opacity = '.9';
+      const mid = rects[from].left + rects[from].width / 2 + dx;   // la nouvelle place : le logement dont le centre est le plus proche
+      to = rects.reduce((best, r, k) => (Math.abs(r.left + r.width / 2 - mid) < Math.abs(rects[best].left + rects[best].width / 2 - mid) ? k : best), 0);
+      els.forEach((b, k) => {
+        if (k === from) return;
+        const slot = from < to && k > from && k <= to ? k - 1 : from > to && k < from && k >= to ? k + 1 : k;   // les autres s'écartent
+        b.style.transition = 'transform .12s'; b.style.transform = slot === k ? '' : `translateX(${rects[slot].left - rects[k].left}px)`;
+      });
+    }
   });
   const end = e => {
     if (!el) return;
-    const b = el; el = null;
-    if (drag && dy <= -CLOSE_DY && e.type === 'pointerup') {
-      b.style.transition = 'transform .15s, opacity .15s'; b.style.transform = 'translateY(-70px)'; b.style.opacity = '0';
+    const b = el, m = mode; el = null; mode = '';
+    if (m === 'up' && dy <= -CLOSE_DY && e.type === 'pointerup') {
+      b.style.transition = EASE; b.style.transform = 'translateY(-70px)'; b.style.opacity = '0';
       setTimeout(() => closeOpenTab(b.dataset.tab), 140);
-    } else { b.style.transition = 'transform .15s, opacity .15s'; b.style.transform = ''; b.style.opacity = ''; }
-    if (!drag) return;
+    } else if (m === 'move' && to !== from && e.type === 'pointerup') {
+      const [t] = openTabs.splice(from, 1); openTabs.splice(to, 0, t);
+      saveTabs(); renderTopTabs(parseRoute());
+    } else els.forEach(x => { x.style.transition = EASE; x.style.transform = ''; x.style.opacity = ''; x.style.zIndex = ''; });
+    if (!m) return;
     box.dataset.swiped = '1'; setTimeout(() => { delete box.dataset.swiped; }, 0);   // le « click » qui suit le geste n'ouvre pas la note
   };
   box.addEventListener('pointerup', end);
