@@ -46,12 +46,49 @@ const Rich = (() => {
     if (h) { active = h; saved = r.cloneRange(); }
   });
   document.execCommand('defaultParagraphSeparator', false, 'div');
-  // Coller / déposer : texte brut uniquement (pas de HTML venu d'ailleurs)
+  /* Coller : la mise en forme est reprise (gras, italique, souligné, couleur, surlignage, listes, liens, alignement…), nettoyée par la même
+   * liste blanche que celle de l'enregistrement (Core.cleanHtml). On écarte ce qui n'a pas de sens ici : scripts, images, enregistrements vocaux,
+   * et les valeurs « par défaut » d'une page web (texte noir ou blanc, fond blanc ou transparent, tailles en px) qui jureraient avec le thème. */
+  const BLOCKS = 'h1,h2,h3,h4,h5,h6,blockquote,pre,section,article,header,footer,main,nav,aside,figure,figcaption,address,dl,dt,dd,table,thead,tbody,tfoot,tr,caption,details,summary,center';
+  const rgbOf = v => { const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(v || ''); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
+  function tidyPasted(el) {
+    const st = el.style; if (!st || !st.length) return;
+    const c = rgbOf(st.color), bg = rgbOf(st.backgroundColor);
+    if (c && (c[3] === 0 || c.slice(0, 3).every(x => x <= 40) || c.slice(0, 3).every(x => x >= 235))) st.removeProperty('color');
+    if (bg && (bg[3] === 0 || bg.slice(0, 3).every(x => x >= 235))) st.removeProperty('background-color');
+    if (st.fontSize && !/^(xx-small|x-small|small|medium|large|x-large|xx-large)$/.test(st.fontSize)) st.removeProperty('font-size');   // px, pt, % d'une page : pas la taille choisie ici
+    if (st.fontWeight === 'normal' || st.fontWeight === '400') st.removeProperty('font-weight');
+    if (st.fontStyle === 'normal') st.removeProperty('font-style');
+    if (st.textDecorationLine === 'none' || st.textDecoration === 'none') { st.removeProperty('text-decoration'); st.removeProperty('text-decoration-line'); }
+    if (!el.getAttribute('style')) el.removeAttribute('style');
+  }
+  /** html du presse-papiers → html sûr pour l'éditeur ('' : rien d'utile, on collera le texte brut). */
+  function pastedHtml(raw) {
+    if (!raw || !/<[a-z]/i.test(raw)) return '';
+    const doc = new DOMParser().parseFromString(raw, 'text/html');   // jamais exécuté ni chargé : simple analyse
+    doc.querySelectorAll('script,style,title,meta,link,template,noscript,object,embed,iframe,svg,img,picture,video,audio,canvas,input,button,select,textarea,[data-voc]').forEach(x => x.remove());
+    doc.querySelectorAll(BLOCKS).forEach(x => {   // ces blocs deviennent des lignes (les titres : en gras)
+      const d = doc.createElement('div'), head = /^h[1-6]$/i.test(x.tagName);
+      if (x.getAttribute('align')) d.setAttribute('align', x.getAttribute('align'));
+      if (x.style && x.style.textAlign) d.style.textAlign = x.style.textAlign;
+      let box = d; if (head) { box = doc.createElement('b'); d.appendChild(box); }
+      while (x.firstChild) box.appendChild(x.firstChild);
+      x.replaceWith(d);
+    });
+    doc.querySelectorAll('td,th').forEach(x => { x.after(doc.createTextNode(' ')); });
+    doc.body.querySelectorAll('*').forEach(tidyPasted);
+    const html = Core.cleanHtml(doc.body.innerHTML.replace(/<!--[\s\S]*?-->/g, ''));
+    return Core.htmlText(html).trim() || Core.hasWidget(html) ? html : '';
+  }
   document.addEventListener('paste', e => {
     if (!hostOf(e.target)) return;
     e.preventDefault();
-    document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain'));
+    const cb = e.clipboardData || window.clipboardData;
+    let html = ''; try { html = pastedHtml(cb.getData('text/html')); } catch (x) { html = ''; }
+    if (html) document.execCommand('insertHTML', false, html);
+    else document.execCommand('insertText', false, cb.getData('text/plain'));
   });
+  // Déposer : texte brut (le collage, lui, garde la mise en forme)
   document.addEventListener('drop', e => {
     if (!hostOf(e.target)) return;
     e.preventDefault();
