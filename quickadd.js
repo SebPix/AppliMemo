@@ -8,7 +8,7 @@ function quickAddSheet() {
   const here = binderById(presetBinder());
   openSheet(`<div class="qa-list">${here ? `<p class="qa-ctx">📁 Sera rangé dans « ${esc(here.name)} »</p>` : ''}
     ${group('classeurs', 'Classeurs', [item('binder', FAN_ICON, currentBinder() ? 'Nouveau sous-classeur' : 'Nouveau classeur')])}
-    ${group('mm', 'Notes', [item('quick', QUICK_ICON, 'Note rapide'), item('m-divers', '📝', 'Note'), item('dated', '🗓️', 'Note datée'), item('tpl', '📑', 'Note depuis une note type')])}
+    ${group('mm', 'Notes', [item('quick', QUICK_ICON, 'Note rapide'), item('m-divers', '📝', 'Note'), item('dated', DATED_ICON, 'Note datée'), item('tpl', '📑', 'Note depuis une note type')])}
     ${group('memos', 'Autres mémos', [item('mdp-new', '🔑', 'Mot de passe personnel'), ...MEMO_CATS.filter(t => t !== 'divers' && t !== 'password').map(t => item('m-' + t, TYPE_META[t].icon, TYPE_META[t].one))])}</div>`, c => {
     $$('[data-qa]', c).forEach(b => (b.onclick = () => {
       const [kind, type] = b.dataset.qa.split('-');
