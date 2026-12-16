@@ -115,6 +115,7 @@ function noteColorSheet(n, from = '') {
     $('[data-no]', c).onclick = closeSheet;
     $('[data-ok]', c).onclick = () => {
       if (color) n.color = color; else delete n.color;
+      n.colorAt = Date.now();   // la couleur se synchronise à part du reste de la note (voir sync-core.js)
       touch(n); save(); closeSheet(); render();
     };
     paint();

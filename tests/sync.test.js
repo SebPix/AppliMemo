@@ -87,4 +87,35 @@ test('un élément de « Mes mots de passe » est envoyé et reçu', () => {
   assert.deepStrictEqual(SyncCore.decode('s_p1', JSON.stringify(item)), item);
 });
 
+/* ---------- Couleur d'une note : suit sa propre date, pas celle de la note ---------- */
+const nc = o => ({ id: 'a1', updatedAt: 100, type: 'divers', title: 'T', data: { text: 'x' }, ...o });
+const colSt = x => ({ v: 1, notes: [x], lists: [], binders: [], vaults: [], secrets: [] });
+const colRemote = x => new Map([['n_a1', SyncCore.decode('n_a1', JSON.stringify(x))]]);
+test('couleur choisie ici, note plus récente ailleurs : la couleur est gardée, le reste vient du plus récent', () => {
+  const local = nc({ updatedAt: 100, color: '#2e9e5b', colorAt: 500 }), remote = nc({ updatedAt: 300, title: 'Plus récent' });
+  const m = SyncCore.mergeEntity('n_a1', local, remote);
+  assert.strictEqual(m.title, 'Plus récent');
+  assert.strictEqual(m.color, '#2e9e5b');
+  const r = SyncCore.reconcile(colSt(local), colRemote(remote));
+  assert.deepStrictEqual([r.pull.size, r.push.size], [1, 1]);   // reçue ici ET renvoyée
+});
+test('couleur retirée plus récemment : elle disparaît partout', () => {
+  const m = SyncCore.mergeEntity('n_a1', nc({ updatedAt: 100, color: '#2e9e5b', colorAt: 500 }), nc({ updatedAt: 90, colorAt: 700 }));
+  assert.strictEqual(m.color, undefined);
+  assert.strictEqual(m.colorAt, 700);
+});
+test('même heure de modification mais couleur absente d’un côté : elle est récupérée', () => {
+  const r = SyncCore.reconcile(colSt(nc({})), colRemote(nc({ color: '#2e9e5b', colorAt: 400 })));
+  assert.deepStrictEqual([...r.pull.keys()], ['n_a1']);
+  assert.strictEqual(SyncCore.mergeEntity('n_a1', nc({}), nc({ color: '#2e9e5b' })).color, '#2e9e5b');   // couleur d'avant les dates : l'emporte sur l'absence
+});
+test('rien ne change : rien n’est échangé', () => {
+  const x = nc({ color: '#2e9e5b', colorAt: 400 }), r = SyncCore.reconcile(colSt(x), colRemote(x));
+  assert.strictEqual(r.pull.size + r.push.size, 0);
+});
+test('une note supprimée garde sa suppression', () => {
+  const m = SyncCore.mergeEntity('n_a1', nc({ updatedAt: 200, deletedAt: 200, title: '' }), nc({ updatedAt: 100, color: '#2e9e5b', colorAt: 900 }));
+  assert.ok(m.deletedAt && !m.color);
+});
+
 console.log(`\n${n} tests réussis.`);

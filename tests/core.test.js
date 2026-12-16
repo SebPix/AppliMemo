@@ -226,6 +226,8 @@ test('couleur propre à une note : gardée si valide, absente sinon, effacée av
   assert.strictEqual(g({ color: 'red' }).color, undefined);
   assert.strictEqual(g({ color: 'url(x)' }).color, undefined);
   assert.strictEqual(g({}).color, undefined);
+  assert.strictEqual(g({ color: '#2e9e5b', colorAt: 123.4 }).colorAt, 123);
+  assert.strictEqual(g({ colorAt: -5 }).colorAt, undefined);
   assert.strictEqual(Core.expireNote(g({ color: '#2e9e5b', keep: 'eph', until: 5 })).color, undefined);
 });
 
