@@ -905,8 +905,9 @@ a.vtrans-btn { flex: none; display: inline-block; padding: 10px 12px; border-rad
 /* ===== Notes datées, Note calendrier, archives (datees.js) ===== */
 /* Les cinq boutons de création, sur une ligne : même aspect (fond blanc, contour jaune-brun comme l'ancien « + Note ») */
 .new-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
-:root[data-theme] .new-kinds > * { min-width: 0; min-height: 56px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 1.5px solid var(--gold); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: none; font-size: 11px; font-weight: 600; line-height: 1.15; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+:root[data-theme] .new-kinds > * { min-width: 0; min-height: 56px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 4.5px solid var(--gold); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: none; font-size: 11px; font-weight: 600; line-height: 1.15; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
 .new-kinds > * > span { font-size: 18px; line-height: 1.1; }
+:root[data-theme] .new-kinds > a { border-style: dotted; border-color: var(--red); }   /* Note calendrier : pointillés rouges */
 .new-row.tools { flex-wrap: nowrap; }
 .new-row.tools .new-side { flex: 1 1 auto; }
 .kind-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
@@ -917,7 +918,7 @@ a.vtrans-btn { flex: none; display: inline-block; padding: 10px 12px; border-rad
 .dt-state { flex: none; }
 .dt-cal { margin-top: 12px; }
 /* « Note calendrier » : se distingue des notes datées (jour, semaine…) par un léger rouge et un fin contour en pointillés */
-.dt-cal .keepopt { background: linear-gradient(rgba(192,57,43,.12), rgba(192,57,43,.12)), var(--card); border: 1px dotted var(--red); }
+.dt-cal .keepopt { background: linear-gradient(rgba(192,57,43,.12), rgba(192,57,43,.12)), var(--card); border: 2px dotted var(--red); }   /* 2 px : les points sont plus gros et plus espacés */
 #n-body.dated .rte.big { min-height: 40vh; }
 .arch-line { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--card); border-left: 7px solid #8e44ad; font-size: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .rc { margin-top: 10px; border-radius: 12px; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
