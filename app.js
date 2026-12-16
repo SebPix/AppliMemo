@@ -450,7 +450,7 @@ function render() {
   $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === tab));
   if (tab) tabLast[tab] = location.hash || '#/' + tab;
   $('#view-title').textContent = TITLES[r.name] || '';
-  $('#view-title').classList.remove('tt', 'eph'); topSub = ''; titleEdit = null;
+  $('#view-title').classList.remove('tt', 'eph'); topSub = r.name === 'reglages' ? `AppliMémo · version ${APP_VERSION}` : ''; titleEdit = null;   // Préférences : nom et version sous le titre
   $('.top-row').classList.remove('has-tgl');
   titleHome = ['classeurs', 'memos', 'biblio'].includes(r.name) || (r.name === 'type' && r.type === 'divers');   // « divers » : la page titrée MÉMOS
   $('#view-title').setAttribute('aria-label', titleHome ? 'Retour au menu' : r.name === 'menu' ? 'Rouvrir le dernier fichier' : 'Boutons de la page');
