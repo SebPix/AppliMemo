@@ -27,6 +27,14 @@ test('un élément reçu est nettoyé ; les clés inconnues sont ignorées', () 
   assert.strictEqual(SyncCore.decode('n_a1', 'pas du json'), null);
   assert.strictEqual(SyncCore.decode('n_a1', JSON.stringify(note({ intrus: 1 }))).intrus, undefined);
 });
+test('ancien « archivage donné » supprimé par un appareil pas à jour : la note reste et repart vers le serveur', () => {
+  const s = state([note({ keep: 'date', until: 900, data: { text: 'à garder' } })]);
+  const tomb = remoteOf([{ id: 'a1', updatedAt: 11, deletedAt: 11, type: 'divers', title: '', data: { text: '' } }]);
+  const r = SyncCore.reconcile(s, tomb);
+  assert.strictEqual(r.pull.size, 0);
+  assert.strictEqual(r.push.get('n_a1').data.text, 'à garder');
+  assert.strictEqual(r.push.get('n_a1').keep, 'arch');
+});
 test('un classeur est envoyé et reçu', () => {
   const s = Core.migrate({ binders: [{ id: 'b1', updatedAt: 5, name: 'Maison' }] });
   assert.deepStrictEqual([...SyncCore.reconcile(s, new Map()).push.keys()], ['c_b1']);

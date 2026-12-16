@@ -124,18 +124,18 @@ function docColor(n, from = '') {
   return [...first, ...all].map(binderColor).find(Boolean) || '';
 }
 /** Notes rangées directement dans un classeur (ou non classées). */
-const notesOfBinder = id => liveNotes().filter(n => (id === UNFILED ? !bindersOf(n).length : (n.binders || []).includes(id)));
+const notesOfBinder = id => activeNotes().filter(n => (id === UNFILED ? !bindersOf(n).length : (n.binders || []).includes(id)));
 /** Clés des # d'une note (titre et texte), comme dans la Bibliothèque. */
 const tagKeysOf = n => Core.extractTags(noteTitle(n) + '\n' + noteText(n)).map(t => t.key);
 /** Notes du classeur intelligent « Classeur de # » : toutes celles qui portent au moins un #. */
-const notesWithTags = () => liveNotes().filter(n => tagKeysOf(n).length);
+const notesWithTags = () => activeNotes().filter(n => tagKeysOf(n).length);
 /** Notes d'un classeur et de ses sous-classeurs, chacune une seule fois. */
 function notesUnder(id) {
   if (id === UNFILED) return notesOfBinder(id);
   if (id === TAGBOX) return notesWithTags();
-  if (id === VOCBOX) { const ids = new Set(subtreeIds(id)); return liveNotes().filter(n => n.type === 'voice' || (n.binders || []).some(x => ids.has(x))); }   // tous les vocaux + ce qu'on y a rangé
+  if (id === VOCBOX) { const ids = new Set(subtreeIds(id)); return activeNotes().filter(n => n.type === 'voice' || (n.binders || []).some(x => ids.has(x))); }   // tous les vocaux + ce qu'on y a rangé
   const ids = new Set(subtreeIds(id));
-  return liveNotes().filter(n => (n.binders || []).some(x => ids.has(x)));
+  return activeNotes().filter(n => (n.binders || []).some(x => ids.has(x)));
 }
 /** Classeurs à joindre à l'export d'une sélection : ceux des notes et ceux qui les contiennent. */
 function exportBinders(notes) {
@@ -299,7 +299,7 @@ function fileSheet(notes, after) {
 }
 /** Depuis un classeur : cocher les notes qui doivent s'y trouver. */
 function pickNotesSheet(b) {
-  const notes = liveNotes().sort((x, y) => noteTitle(x).localeCompare(noteTitle(y), 'fr'));
+  const notes = activeNotes().sort((x, y) => noteTitle(x).localeCompare(noteTitle(y), 'fr'));
   if (!notes.length) return toast('Aucune note à ranger pour l’instant.');
   openSheet(`<h3>Notes du classeur « ${esc(b.name)} »</h3><input type="search" id="pk-q" placeholder="Rechercher…" autocomplete="off">
     <div class="pick-list">${notes.map(n => `<label class="pick ${isEph(n) ? 'eph' : ''} ${docColor(n) ? 'bcol' : ''}" style="${colorVars(docColor(n))}" data-id="${n.id}"><input type="checkbox" ${(n.binders || []).includes(b.id) ? 'checked' : ''}><span>${isEph(n) ? ephGlass : noteIcon(n)}</span><span class="grow nm">${esc(noteTitle(n))}</span>${lockBadge(n)}</label>`).join('')}</div>

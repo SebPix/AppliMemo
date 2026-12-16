@@ -32,7 +32,7 @@ function memoTemplates() {
       $('[data-close]', c).onclick = closeSheet;
       // « Depuis un mémo » : sa copie devient un mémo type (l'original reste en place)
       $('[data-from]', c).onclick = () => {
-        const ls = liveNotes().filter(x => x.type === 'divers' && !x.lock).sort((x, y) => noteTitle(x).localeCompare(noteTitle(y), 'fr'));
+        const ls = activeNotes().filter(x => x.type === 'divers' && !x.lock).sort((x, y) => noteTitle(x).localeCompare(noteTitle(y), 'fr'));
         openSheet(`<h3>Dupliquer depuis une note</h3>${ls.length ? `<div class="btn-list">${ls.map(x => `<button data-pick="${x.id}" style="text-align:left"><strong>${esc(noteTitle(x))}</strong> <span class="meta">${esc(firstLine(x.data))}</span></button>`).join('')}</div>`
           : '<p class="empty small">Aucune note à dupliquer.</p>'}<button class="grow" data-no style="width:100%;margin-top:10px">Annuler</button>`, c3 => {
           $('[data-no]', c3).onclick = draw;

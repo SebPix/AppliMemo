@@ -209,7 +209,7 @@ const placedMessage = target => (target.own ? 'Protégé par son propre mot de p
  *   2. les documents protégés de l'appli, un par ligne ou regroupés dans leur coffre-fort. */
 function coffresPage(app) {
   setTitle('COFFRES-FORTS');
-  const docs = liveNotes().filter(isSecured).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
+  const docs = activeNotes().filter(isSecured).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
   const shown = [...coffres(), ...state.vaults.filter(c => c.id !== PERSO && c.deletedAt && docs.some(n => coffreOf(n) === c))];
   const rows = list => docList(list, viewOf('password'), n => noteRow(n, [TYPE_META[n.type].one, keepShort(n)].filter(Boolean).join(' · ')));
   const alone = docs.filter(n => !coffreOf(n)), p = persoCoffre(), open = !!p && keys.has(p.salt);

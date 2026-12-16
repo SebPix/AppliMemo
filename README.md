@@ -1,11 +1,11 @@
-# AppliMémo 1.2.7
+# AppliMémo 1.2.8
 
 Mes mémos. PWA installable, utilisable hors ligne.
 Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris un par un.
 
 ## Écrans
 - **Barre du bas** : Menu · Classeurs · Mémos · Bibliothèque / Accès rapide · ＋ Créer.
-- **Menu** (4 lignes) : Note rapide · Notes · Accès rapide / Classeurs · Mémos / Bibliothèque · ＋ Créer / Préférences · Calendrier · Améliorations.
+- **Menu** (4 lignes) : Note rapide · Notes · Note datée / Classeurs · Mémos / Accès rapide sur Bibliothèque (deux rectangles qui forment un carré) · ＋ Créer / Préférences · Calendrier · Améliorations.
 - **Notes et Mémos** : « Notes » désigne les textes libres ; « Mémos » est l'ensemble (Notes, Coffres-forts, Écritures, Anniversaires…).
 - **Barre du haut** : au **Menu**, la toucher rouvre le **dernier fichier ouvert** (note, mémo, note type ou classeur), même après une fermeture de l'appli. Sur Classeurs, Mémos, Bibliothèque et Accès rapide, toucher le titre ramène au **Menu**. Dans Accès rapide, les filtres de la liste complète s'ouvrent en retouchant **Liste complète ▾**.
 - **Mémos**, depuis le Menu : toujours la page des rubriques (Mémos, Coffres-forts…). La barre du bas, elle, ramène à la dernière page vue de l'onglet.
@@ -13,7 +13,7 @@ Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris 
 - **Tout nouveau document** (notes types comprises) n'est enregistré qu'à partir de son premier contenu (1 caractère ou un élément ajouté) ; quitté vide, rien n'est gardé. Le nom, la durée et le classement ne comptent pas.
 - **Classeurs** : tes dossiers, qui peuvent en contenir d'autres. Une note peut en avoir plusieurs ; sans classeur, elle est « non classée ».
 - **Onglet Mémos** : Notes, Coffres-forts, écritures, anniversaires, adresses web, adresses mail, lieux, mémos vocaux.
-- **Notes** : « ＋ Nouvelle Note » et, à sa droite, « 📑 Note type » ; bouton **Filtre**, qui déroule la ligne **classeur · ★ Favoris · 🕘 Récents** (les 10 derniers modifiés) **· Durée** de conservation (actionné = en surbrillance ; ils se cumulent, et « Filtre (n) » reste allumé tant qu'ils agissent) ; recherche, notes existantes.
+- **Notes** : « ＋ Note rapide », « ＋ Note », « ＋ Note datée » ; les genres **Toutes · Rapides · Notes · Datées** et la **📚 Note calendrier** ; « 📑 Note type » ; bouton **Filtre**, qui déroule la ligne **classeur · ★ Favoris · 🕘 Récents** (les 10 derniers modifiés) **· Durée** de conservation (actionné = en surbrillance ; ils se cumulent, et « Filtre (n) » reste allumé tant qu'ils agissent) ; recherche, notes existantes.
 - **Notes types** : des modèles de note. En créer une vide ou **depuis une note** (ou titre d'une note → « Définir comme note type ») ; renommer, dupliquer, supprimer. Pour s'en servir : l'ouvrir puis titre → **Créer une note**, ou ＋ Créer → « Note depuis une note type ». Les puces y reviennent décochées.
 - La page Notes peut n'**afficher qu'un classeur** (ses sous-classeurs compris) ou les non classés ; ce qu'on crée alors y est proposé.
 - **Bibliothèque** (page 1/2) : classeurs et leur contenu, mémos par type, recherche, `#thèmes`, sélection pour export. **Accès rapide** (page 2/2) : favoris, récents, liste complète filtrable.
@@ -22,6 +22,13 @@ Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris 
 - **Arborescence** : fenêtre centrale sur fond flouté, « Classeurs › classeur › sous-classeur › note », chaque étape étant un lien.
 - **Document éphémère** : « +24h », à côté du temps restant, repousse sa suppression d'un jour.
 - **Sélections multiples** (clavier) : ⌘ + glisser (Ctrl ailleurs que sur Mac) ajoute un morceau de texte ; la mise en forme s'applique à tous. ⌘ + clic sur un morceau le retire ; un clic simple ou une frappe les oublie.
+
+## Notes datées et archives
+- **Cinq notes datées** : jour, semaine (du lundi au dimanche), mois, saison (astronomique), année. **Une seule par période.** « Note datée » (Menu, Notes, ＋ Créer) : choisir la date (aujourd’hui par défaut) puis le genre ; la note s’ouvre si elle existe, sinon elle est créée à son premier contenu.
+- Chacune a son propre texte, et au bas de la page le menu déroulant **📚 Notes incluses** : les notes plus courtes de sa période (une semaine à cheval figure dans ses deux mois) et les notes rapides créées pendant cette période.
+- **📚 Note calendrier** : toutes les notes datées et les notes rapides, filtrées par genre, par date ou par période, triées dans le temps ; « ＋ Nouvelle note datée ».
+- **Archivage** : une note datée est archivée dès que sa période est terminée ; une note en « Archivage donné », après sa date. Archivée, elle n’apparaît plus dans Notes, Mémos, Accès rapide ni les Classeurs ; elle reste dans la Bibliothèque (rubrique **Archives**), la Note calendrier et les notes qui la reprennent. Rien n’est supprimé.
+- **Notes rapides** : éphémères par défaut, jamais archivées tant qu’elles le sont. Une fois supprimées, elles disparaissent aussi des notes qui les reprenaient.
 
 ## Calendrier
 Depuis le Menu : les évènements de l’agenda Google indiqué dans les Préférences (« Agenda cible »).
@@ -99,11 +106,11 @@ Par défaut, tout est conservé. Pour chaque note : titre → **Conservation**.
 | --- | --- |
 | Sans limitation de durée | la note est conservée |
 | Éphémère | supprimée dans 24 heures |
-| Archivage donné | conservée jusqu'à la date choisie (incluse), puis supprimée |
+| Archivage donné | dans Notes jusqu'à la date choisie (incluse), puis **archivée** (Bibliothèque → Archives) ; pas supprimée |
 
 Un document **éphémère** se repère partout : nom en rouge et sablier ⏳ clignotant. Il ne peut pas être favori (le sablier remplace l'étoile) ; « Éphémère 24h » (temps restant) s'affiche à droite du sablier, dans la barre du haut (le toucher pour changer la conservation).
 
-La suppression a lieu à l'ouverture de l'appli ou à son retour au premier plan (avec la synchro : après avoir reçu les nouveautés).
+Seules les notes éphémères sont supprimées. La suppression a lieu à l'ouverture de l'appli ou à son retour au premier plan (avec la synchro : après avoir reçu les nouveautés).
 Une note supprimée à échéance est aussi retirée de Google Agenda à la synchronisation suivante.
 
 ## Données, et lien avec la 1.1.7
@@ -159,6 +166,7 @@ Elle ne lit ni ne modifie les données de la 1.1.7.
 | `settings.js` | préférences, export / import JSON, PDF, mise à jour |
 | `gcal.js` | Google Agenda |
 | `calendrier.js`, `cal-core.js` | page Calendrier, calcul des périodes |
+| `datees.js`, `periodes.js` | notes datées, Note calendrier, archives ; calcul de leurs périodes |
 | `sync.js`, `sync-core.js`, `config.js` | synchronisation Firebase |
 | `amelio.js`, `swipe.js`, `sw.js` | Améliorations, glissement entre rubriques, hors ligne |
 
@@ -172,6 +180,7 @@ node tests/core.test.js         # données, conservation, fusion, reprise de la 
 node tests/vault.test.js        # chiffrement du coffre
 node tests/sync.test.js         # fusion entre appareils
 node tests/cal.test.js          # périodes et jours du calendrier
+node tests/periodes.test.js     # notes datées : périodes et saisons
 ```
 
 ## Publier

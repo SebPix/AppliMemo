@@ -13,10 +13,30 @@ test('par défaut, une note est conservée sans limite', () => {
   assert.ok(!Core.isExpired(x, 9e15));
 });
 test('les trois durées de conservation survivent à l’enregistrement', () => {
-  const s = Core.migrate({ notes: [note({ keep: 'eph', until: 500 }), note({ id: 'a2', keep: 'date', until: 900 })] });
-  assert.deepStrictEqual(s.notes.map(x => [x.keep, x.until]), [['eph', 500], ['date', 900]]);
-  assert.ok(Core.isExpired(s.notes[0], 500));
-  assert.ok(!Core.isExpired(s.notes[1], 899));
+  const s = Core.migrate({ notes: [note({ keep: 'eph', until: 500 }), note({ id: 'a2', keep: 'arch', until: 900 })] });
+  assert.deepStrictEqual(s.notes.map(x => [x.keep, x.until]), [['eph', 500], ['arch', 900]]);
+});
+test('ancien « archivage donné » (qui supprimait) → archivage, daté après la suppression qu’en ferait une ancienne version', () => {
+  const x = Core.migrate({ notes: [note({ keep: 'date', until: 900 })] }).notes[0];
+  assert.deepStrictEqual([x.keep, x.until, x.updatedAt], ['arch', 900, 12]);
+  assert.deepStrictEqual(Core.migrate({ notes: [x] }).notes[0], x);   // une seule fois
+  const tomb = { id: x.id, type: 'divers', data: { text: '' }, updatedAt: 11, deletedAt: 11 };
+  assert.ok(!Core.merge(Core.migrate({ notes: [x] }), Core.migrate({ notes: [tomb] })).notes[0].deletedAt);
+});
+test('seule une note éphémère arrive à échéance ; une note à archiver n’est jamais supprimée', () => {
+  assert.ok(Core.isExpired({ keep: 'eph', until: 500 }, 600));
+  assert.ok(!Core.isExpired({ keep: 'arch', until: 500 }, 600));
+});
+test('note datée : genre et période gardés, valeurs inconnues écartées ; note rapide : jour de création gardé', () => {
+  const one = o => Core.migrate({ notes: [note(o)] }).notes[0];
+  for (const [per, on] of [['day', '2026-12-16'], ['week', '2026-12-14'], ['month', '2026-12'], ['season', '2026-S4'], ['year', '2026']])
+    assert.deepStrictEqual([one({ per, on }).per, one({ per, on }).on], [per, on]);
+  assert.strictEqual(one({ per: 'month', on: '2026-13' }).per, undefined);
+  assert.strictEqual(one({ per: 'siecle', on: '2026' }).per, undefined);
+  assert.strictEqual(one({ per: 'toString', on: '2026' }).per, undefined);
+  assert.strictEqual(one({ type: 'ecritures', per: 'year', on: '2026' }).per, undefined);
+  assert.strictEqual(one({ quick: '2026-12-16' }).quick, '2026-12-16');
+  assert.strictEqual(one({ quick: '<b>' }).quick, undefined);
 });
 test('puces : colonnes et lignes coupées gardées, valeurs inconnues écartées', () => {
   const h = '<div data-ck="0" data-cols="3" data-cut="roll">a</div><div data-ck="0" data-col="2" data-cut="hover">b</div>';
@@ -25,7 +45,7 @@ test('puces : colonnes et lignes coupées gardées, valeurs inconnues écartées
 });
 
 test('un document éphémère ne peut pas être favori', () => {
-  const s = Core.migrate({ notes: [note({ fav: true, keep: 'eph', until: 500 }), note({ id: 'a2', fav: true, keep: 'date', until: 900 }), note({ id: 'a3', fav: true, eph: 777 })] });
+  const s = Core.migrate({ notes: [note({ fav: true, keep: 'eph', until: 500 }), note({ id: 'a2', fav: true, keep: 'arch', until: 900 }), note({ id: 'a3', fav: true, eph: 777 })] });
   assert.deepStrictEqual(s.notes.map(x => x.fav), [false, true, false]);
 });
 

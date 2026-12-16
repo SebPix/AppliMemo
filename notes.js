@@ -37,7 +37,7 @@ function renameDoc(n, okLabel = 'Renommer') {
     extra: vo ? `<label style="display:block;margin-top:10px">Notes<textarea name="notes" rows="4" style="min-height:90px" placeholder="Texte libre ; #mot pour le classer">${esc(n.data.items[0].note || '')}</textarea></label>` : '' },
     (v, f) => { applyTitle(n, v, vo ? f.get('notes') : undefined); render(); });
 }
-const noteIcon = n => TYPE_META[n.type].icon;
+const noteIcon = n => (n.per ? perIcon(n.per, n.on) : TYPE_META[n.type].icon);
 const tagChips = (text, max = 6) => Core.extractTags(text).slice(0, max).map(t => `<a class="chip" href="#/tag/${encodeURIComponent(t.key)}">#${esc(t.label)}</a>`).join('');
 /** Titre en HTML : l'heure finale d'un nom automatique (« … 14:35 ») est réduite. */
 const titleHTML = t => esc(t).replace(/\s(\d{2}:\d{2})$/, ' <small class="t-hm">$1</small>');
@@ -64,9 +64,10 @@ function draftNote(type, title, binders = [], data = defaultData(type)) {
   return n;
 }
 /** Crée le document et l'ouvre directement, nommé à la date du jour ou `name` (renommable en touchant son nom). */
-function createNoteFlow(type, { eph = false, name } = {}) {
+function createNoteFlow(type, { eph = false, quick = false, name } = {}) {
   const here = currentBinder(), pre = presetBinder(), loose = parseRoute().id === UNFILED;
   const n = draftNote(type, newNoteName(type, name), pre ? [pre] : []);
+  if (quick) n.quick = todayISO();
   if (eph) { setKeep(n, 'eph'); toast('Éphémère : supprimée dans 24 heures.'); }
   // la note s'ouvre dans le classeur d'où on l'a créée (ou dans « Non classé »), si elle y est
   nav(noteHref(n.id, loose && !n.binders ? UNFILED : (n.binders || []).includes(here) ? here : ''));
@@ -74,13 +75,13 @@ function createNoteFlow(type, { eph = false, name } = {}) {
 /** « Note rapide » (menu, ＋ Créer) : une note vierge « Now ! », éphémère, prête à écrire. */
 function quickNote() {
   window.addEventListener('hashchange', () => { const ed = $('#app .rte'); if (ed) ed.focus(); }, { once: true });   // après le rendu de la page
-  createNoteFlow('divers', { eph: true, name: 'Now !' });
+  createNoteFlow('divers', { eph: true, quick: true, name: 'Now !' });
 }
 /** Copie d'une note (sans sa date Google Agenda : pas de second événement sans le demander). */
 function cloneNote(src) {
   const c = JSON.parse(JSON.stringify(src));
   Object.assign(c, { id: uid(), title: noteTitle(src) + ' (copie)', fav: false, updatedAt: now() });
-  delete c.deletedAt; delete c.cal; delete c.calTime;
+  delete c.deletedAt; delete c.cal; delete c.calTime; delete c.per; delete c.on; delete c.quick;   // une seule note par période : la copie est une note ordinaire
   const renew = (items, audio) => items.forEach(it => { const old = it.id; it.id = uid(); if (audio) copyAudio(old, it.id); });
   if (c.data.items) renew(c.data.items, c.type === 'voice');
   state.notes.push(c); return c;
@@ -92,7 +93,7 @@ const inCat = (n, t) => n.type === t || (t === 'password' && !!n.lock);
 /* ---------- Accueil Mémos ---------- */
 let mmQ = '';
 VIEWS.memos = app => {
-  const notes = liveNotes();
+  const notes = activeNotes();
   const favs = notes.filter(n => n.fav), recents = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
   const list = arr => docList(arr, viewOf('memos'), n => noteRow(n));   // favoris et récents : le titre seulement
   app.innerHTML = `
@@ -116,10 +117,11 @@ VIEWS.memos = app => {
 const pageSel = { divers: new Set(), voice: new Set(), vocbox: new Set() };   // notes cochées
 const pageQ = { divers: '', voice: '', vocbox: '' };
 /* Bouton « Filtre » : déroule une ligne classeur · favoris · récents · durée de conservation ('' : toutes). open : ligne déroulée. */
-const pageOpt = { divers: { open: false, fav: false, rec: false, keep: '', select: false, tagRow: false }, voice: { open: false, fav: false, rec: false, keep: '', select: false, tagRow: false }, vocbox: { open: false, fav: false, rec: false, keep: '', select: false, tagRow: false } };   // tagRow : ligne de filtre par # déroulée
+const pageOpt = { divers: { open: false, fav: false, rec: false, keep: '', kind: '', select: false, tagRow: false }, voice: { open: false, fav: false, rec: false, keep: '', select: false, tagRow: false }, vocbox: { open: false, fav: false, rec: false, keep: '', select: false, tagRow: false } };   // tagRow : ligne de filtre par # déroulée
 const pageTags = { divers: new Set(), voice: new Set(), vocbox: new Set() };   // # cochés (clés) : le document doit tous les porter   // select : mode « Sélectionner » (cases à cocher + actions groupées)
 const RECENT_MAX = 10;   // « Récents » : les derniers modifiés
-const KEEP_SHORT = { '': 'Toutes', never: 'Sans limite', eph: 'Éphémère', date: 'Archivage' };
+const KEEP_SHORT = { '': 'Toutes', never: 'Sans limite', eph: 'Éphémère', arch: 'Archivage' };
+const NOTE_KINDS = [['', 'Toutes'], ['quick', 'Rapides'], ['note', 'Notes'], ['dated', 'Datées']];   // rubriques de la page Notes
 /** Bouton « Filtre » : en surbrillance quand la ligne est déroulée ou qu'un filtre agit (leur nombre est alors indiqué). */
 function filterToggleHTML(key) {
   const o = pageOpt[key], k = [pageFilter[key], o.fav, o.rec, o.keep].filter(Boolean).length;
@@ -155,7 +157,7 @@ function notesPage(app, type, ctx = null) {
       { icon: FAN_ICON, label: 'Nouveau sous-dossier', fn: () => createBinderFlow(vb.id) },
     ]);
   } else setTitle(TYPE_META[type].label.toUpperCase());
-  const all = (ctx ? notesUnder(ctx.binder) : liveNotes().filter(n => n.type === type)).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
+  const all = (ctx ? notesUnder(ctx.binder) : activeNotes().filter(n => n.type === type)).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
   if (pageFilter[key] && !binderExists(pageFilter[key])) pageFilter[key] = '';
   const shownBinder = pageFilter[key];
   const opt = pageOpt[key], inside = all.filter(n => inBinder(n, shownBinder));
@@ -163,10 +165,12 @@ function notesPage(app, type, ctx = null) {
   const tsel = pageTags[key], tagMap = new Map();
   inside.forEach(n => Core.extractTags(noteTitle(n) + '\n' + noteText(n)).forEach(t => { const x = tagMap.get(t.key) || tagMap.set(t.key, { key: t.key, label: t.label, count: 0 }).get(t.key); x.count++; }));
   [...tsel].forEach(k => { if (!tagMap.has(k)) tsel.delete(k); });
-  let notes = inside.filter(n => (!opt.keep || keepOf(n) === opt.keep) && (!opt.fav || n.fav) && (!tsel.size || [...tsel].every(k => tagKeysOf(n).includes(k))));
+  const kind = !ctx && !voice ? opt.kind : '';
+  let notes = inside.filter(n => (!kind || noteKind(n) === kind) && (!opt.keep || keepOf(n) === opt.keep) && (!opt.fav || n.fav) && (!tsel.size || [...tsel].every(k => tagKeysOf(n).includes(k))));
+  if (kind === 'dated') notes.sort(byTime);
   if (opt.rec) notes = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, RECENT_MAX);
   [...sel].forEach(id => { if (!notes.some(n => n.id === id)) sel.delete(id); });
-  const empty = opt.fav || opt.keep || tsel.size || (opt.rec && inside.length) ? `${none} ${what} ne correspond à ces filtres.` : shownBinder ? `${none} ${what} dans ce classeur.` : voice ? 'Aucun vocal pour l’instant.<br>Appuie sur « Nouveau vocal » pour enregistrer.' : 'Aucune note pour l’instant.';
+  const empty = kind || opt.fav || opt.keep || tsel.size || (opt.rec && inside.length) ? `${none} ${what} ne correspond à ces filtres.` : shownBinder ? `${none} ${what} dans ce classeur.` : voice ? 'Aucun vocal pour l’instant.<br>Appuie sur « Nouveau vocal » pour enregistrer.' : 'Aucune note pour l’instant.';
   const view = ctx ? binderView() : viewOf(type), cols = COLS[view];
   const vsub = ctx ? new Set(subtreeIds(ctx.binder).slice(1)) : null;
   const boxIn = n => (n.binders || []).find(x => vsub.has(x)) || ctx.binder;   // dossier d'où on prend le fichier (glisser-déposer)
@@ -180,7 +184,9 @@ function notesPage(app, type, ctx = null) {
   const listHTML = asTree
     ? treeHTML(ctx.binder, entry, id => notes.filter(n => (n.binders || []).includes(id))) + notes.filter(n => !(n.binders || []).some(x => vsub.has(x))).map(n => entry(n, ctx.binder)).join('')
     : (cols && ctx ? childrenOf(ctx.binder).map(binderTile).join('') : '') + notes.map(n => entry(n, ctx ? boxIn(n) : shownBinder)).join('');
-  app.innerHTML = `<div class="new-row ${ctx ? 'wraps' : ''}"><button type="button" class="btn-gold new-memo" id="dv-new">${voice ? '＋ Nouveau vocal' : '＋ Nouvelle Note'}</button>
+  const kinds = voice || ctx ? '' : `<div class="new-kinds"><button type="button" class="btn-gold" id="dv-quick">＋ Note rapide</button><button type="button" class="btn-gold" id="dv-new">＋ Note</button><button type="button" class="btn-gold" id="dv-dated">＋ Note datée</button></div>
+    <div class="kind-row" role="group" aria-label="Genre de note">${NOTE_KINDS.map(([k, label]) => `<button type="button" data-kind="${k}" class="${k === kind ? 'on' : ''}" aria-pressed="${k === kind}">${label}<small>${k ? inside.filter(n => noteKind(n) === k).length : inside.length}</small></button>`).join('')}<a href="#/calnote"><span aria-hidden="true">${CALNOTE_ICON}</span> Calendrier</a></div>`;
+  app.innerHTML = `${kinds}<div class="new-row ${ctx ? 'wraps' : kinds ? 'tools' : ''}">${kinds ? '' : `<button type="button" class="btn-gold new-memo" id="dv-new">${voice ? '＋ Nouveau vocal' : '＋ Note'}</button>`}
       ${ctx ? '<button type="button" class="new-side" id="dv-sub" title="Nouveau sous-classeur" aria-label="Nouveau sous-dossier"><span aria-hidden="true">＋</span>Sous-dossier</button>' : ''}
       ${voice ? '' : '<button type="button" class="new-side" id="dv-tpl"><span aria-hidden="true">📑</span>Note type</button>'}<button type="button" class="new-side ${opt.select ? 'on' : ''}" id="dv-select" aria-pressed="${opt.select}"><span aria-hidden="true">☑</span>Sélectionner</button>${filterToggleHTML(key)}<button type="button" class="new-side new-hash ${opt.tagRow || tsel.size ? 'on' : ''}" id="dv-tags" aria-expanded="${opt.tagRow}" aria-controls="tg-row" title="Filtrer par #"><span aria-hidden="true">#</span>${tsel.size ? tsel.size : 'Tags'}</button></div>${opt.open ? filterRowHTML(key) : ''}
     ${opt.tagRow ? `<div class="tg-row" id="tg-row" role="group" aria-label="Filtrer par #">${tagMap.size ? [...tagMap.values()].sort((a, b) => a.label.localeCompare(b.label, 'fr')).map(t => `<button type="button" class="tgchip ${tsel.has(t.key) ? 'on' : ''}" data-tk="${esc(t.key)}" aria-pressed="${tsel.has(t.key)}">#${esc(t.label)} <span class="meta">${t.count}</span></button>`).join('') : '<span class="meta">Aucun # pour l’instant : écris #mot dans un document.</span>'}</div>` : ''}
@@ -232,6 +238,11 @@ function notesPage(app, type, ctx = null) {
   if (opt.open) bindBinderFilter(app, key, all);
   bindOptFilters(app, opt, inside);
   $('#dv-new', app).onclick = voice ? newVocalSheet : () => createNoteFlow('divers');
+  if (kinds) {
+    $('#dv-quick', app).onclick = quickNote;
+    $('#dv-dated', app).onclick = () => datedSheet();
+    $$('.kind-row [data-kind]', app).forEach(b => (b.onclick = () => { opt.kind = b.dataset.kind; render(); }));
+  }
   if (ctx) $('#dv-sub', app).onclick = () => createBinderFlow(ctx.binder);
   if (!voice) $('#dv-tpl', app).onclick = memoTemplates;
   if (!voice && tplReturn) { tplReturn = false; memoTemplates(); }
@@ -244,7 +255,7 @@ VIEWS.type = (app, r) => {
   if (t === 'password') return coffresPage(app);
   if (!TYPE_META[t]) return nav(t === 'listes' ? '#/memos/type/divers' : '#/memos');   // ancienne adresse de la page « Liste »
   setTitle(TYPE_META[t].label.toUpperCase());
-  const notes = liveNotes().filter(n => n.type === t).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
+  const notes = activeNotes().filter(n => n.type === t).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
   app.innerHTML = `<button class="btn-gold" id="t-new" style="width:100%;margin-bottom:12px">＋ Nouveau : ${esc(TYPE_META[t].one)}</button>
     ${notes.length ? docList(notes, viewOf(t), n => noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '))) : '<p class="empty">Rien ici pour l’instant.</p>'}`;
   $('#t-new', app).onclick = () => createNoteFlow(t);
@@ -262,7 +273,8 @@ VIEWS.note = (app, r) => {
   // classeurs de la note ; celui par lequel on y est entré en premier
   const seen = r.binder && binderById(r.binder) ? new Set(subtreeIds(r.binder)) : null;
   const bs = bindersOf(n).sort((a, b) => (seen ? seen.has(b.id) - seen.has(a.id) : 0));
-  app.innerHTML = `${expiryHTML}<div id="n-body"></div>`;
+  const overHTML = n.per && !expiry && !eph && isArchived(n) ? '<p class="arch-line">🗄️ Période terminée : cette note est archivée (Bibliothèque).</p>' : '';
+  app.innerHTML = `${expiryHTML}${overHTML}<div id="n-body" class="${n.per ? 'dated' : ''}"></div>${n.per ? recapHTML(n) : ''}`;
   // onglet « Affichage » de la bande sous la barre du haut : classement et arborescence
   const file = () => fileSheet([n], render);
   setViewBar({ filed: bs.length, onFile: file, onTree: () => treePop(n) });
@@ -277,7 +289,7 @@ VIEWS.note = (app, r) => {
   const rename = () => renameDoc(n, 'OK');
   // un document éphémère ne peut pas être favori : le sablier prend la place de l'étoile, suivi du temps restant (le toucher : conservation)
   const fav = eph ? `${ephGlass}<button type="button" class="eph-msg" id="n-keep" title="Conservation"><span>Éphémère </span><span class="eph-left">${hoursShort(n)}</span></button><button type="button" class="eph-add" id="n-eph-add" title="Ajouter 24 heures">+24h</button>` : `<button type="button" id="n-fav" class="title-fav" aria-label="Favori">${favStar(n.fav)}</button>`;
-  setNoteTitle({ icon: noteIcon(n), name: noteTitle(n), sub: n.title ? TYPE_META[n.type].one : '', onEdit: rename, extra: lockBadge(n) + fav });
+  setNoteTitle({ icon: noteIcon(n), name: noteTitle(n), sub: n.per ? 'Note datée · ' + PER_META[n.per].one : n.title ? TYPE_META[n.type].one : '', onEdit: rename, extra: lockBadge(n) + fav });
   const keepBtn = $('#n-keep'); if (keepBtn) keepBtn.onclick = () => keepSheet(n, render);   // dans le titre (éphémère) ou dans la page (date)
   const plus = $('#n-eph-add');
   if (plus) plus.onclick = e => {

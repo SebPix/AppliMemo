@@ -2,7 +2,7 @@
  * Les pages sont dans notes.js, lists.js, library.js, settings.js ; le démarrage dans main.js. */
 'use strict';
 
-const APP_VERSION = '1.2.7';
+const APP_VERSION = '1.2.8';
 // clés propres à la 1.2 : les données de la 1.1.7 ne sont ni lues ni modifiées (reprise par export / import .json)
 const STORE_KEY = 'applimemo2.data';
 const PREFS_KEY = 'applimemo2.prefs';   // préférences propres à l'appareil
@@ -233,9 +233,9 @@ function promptSheet(title, { label = '', value = '', okLabel = 'OK', prefix = '
  * #/note/<id>  #/biblio  #/tag/<clé>  #/reglages  #/calendrier  #/mdp  #/mdp/<dossier> (Mes mots de passe) */
 const VIEWS = {};            // rempli par les fichiers de pages : VIEWS[nom] = (app, params) => …
 let renderTok = 0;           // invalide les rendus asynchrones périmés
-const TITLES = { menu: `APPLI MEMO / version N° ${APP_VERSION}`, classeurs: 'CLASSEURS', memos: 'MÉMOS', biblio: 'BIBLIOTHÈQUE', reglages: 'PRÉFÉRENCES', calendrier: 'CALENDRIER' };
-const TAB_OF = { mdp: 'memos', classeurs: 'classeurs', classeur: 'classeurs', memos: 'memos', type: 'memos', modele: 'memos', note: 'memos', biblio: 'biblio', tag: 'biblio' };
-const PARENT = { mdp: '#/memos/type/password', type: '#/memos', modele: '#/memos/type/divers', tag: '#/biblio', reglages: '#/menu', calendrier: '#/menu' };
+const TITLES = { menu: `APPLI MEMO / version N° ${APP_VERSION}`, classeurs: 'CLASSEURS', memos: 'MÉMOS', biblio: 'BIBLIOTHÈQUE', reglages: 'PRÉFÉRENCES', calendrier: 'CALENDRIER', calnote: 'NOTE CALENDRIER' };
+const TAB_OF = { calnote: 'memos', mdp: 'memos', classeurs: 'classeurs', classeur: 'classeurs', memos: 'memos', type: 'memos', modele: 'memos', note: 'memos', biblio: 'biblio', tag: 'biblio' };
+const PARENT = { calnote: '#/memos/type/divers', mdp: '#/memos/type/password', type: '#/memos', modele: '#/memos/type/divers', tag: '#/biblio', reglages: '#/menu', calendrier: '#/menu' };
 /** Onglet d'une page : une note ouverte depuis un classeur reste dans l'onglet Classeurs. */
 const tabOf = r => (r.name === 'note' && r.binder ? 'classeurs' : TAB_OF[r.name]);
 
@@ -395,19 +395,20 @@ $('#top-tabs').addEventListener('click', e => {
 
 /* ---------- Page MENU d'accueil (barre du bas masquée) ---------- */
 VIEWS.menu = app => {
-  // 4 lignes : 3 petits boutons (Note rapide · Notes · Accès rapide), 2 lignes de grands boutons, 3 petits boutons (Préférences · Calendrier · Améliorations)
+  // 4 lignes : 3 petits boutons (Note rapide · Notes · Note datée), 2 lignes de grands boutons (Accès rapide et Bibliothèque se partagent un carré), 3 petits boutons (Préférences · Calendrier · Améliorations)
   const btn = (cls, attrs, ic, lab) => `<button type="button" class="${cls}" ${attrs}><span class="mi">${ic}</span><strong>${lab}</strong></button>`;
   const big = (go, ic, lab) => btn('menu-btn', `data-go="${go}"`, ic, lab);
   app.innerHTML = `<div class="menu-wrap"><div class="menu-grid">
-    <div class="menu-top">${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="notes"', '📝', 'Notes')}${btn('menu-small', 'data-go="quick"', STAR_ICON, 'Accès rapide')}</div>
+    <div class="menu-top">${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="notes"', '📝', 'Notes')}${btn('menu-small', 'data-go="dated"', '🗓️', 'Note datée')}</div>
     ${big('classeurs', FAN_ICON, 'Classeurs')}${big('memos', MEMO_ICON, 'Mémos')}
-    ${big('biblio', LIB_ICON, 'Bibliothèque')}<button type="button" class="menu-btn menu-create" id="menu-add">${CREATE_RING}<span class="mi">＋</span><strong>Créer</strong></button>
+    <div class="menu-half">${big('quick', STAR_ICON, 'Accès rapide')}${big('biblio', LIB_ICON, 'Bibliothèque')}</div><button type="button" class="menu-btn menu-create" id="menu-add">${CREATE_RING}<span class="mi">＋</span><strong>Créer</strong></button>
     <div class="menu-top">${btn('menu-small', 'data-go="reglages"', '⚙︎', 'Préférences')}${btn('menu-small', 'data-go="calendrier"', CAL_ICON, 'Calendrier')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, '💡', 'Améliorations')}</div></div></div>`;
   $$('[data-go]', app).forEach(b => (b.onclick = () => {
     const v = b.dataset.go;
     if (v === 'reglages') return nav('#/reglages');
     if (v === 'calendrier') { calReset(); calAutoConnect(); return nav('#/calendrier'); }   // depuis le Menu : toujours la journée en cours
     if (v === 'notes') return nav('#/memos/type/divers');
+    if (v === 'dated') return datedSheet();
     if (v === 'biblio' || v === 'quick') { libOverview = v === 'quick'; return nav('#/biblio'); }   // Bibliothèque et Accès rapide : deux boutons distincts
     nav(v === 'memos' ? '#/memos' : rememberedHash(v));   // « Mémos » depuis le menu : toujours la page des rubriques
   }));
@@ -467,7 +468,7 @@ function render() {
   renderTopTabs(r);
   { // à gauche de la barre du haut : flèches « page précédente » + icône de la rubrique
     // rubrique Mémos : l'icône du type consulté (Adresses mail, Anniversaires…), celle des Mémos ailleurs
-    const memoIco = r.name === 'type' && TYPE_META[r.type] ? TYPE_META[r.type].icon : r.name === 'mdp' ? TYPE_META.password.icon : n ? TYPE_META[n.type].icon : r.name === 'memos' ? MEMO_ICON : '📝';
+    const memoIco = r.name === 'type' && TYPE_META[r.type] ? TYPE_META[r.type].icon : r.name === 'mdp' ? TYPE_META.password.icon : n ? noteIcon(n) : r.name === 'calnote' ? CALNOTE_ICON : r.name === 'memos' ? MEMO_ICON : '📝';
     const ico = r.name === 'calendrier' ? CAL_ICON : { classeurs: FAN_ICON, memos: memoIco, biblio: libOverview ? STAR_ICON : LIB_ICON }[tab] || '';
     const ti = $('#top-ico'); ti.innerHTML = ico; ti.hidden = !ico;
     const up = !!parentHash(r) && r.name !== 'calendrier';   // Calendrier : son icône seule ramène au Menu

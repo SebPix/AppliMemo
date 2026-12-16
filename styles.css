@@ -235,6 +235,10 @@ body.on-menu .top-row h1 { white-space: normal; line-height: 16px; font-size: 13
 .menu-grid { display: grid; grid-template-columns: repeat(2, var(--ms)); grid-template-rows: var(--lowh) var(--ms) var(--ms) var(--lowh); gap: 14px 12px; justify-content: center; }
 :root[data-theme] .menu-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; padding: 6px 4px; border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); text-align: center; font-size: 15px; line-height: 1.2; }
 .menu-btn .mi { font-size: clamp(30px, calc(var(--ms) * .28), 50px); line-height: 1; }
+/* Accès rapide et Bibliothèque : deux boutons rectangulaires l'un sur l'autre, qui occupent à eux deux un carré */
+.menu-half { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; min-height: 0; }
+:root[data-theme] .menu-half .menu-btn { min-height: 0; gap: 2px; padding: 4px; border-radius: 18px; font-size: clamp(12px, calc(var(--ms) * .09), 14px); }
+.menu-half .menu-btn .mi { font-size: clamp(22px, calc(var(--ms) * .19), 32px); }
 /* lignes 1 et 4 : trois petits boutons sur toute la largeur */
 .menu-top { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; }
 :root[data-theme] .menu-small { width: 96px; height: var(--lowh); padding: 6px 4px; border-radius: 19px; background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; }
@@ -357,7 +361,7 @@ body.on-cal .top-row h1::first-letter { text-transform: uppercase; }
 .sheet-card .cal-months button.on { background: var(--gold); color: #fff; }
 
 /* ===== 8. Mémos, durée de conservation ===== */
-.k-never { --kc: #2b2b2b; } .k-eph { --kc: #12846e; } .k-date { --kc: #8e44ad; }
+.k-never { --kc: #2b2b2b; } .k-eph { --kc: #12846e; } .k-arch { --kc: #8e44ad; }
 .kc { border-left: 7px solid var(--kc); }
 :root[data-theme] .keepopt { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; }
 .ko-ic { font-size: 22px; flex: none; width: 1.4em; text-align: center; }
@@ -893,3 +897,40 @@ a.vtrans-btn { flex: none; display: inline-block; padding: 10px 12px; border-rad
 .rsw-handle { position: absolute; top: 0; right: 0; bottom: 0; width: 44px; display: flex; align-items: center; justify-content: center; border-radius: 0 12px 12px 0; background: rgba(0,0,0,.07); border-left: 1px solid rgba(0,0,0,.08); color: var(--muted); font-size: 26px; font-weight: 700; line-height: 1; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
 .rsw-handle:active { background: rgba(0,0,0,.14); }
 :root[data-theme] .rsw-acts .rsw-close { position: sticky; right: 0; flex: none; width: 44px; height: auto; align-self: stretch; margin: 4px 0; border-radius: 10px; background: var(--card); color: var(--muted); font-size: 26px; font-weight: 700; box-shadow: -4px 0 6px rgba(0,0,0,.08); }
+
+/* ===== Notes datées, Note calendrier, archives (datees.js) ===== */
+.new-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+:root[data-theme] .new-kinds button { min-width: 0; min-height: 52px; padding: 6px 4px; border-radius: 12px; font-size: 14px; font-weight: 600; line-height: 1.2; }
+.new-row.tools { flex-wrap: nowrap; }
+.new-row.tools .new-side { flex: 1 1 auto; }
+.kind-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+:root[data-theme] .kind-row > * { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 5px 11px; border-radius: 17px; background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+:root[data-theme] .kind-row > .on { background: var(--sbar, var(--gold)); color: #fff; }
+.kind-row small { font-size: 11px; font-weight: 500; opacity: .65; }
+.dt-date { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+.dt-state { flex: none; }
+.dt-cal { margin-top: 12px; }
+#n-body.dated .rte.big { min-height: 40vh; }
+.arch-line { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--card); border-left: 7px solid #8e44ad; font-size: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.rc { margin-top: 10px; border-radius: 12px; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.rc > summary { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 8px 12px; font-weight: 600; cursor: pointer; list-style: none; }
+.rc summary::-webkit-details-marker { display: none; }
+.rc > summary::after, .rc-item > summary::after { content: '▾'; flex: none; color: var(--muted); transition: transform .15s; }
+.rc:not([open]) > summary::after, .rc-item:not([open]) > summary::after { transform: rotate(-90deg); }
+.rc-list { padding: 0 8px 8px; }
+.rc-list .h2 { margin-top: 10px; }
+.rc-item { margin-top: 6px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+.rc-item > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 7px 10px; cursor: pointer; list-style: none; }
+.rc-item > summary .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: 14px; }
+.rc-item.eph > summary .nm { color: var(--red); }
+.rc-ic { flex: none; width: 1.5em; text-align: center; }
+.rc-item > summary .meta { flex: none; font-size: 12px; }
+.rc-body { padding: 0 12px 10px; border-top: 1px solid var(--line); font-size: 15px; -webkit-user-select: text; user-select: text; }
+.rc-body .rich, .rc-body > p { margin-top: 8px; }
+.rc-open { display: block; margin-top: 10px; text-align: right; font-size: 13px; font-weight: 600; color: var(--blue); }
+#cn-new { margin-bottom: 8px; }
+.cn-when { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+:root[data-theme] .cn-when button { min-width: 0; min-height: 38px; padding: 5px 3px; border-radius: 11px; background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); font-size: 12px; font-weight: 600; }
+:root[data-theme] .cn-when button.on { background: var(--sbar, var(--gold)); color: #fff; }
+:root[data-theme] .cn-sel { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 36px; margin-bottom: 4px; padding: 6px 12px; border-radius: 11px; background: transparent; color: var(--ink); border: 2px dashed var(--sbar, var(--gold)); font-size: 13px; }
+body.note-full .rc, body.note-full .arch-line { display: none; }

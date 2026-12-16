@@ -13,7 +13,9 @@
  *   secrets : « Mes mots de passe » : chaque entrée et chaque dossier chiffré à part { enc, kid } (rien en clair, voir mdp.js).
  * Chaque élément porte id, updatedAt (ms) et, s'il est supprimé, deletedAt (« pierre tombale »)
  * pour que la suppression se propage à la fusion. La version la plus récente de chaque id gagne.
- * Conservation d'une note : sans limite (rien) · keep:'eph' (24 h, jamais favorite) · keep:'date' ; until = instant (ms) de suppression.
+ * Conservation d'une note : sans limite (rien) · keep:'eph' (24 h, jamais favorite ; until = instant (ms) de suppression) ·
+ *   keep:'arch' (archivée, donc gardée, à partir de until). L'ancien keep:'date', qui supprimait, devient 'arch'.
+ * Note datée (type divers) : per 'day' … 'year' + on, la clé de sa période (voir periodes.js). Note rapide : quick = son jour de création.
  * Les # (hashtags) ne sont pas stockés : ils sont déduits du texte des notes.
  * Document protégé par mot de passe : data est vide, le contenu chiffré est dans lock { enc, kid, aud : sons qu'il utilise, own }.
  *   Rangé dans un coffre-fort : kid = salt du coffre. Protégé séparément : own { salt, iter, check, hint } = son propre mot de passe, kid = own.salt.
@@ -23,7 +25,8 @@
   const SCHEMA = 7;
   const TYPES = ['divers', 'ecritures', 'birthdays', 'links', 'emails', 'places', 'voice'];
   const OLD_LISTS = ['checklist', 'liste'];   // anciens types, convertis en mémos
-  const KEEPS = ['never', 'eph', 'date'];
+  const KEEPS = ['never', 'eph', 'arch'];
+  const PERIODS = { day: /^\d{4}-\d{2}-\d{2}$/, week: /^\d{4}-\d{2}-\d{2}$/, month: /^\d{4}-(0[1-9]|1[0-2])$/, season: /^\d{4}-S[1-4]$/, year: /^\d{4}$/ };
   const EPH_MS = 24 * 36e5;
   const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -256,10 +259,18 @@
     const o = base(x);
     if (!o || !TYPES.includes(x.type)) return null;
     Object.assign(o, { type: x.type, title: str(x.title, 200), fav: !!x.fav });
-    if ((x.keep === 'eph' || x.keep === 'date') && num(x.until) > 0) { o.keep = x.keep; o.until = Math.round(num(x.until)); }
-    else if (num(x.eph) > 0) { o.keep = 'eph'; o.until = Math.round(num(x.eph)); }   // note éphémère de la 1.1.7
+    const keep = x.keep === 'date' ? 'arch' : x.keep;
+    if ((keep === 'eph' || keep === 'arch') && num(x.until) > 0) {
+      o.keep = keep; o.until = Math.round(num(x.until));
+      // ancien « keep: date » : une version d'avant le supprimerait à l'échéance, par une pierre tombale datée updatedAt + 1 ; celle-ci doit l'emporter
+      if (x.keep === 'date' && !o.deletedAt) o.updatedAt += 2;
+    } else if (num(x.eph) > 0) { o.keep = 'eph'; o.until = Math.round(num(x.eph)); }   // note éphémère de la 1.1.7
     if (DATE_RE.test(x.cal)) { o.cal = x.cal; if (TIME_RE.test(x.calTime)) o.calTime = x.calTime; }   // date (et heure) dans Google Agenda
     if (o.keep === 'eph') o.fav = false;   // un document éphémère ne peut pas être favori
+    if (x.type === 'divers') {
+      if (Object.prototype.hasOwnProperty.call(PERIODS, x.per) && typeof x.on === 'string' && PERIODS[x.per].test(x.on)) { o.per = x.per; o.on = x.on; }
+      else if (typeof x.quick === 'string' && DATE_RE.test(x.quick)) o.quick = x.quick;
+    }
     const binders = [...new Set(arr(x.binders).filter(isId))].slice(0, 100);
     if (binders.length) o.binders = binders;
     const lock = !o.deletedAt && normLock(x.lock);
@@ -402,13 +413,13 @@
   }
 
   /* ---------- Conservation ---------- */
-  const isExpired = (n, t) => !!n.until && t >= n.until;
+  const isExpired = (n, t) => n.keep === 'eph' && !!n.until && t >= n.until;   // seules les éphémères sont supprimées
   /** Efface une note arrivée à échéance (pierre tombale, contenu vidé). Datée juste après la dernière modification CONNUE
    *  (et non « maintenant ») : une modification faite entre-temps sur un autre appareil l'emporte à la synchronisation. */
   function expireNote(n) {
     const at = (n.updatedAt || 0) + 1;
     Object.assign(n, { title: '', data: emptyData(n.type), updatedAt: at, deletedAt: at });
-    delete n.keep; delete n.until; delete n.cal; delete n.calTime; delete n.binders; delete n.lock; delete n.ask;
+    delete n.keep; delete n.until; delete n.per; delete n.on; delete n.quick; delete n.cal; delete n.calTime; delete n.binders; delete n.lock; delete n.ask;
     return n;
   }
 

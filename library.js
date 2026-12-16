@@ -11,7 +11,7 @@ const libOpen = new Set(['binders', 'coffres', 'memos', 'themes']);
 function buildIndex() {
   return liveNotes().map(n => {
     const e = { key: 'n:' + n.id, kind: TYPE_META[n.type].label, icon: noteIcon(n), cls: keepClass(n), title: noteTitle(n),
-      href: '#/note/' + n.id, text: noteText(n), meta: noteMeta(n), type: n.type, note: n };
+      href: '#/note/' + n.id, text: noteText(n), meta: [noteMeta(n), isArchived(n) ? '🗄️ archivée' : ''].filter(Boolean).join(' · '), type: n.type, note: n };
     const bs = bindersOf(n);
     e.binders = bs.map(b => b.id);
     e.tags = Core.extractTags(e.title + '\n' + e.text); e.hay = norm([e.title, e.text, ...bs.map(binderPath)].join('\n'));   // la recherche trouve aussi par classeur
@@ -91,10 +91,11 @@ function drawLibrary() {
       const inside = childrenOf(b.id).map(folder).join('') + entries(E.filter(e => e.binders.includes(b.id)), undefined, b.id);
       return section('binder:' + b.id, binderIcon(b), b.name, all.length, inside || '<p class="empty small">Vide.</p>', all.map(e => e.key), b.color ? 'colored' : '', colorVars(b.color));
     };
-    const loose = E.filter(e => !e.binders.length);
+    const loose = E.filter(e => !e.binders.length), archived = E.filter(e => isArchived(e.note));
     const unfiled = section('binder:' + UNFILED, '📄', 'Non classé', loose.length, entries(loose, undefined, UNFILED) || '<p class="empty small">Vide.</p>', loose.map(e => e.key));
     body.innerHTML = [
       section('binders', FAN_ICON, 'Classeurs', binders.length, childrenOf('').map(folder).join('') + unfiled, null, 's-classeurs'),
+      section('archives', '🗄️', 'Archives', archived.length, `<a class="lrow item" href="#/calnote"><span>${CALNOTE_ICON}</span><span class="grow"><strong>Note calendrier</strong></span><span class="meta">›</span></a>` + (entries(archived) || '<p class="empty small">Rien d’archivé pour l’instant.</p>'), archived.map(e => e.key)),
       coffresSection(E),
       section('memos', '🧾', 'Par type', E.length, MEMO_CATS.filter(t => t !== 'password').map(t => {
         const l = E.filter(e => inCat(e.note, t));
@@ -153,7 +154,7 @@ function libChrome() {
 const quickRow = n => noteRow(n, TYPE_META[n.type].one, 's-memos', { under: binderLabels(n) });
 /** Toutes les notes avec de quoi filtrer : classeur, catégorie, durée de conservation, thèmes (#). */
 function fullItems() {
-  return liveNotes().map(n => {
+  return activeNotes().map(n => {
     const text = noteTitle(n) + '\n' + noteText(n), bs = bindersOf(n);
     return { at: n.updatedAt, name: noteTitle(n), cat: TYPE_META[n.type].label, keep: keepOf(n), themes: Core.extractTags(text).map(t => t.label),
       binders: bs.length ? [...new Set(bs.flatMap(b => lineage(b).map(x => x.id)))] : [UNFILED], hay: norm([text, ...bs.map(binderPath)].join('\n')), note: n };   // filtrer un classeur inclut ses sous-classeurs
@@ -215,7 +216,7 @@ function libraryOverview(app) {
     return;
   }
   const byMod = (x, y) => y.updatedAt - x.updatedAt;
-  const favs = liveNotes().filter(n => n.fav).sort(byMod), recents = liveNotes().sort(byMod);
+  const favs = activeNotes().filter(n => n.fav).sort(byMod), recents = activeNotes().sort(byMod);
   const part = (list, key, empty) => {
     if (!list.length) return `<p class="empty small">${empty}</p>`;
     const more = qMore[key], shown = more ? list : list.slice(0, 5);

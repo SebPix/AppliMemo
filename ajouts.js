@@ -212,7 +212,7 @@ const Ajouts = (() => {
   }
 
   /* ----- Bibliothèque : là où l'on enregistre un lien ou un vocal, et d'où on les recharge ----- */
-  const holders = type => liveNotes().filter(n => n.type === type && !n.lock);
+  const holders = type => activeNotes().filter(n => n.type === type && !n.lock);
   const stored = type => holders(type).flatMap(n => n.data.items.map(it => ({ it, from: noteTitle(n) })));
   const targetSelect = type => { const l = type === 'voice' ? [] : holders(type); return l.length > 1 ? `<label class="aj-where" hidden>Ranger dans<select name="where">${l.map(n => `<option value="${n.id}">${esc(noteTitle(n))}</option>`).join('')}</select></label>` : ''; };
   function store(type, where, it) {
