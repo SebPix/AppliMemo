@@ -187,6 +187,14 @@ a.chip, :root[data-theme] button.chip { text-decoration: none; color: inherit; m
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 6px; }
 .tile { background: var(--card); border-radius: 14px; padding: 14px 12px; text-decoration: none; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .tile.wide { grid-column: 1 / -1; }
+/* Mémos : une ligne de 4 genres de notes, puis les autres rubriques 3 ou 4 par ligne */
+.tiles.mm-kinds, .tiles.mm-grid { gap: 6px; margin-bottom: 6px; }
+.tiles.mm-kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tiles.mm-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.mm-kinds .tile, .mm-grid .tile { align-items: center; justify-content: flex-start; text-align: center; padding: 10px 2px 8px; }
+.mm-kinds .tile .ti, .mm-grid .tile .ti { font-size: 24px; line-height: 1.15; height: 30px; display: flex; align-items: center; justify-content: center; }
+.mm-kinds .tile strong, .mm-grid .tile strong { font-size: 12px; line-height: 1.15; }
+.mm-kinds .tile .meta, .mm-grid .tile .meta { font-size: 11px; }
 .tile .ti { font-size: 26px; }
 .lrow { display: flex; align-items: center; gap: 10px; text-decoration: none; padding: 10px 12px; border-radius: 12px; background: var(--card); margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
 .lrow input[type=checkbox] { width: 22px; height: 22px; flex: none; accent-color: var(--gold); }

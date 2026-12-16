@@ -91,17 +91,26 @@ function cloneNote(src) {
 const inCat = (n, t) => n.type === t || (t === 'password' && !!n.lock);
 
 /* ---------- Accueil Mémos ---------- */
+/** Première ligne : les genres de notes (rapides, toutes, datées) vers la page Notes déjà filtrée, et la Note calendrier. */
+function memoKinds(notes) {
+  const docs = notes.filter(n => inCat(n, 'divers')), cnt = k => docs.filter(n => noteKind(n) === k).length;
+  const kind = (k, icon, label, n) => `<a class="tile" href="#/memos/type/divers" data-kind="${k}"><span class="ti">${icon}</span><strong>${label}</strong><span class="meta">${n}</span></a>`;
+  return kind('quick', QUICK_ICON, 'Notes rapides', cnt('quick')) + kind('', '📝', 'Notes', docs.length) + kind('dated', DATED_ICON, 'Notes datées', cnt('dated'))
+    + `<a class="tile" href="#/calnote"><span class="ti">${CALNOTE_ICON}</span><strong>Note calendrier</strong><span class="meta">${notes.filter(n => n.per).length}</span></a>`;
+}
 let mmQ = '';
 VIEWS.memos = app => {
   const notes = activeNotes();
   const favs = notes.filter(n => n.fav), recents = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
   const list = arr => docList(arr, viewOf('memos'), n => noteRow(n));   // favoris et récents : le titre seulement
   app.innerHTML = `
-    <div class="tiles">${MEMO_CATS.map(t => `<a class="tile" href="#/memos/type/${t}"><span class="ti">${TYPE_META[t].icon}</span>
+    <div class="tiles mm-kinds">${memoKinds(notes)}</div>
+    <div class="tiles mm-grid">${MEMO_CATS.filter(t => t !== 'divers').map(t => `<a class="tile" href="#/memos/type/${t}"><span class="ti">${TYPE_META[t].icon}</span>
       <strong>${TYPE_META[t].label}</strong><span class="meta">${notes.filter(n => inCat(n, t)).length}</span></a>`).join('')}</div>
     ${searchHTML('mm-q', 'Rechercher un mémo…', mmQ)}<div id="mm-res" hidden></div>
     <div id="mm-body">${favs.length ? `<div class="h2">★ Favoris</div>${list(favs)}` : ''}
     ${recents.length ? `<div class="h2">Récents</div>${list(recents)}` : '<p class="empty">Aucun mémo pour l’instant.<br>Choisis un type ci-dessus pour commencer.</p>'}</div>`;
+  $$('[data-kind]', app).forEach(a => (a.onclick = () => { pageOpt.divers.kind = a.dataset.kind; }));   // la page Notes s'ouvre déjà filtrée
   const search = () => {
     const words = norm(mmQ).split(/\s+/).filter(Boolean), res = $('#mm-res', app);
     res.hidden = !words.length; $('#mm-body', app).hidden = !!words.length;
@@ -184,7 +193,7 @@ function notesPage(app, type, ctx = null) {
   const listHTML = asTree
     ? treeHTML(ctx.binder, entry, id => notes.filter(n => (n.binders || []).includes(id))) + notes.filter(n => !(n.binders || []).some(x => vsub.has(x))).map(n => entry(n, ctx.binder)).join('')
     : (cols && ctx ? childrenOf(ctx.binder).map(binderTile).join('') : '') + notes.map(n => entry(n, ctx ? boxIn(n) : shownBinder)).join('');
-  const kinds = voice || ctx ? '' : `<div class="new-kinds"><button type="button" id="dv-quick"><span aria-hidden="true">＋</span>Note rapide</button><button type="button" id="dv-new"><span aria-hidden="true">＋</span>Note</button><button type="button" id="dv-dated"><span aria-hidden="true">＋</span>Note datée</button><a href="#/calnote"><span aria-hidden="true">${CALNOTE_ICON}</span>Note calendrier</a><button type="button" id="dv-tpl"><span aria-hidden="true">📑</span>Note type</button></div>
+  const kinds = voice || ctx ? '' : `<div class="new-kinds"><button type="button" id="dv-quick"><span aria-hidden="true">${QUICK_ICON}</span>＋ Note rapide</button><button type="button" id="dv-new"><span aria-hidden="true">📝</span>＋ Note</button><button type="button" id="dv-dated"><span aria-hidden="true">${DATED_ICON}</span>＋ Note datée</button><a href="#/calnote"><span aria-hidden="true">${CALNOTE_ICON}</span>Note calendrier</a><button type="button" id="dv-tpl"><span aria-hidden="true">📑</span>Note type</button></div>
     <div class="kind-row" role="group" aria-label="Genre de note">${NOTE_KINDS.map(([k, label]) => `<button type="button" data-kind="${k}" class="${k === kind ? 'on' : ''}" aria-pressed="${k === kind}">${label}<small>${k ? inside.filter(n => noteKind(n) === k).length : inside.length}</small></button>`).join('')}</div>`;
   app.innerHTML = `${kinds}<div class="new-row ${ctx ? 'wraps' : kinds ? 'tools' : ''}">${kinds ? '' : `<button type="button" class="btn-gold new-memo" id="dv-new">${voice ? '＋ Nouveau vocal' : '＋ Note'}</button>`}
       ${ctx ? '<button type="button" class="new-side" id="dv-sub" title="Nouveau sous-classeur" aria-label="Nouveau sous-dossier"><span aria-hidden="true">＋</span>Sous-dossier</button>' : ''}
