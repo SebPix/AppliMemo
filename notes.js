@@ -309,6 +309,7 @@ VIEWS.note = (app, r) => {
   setActions([
     keepAction(n, render),
     { icon: '📁', label: 'Classeurs', fn: file },
+    { icon: '🎨', label: 'Couleur', fn: () => noteColorSheet(n, r.binder || '') },
     { icon: n.cal ? '📆✓' : '📆', label: 'Google Agenda', fn: filled(() => Gcal.noteSheet(n, render)) },
     ...(!secured ? [{ icon: '📄', label: 'PDF', fn: filled(() => printKeys(['n:' + n.id])) }] : []),
     ...(n.type === 'divers' && !secured ? [{ icon: '⭐', label: 'Définir comme note type', fn: filled(() => defineTemplate(n)) }] : []),

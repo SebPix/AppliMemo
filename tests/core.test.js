@@ -220,4 +220,13 @@ test('puces colorées et numéro de départ : attributs gardés, valeurs contrô
   assert.strictEqual(Core.cleanHtml('<ol start="x&quot;"><li data-col="9">a</li></ol>'), '<ol><li>a</li></ol>');
 });
 
+test('couleur propre à une note : gardée si valide, absente sinon, effacée avec la note', () => {
+  const g = o => Core.migrate({ notes: [note(o)] }).notes[0];
+  assert.strictEqual(g({ color: '#2E9E5B' }).color, '#2e9e5b');
+  assert.strictEqual(g({ color: 'red' }).color, undefined);
+  assert.strictEqual(g({ color: 'url(x)' }).color, undefined);
+  assert.strictEqual(g({}).color, undefined);
+  assert.strictEqual(Core.expireNote(g({ color: '#2e9e5b', keep: 'eph', until: 5 })).color, undefined);
+});
+
 console.log(`\n${n} tests réussis.`);
