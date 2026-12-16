@@ -914,6 +914,8 @@ a.vtrans-btn { flex: none; display: inline-block; padding: 10px 12px; border-rad
 .dt-date { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
 .dt-state { flex: none; }
 .dt-cal { margin-top: 12px; }
+/* « Note calendrier » : se distingue des notes datées (jour, semaine…) par un léger rouge et un fin contour en pointillés */
+.dt-cal .keepopt { background: linear-gradient(rgba(192,57,43,.12), rgba(192,57,43,.12)), var(--card); border: 1px dotted var(--red); }
 #n-body.dated .rte.big { min-height: 40vh; }
 .arch-line { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--card); border-left: 7px solid #8e44ad; font-size: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .rc { margin-top: 10px; border-radius: 12px; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
