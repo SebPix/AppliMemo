@@ -30,14 +30,23 @@
     const f = KINDS[key[0]];
     return Core.migrate({ [f]: [raw] })[f].find(x => x.id === key.slice(2)) || null;
   }
-  /** Empreinte d'un élément. */
-  const sig = (key, e) => (e ? String(e.updatedAt) : '');
-  /** Fusion d'un élément ; à horodatage égal la version distante gagne. */
+  /** Date du choix de la couleur d'une note (0 : jamais choisie). Une couleur sans date (version d'avant) compte pour « 1 » : elle l'emporte sur l'absence de couleur. */
+  const colorAt = e => e.colorAt || (e.color ? 1 : 0);
+  /** Empreinte d'un élément (pour une note : aussi la date de sa couleur). */
+  const sig = (key, e) => (e ? String(e.updatedAt) + (key[0] === 'n' ? '/' + colorAt(e) : '') : '');
+  /** Fusion d'un élément ; à horodatage égal la version distante gagne.
+   *  Une note : la version la plus récente l'emporte, SAUF pour sa couleur, qui vient de la version où elle a été choisie en dernier
+   *  (un autre changement, une horloge en avance ou une ancienne version ne l'effacent plus). */
   function mergeEntity(key, local, remote) {
     if (!local) return remote ? clone(remote) : null;
     if (!remote) return clone(local);
     if (key[0] === 'k') return clone(Core.mergeCoffre(local, remote));
-    return clone(local.updatedAt > remote.updatedAt ? local : remote);
+    const win = local.updatedAt > remote.updatedAt ? local : remote, lose = win === local ? remote : local, m = clone(win);
+    if (key[0] === 'n' && !m.deletedAt && !lose.deletedAt && colorAt(lose) > colorAt(win)) {
+      if (lose.color) m.color = lose.color; else delete m.color;
+      if (lose.colorAt) m.colorAt = lose.colorAt; else delete m.colorAt;
+    }
+    return m;
   }
   /** → { push : à envoyer, pull : à appliquer ici } (Map clé → élément fusionné). */
   function reconcile(state, remote) {
