@@ -93,6 +93,34 @@ function lookSheet(b) {
   });
 }
 
+/** Fenêtre « Couleur » d'une note : par défaut celle de son classeur (ou aucune) ; on peut en choisir une autre, pour toute note. Rien ne change avant « Valider ». */
+function noteColorSheet(n, from = '') {
+  let color = n.color || '';
+  const inherited = docColor({ ...n, color: '' }, from), none = bindersOf(n).length ? 'Couleur du classeur' : 'Aucune couleur';
+  openSheet(`<h3>🎨 Couleur de la note</h3><div id="nc-view"></div>
+    <div class="swatches"><button type="button" class="swatch" data-c="" aria-label="${none}" title="${none}">∅</button>
+      ${BINDER_COLORS.map(([name, c]) => `<button type="button" class="swatch" data-c="${c}" style="background:${c}" aria-label="${name}" title="${name}"></button>`).join('')}
+      <label class="swatch swatch-free" title="Autre couleur">＋<input type="color" id="nc-color" value="${color || inherited || '#3d7edb'}" aria-label="Autre couleur"></label></div>
+    <p class="meta">∅ : ${none.toLowerCase()}.</p>
+    <div class="row sheet-foot"><button type="button" class="grow" data-no>Annuler</button><button type="button" class="grow btn-gold" data-ok>Valider</button></div>`, c => {
+    const paint = () => {
+      const shown = color || inherited;
+      $('#nc-view', c).innerHTML = `<div class="tile look-view ${shown ? 'colored' : ''}" style="${colorVars(shown)}"><span class="ti">${isEph(n) ? ephGlass : noteIcon(n)}</span><strong>${esc(noteTitle(n))}</strong></div>`;
+      $$('[data-c]', c).forEach(x => x.classList.toggle('on', x.dataset.c === color));
+      const free = $('.swatch-free', c), own = !!color && !BINDER_COLORS.some(x => x[1] === color);
+      free.classList.toggle('on', own); free.style.background = own ? color : '';
+    };
+    $$('[data-c]', c).forEach(x => (x.onclick = () => { color = x.dataset.c; paint(); }));
+    $('#nc-color', c).oninput = e => { color = Core.safeColor(e.target.value); paint(); };
+    $('[data-no]', c).onclick = closeSheet;
+    $('[data-ok]', c).onclick = () => {
+      if (color) n.color = color; else delete n.color;
+      touch(n); save(); closeSheet(); render();
+    };
+    paint();
+  });
+}
+
 /* ---------- Arborescence ---------- */
 const bindersMap = () => new Map(state.binders.map(b => [b.id, b]));
 const parentOf = (b, map = bindersMap()) => Core.binderParent(map, b);
@@ -117,8 +145,9 @@ const binderPath = b => lineage(b).map(x => x.name).join(' › ');
 const bindersOf = n => liveBinders().filter(b => (n.binders || []).includes(b.id)).sort((a, b) => binderPath(a).localeCompare(binderPath(b), 'fr'));
 /** Couleur d'un classeur ; un sous-classeur sans couleur prend celle du classeur qui le contient. */
 const binderColor = b => lineage(b).reverse().map(x => x.color).find(Boolean) || '';
-/** Couleur d'un document ('' : aucune) : celle du classeur par lequel on le regarde (from), sinon de son premier classeur coloré. */
+/** Couleur d'un document ('' : aucune) : la sienne si elle en a une (n.color), sinon celle du classeur par lequel on le regarde (from), sinon de son premier classeur coloré. */
 function docColor(n, from = '') {
+  if (n.color) return n.color;   // couleur choisie pour cette note : elle passe avant celle des classeurs
   const all = bindersOf(n), seen = from && binderById(from) ? new Set(subtreeIds(from)) : null;
   const first = seen ? all.filter(b => seen.has(b.id)) : [];
   return [...first, ...all].map(binderColor).find(Boolean) || '';
