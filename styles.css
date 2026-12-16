@@ -903,8 +903,10 @@ a.vtrans-btn { flex: none; display: inline-block; padding: 10px 12px; border-rad
 :root[data-theme] .rsw-acts .rsw-close { position: sticky; right: 0; flex: none; width: 44px; height: auto; align-self: stretch; margin: 4px 0; border-radius: 10px; background: var(--card); color: var(--muted); font-size: 26px; font-weight: 700; box-shadow: -4px 0 6px rgba(0,0,0,.08); }
 
 /* ===== Notes datées, Note calendrier, archives (datees.js) ===== */
-.new-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
-:root[data-theme] .new-kinds button { min-width: 0; min-height: 52px; padding: 6px 4px; border-radius: 12px; font-size: 14px; font-weight: 600; line-height: 1.2; }
+/* Les cinq boutons de création, sur une ligne : même aspect (fond blanc, contour jaune-brun comme l'ancien « + Note ») */
+.new-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+:root[data-theme] .new-kinds > * { min-width: 0; min-height: 56px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 1.5px solid var(--gold); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: none; font-size: 11px; font-weight: 600; line-height: 1.15; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+.new-kinds > * > span { font-size: 18px; line-height: 1.1; }
 .new-row.tools { flex-wrap: nowrap; }
 .new-row.tools .new-side { flex: 1 1 auto; }
 .kind-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
