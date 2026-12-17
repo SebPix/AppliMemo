@@ -85,9 +85,22 @@ const Rich = (() => {
     e.preventDefault();
     const cb = e.clipboardData || window.clipboardData;
     let html = ''; try { html = pastedHtml(cb.getData('text/html')); } catch (x) { html = ''; }
+    const ed = hostOf(e.target), sel = getSelection(), at = sel.rangeCount && sel.anchorNode;
+    const inFold = !!(at && (at.nodeType === 1 ? at : at.parentElement).closest('[data-fold]'));
+    if (html && inFold && html.includes('data-fold')) html = unfold(html);   // pas de fenêtre dans une fenêtre : ses lignes se collent telles quelles
     if (html) document.execCommand('insertHTML', false, html);
     else document.execCommand('insertText', false, cb.getData('text/plain'));
+    if (html.includes('data-fold')) {   // collées dans une ligne, les lignes (et la fenêtre) s'y retrouvent emboîtées : on les remet à plat
+      [...ed.children].forEach(p => { if (p.tagName === 'DIV' && !p.attributes.length && p.children.length && [...p.childNodes].every(n => n.nodeType === 1 && /^(DIV|UL|OL)$/.test(n.tagName))) p.replaceWith(...p.childNodes); });
+      ed.dispatchEvent(new Event('input', { bubbles: true }));
+    }
   });
+  /** Les fenêtres déroulantes d'un html collé deviennent de simples lignes. */
+  function unfold(html) {
+    const doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
+    doc.querySelectorAll('[data-fold]').forEach(f => f.replaceWith(...f.childNodes));
+    return doc.body.innerHTML;
+  }
   // Déposer : texte brut (le collage, lui, garde la mise en forme)
   document.addEventListener('drop', e => {
     if (!hostOf(e.target)) return;
