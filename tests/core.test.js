@@ -7,6 +7,12 @@ let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('✓', name); };
 const note = (o = {}) => ({ id: 'a1', updatedAt: 10, type: 'divers', title: 'Mémo', data: { text: 'salut' }, ...o });
 
+test('le bouton date (data-dt) est conservé, un faux est nettoyé', () => {
+  assert.strictEqual(Core.cleanHtml('<div>a <span data-dt="1">📅</span></div>'), '<div>a <span data-dt="1">📅</span></div>');
+  assert.strictEqual(Core.cleanHtml('<span data-dt="x" onclick="y()">📅</span>'), '<span>📅</span>');
+  assert.ok(Core.hasWidget('<div><span data-dt="1">📅</span></div>'));
+});
+
 test('par défaut, une note est conservée sans limite', () => {
   const x = Core.migrate({ notes: [note()] }).notes[0];
   assert.ok(!x.keep && !x.until);
