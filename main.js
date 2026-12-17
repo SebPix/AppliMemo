@@ -6,20 +6,18 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIn
 const setVh = () => document.documentElement.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px');
 setVh(); window.addEventListener('resize', setVh); window.addEventListener('orientationchange', () => setTimeout(setVh, 200));
 if (!location.hash) history.replaceState(null, '', '#/menu');
-const purged = Sync.enabled() ? 0 : purgeExpired();   // synchronisé : la suppression attend d'avoir reçu les nouveautés (voir sync.js)
 ensureVocBinder();
 const splitVoc = splitVoiceNotes();
 render();
 flush();
 restoreKeys();
 Mfa.onLoad();
-if (purged) toast(purgedMessage(purged));
+if (!Sync.enabled()) dueCheck();   // notes éphémères arrivées à échéance : une fenêtre les propose (synchronisé : on attend d'avoir reçu les nouveautés, voir sync.js)
 if (splitVoc) toast(`${splitVoc} vocal${splitVoc > 1 ? 'aux' : ''} séparé${splitVoc > 1 ? 's' : ''} en documents distincts (copie de sécurité gardée).`);
 // l'app peut rester ouverte des jours (PWA) : on re-vérifie quand elle revient au premier plan
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || Sync.enabled()) return;
-  const n = purgeExpired();
-  if (n) { render(); toast(purgedMessage(n)); }
+  dueCheck();
 });
 Sync.start();
 if ('serviceWorker' in navigator) {

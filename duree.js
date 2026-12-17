@@ -1,11 +1,11 @@
 /* Durée de conservation d'une note. Par défaut, tout est conservé. Trois choix :
  *   sans limitation de durée · éphémère (supprimée dans 24 heures) · archivage donné (passé une date choisie, elle part dans les archives).
- * Seules les éphémères sont supprimées, à l'ouverture de l'appli (ou à son retour au premier plan). Les archives : voir datees.js. */
+ * Une éphémère arrivée à échéance n'est jamais supprimée d'office : une fenêtre la propose à l'ouverture de l'appli (voir echeances.js). Les archives : voir datees.js. */
 'use strict';
 
 const KEEP = {
   never: { icon: '♾️', label: 'Sans limitation de durée', desc: 'La note est conservée' },
-  eph:   { icon: '⏳', label: 'Éphémère', desc: 'Supprimée dans 24 heures' },
+  eph:   { icon: '⏳', label: 'Éphémère', desc: 'À supprimer dans 24 heures (avec ton accord)' },
   arch:  { icon: '🗄️', label: 'Archivage donné', desc: 'Après la date que tu choisis, elle part dans les archives (Bibliothèque)' },
 };
 const keepOf = n => (n && n.until && KEEP[n.keep] ? n.keep : 'never');
@@ -24,7 +24,7 @@ const ephGlass = '<span class="eph-glass" role="img" aria-label="Éphémère" ti
 /** Résumé court ('' pour une note sans limite). */
 const keepShort = n => ({ never: '', eph: keepOf(n) === 'eph' ? `éphémère · ${hoursLeft(n)}` : '', arch: keepOf(n) === 'arch' ? (Date.now() < n.until ? `jusqu’au ${dateFR(n.until)}` : 'archivée') : '' }[keepOf(n)]);
 /** Phrase affichée dans la note ('' pour une note sans limite). */
-const keepSentence = n => (keepOf(n) === 'eph' ? `Éphémère : supprimée dans ${hoursLeft(n)}.`
+const keepSentence = n => (keepOf(n) === 'eph' ? `Éphémère : échéance dans ${hoursLeft(n)}.`
   : keepOf(n) === 'arch' ? (Date.now() < n.until ? `Sera archivée dans la Bibliothèque après le ${dateFR(n.until)}.` : `Archivée depuis le ${dateFR(n.until)} : elle se trouve dans la Bibliothèque.`) : '');
 
 /** k : 'never' | 'eph' | 'arch' ; until : instant (ms) de suppression (eph) ou d'archivage (arch). */
@@ -49,7 +49,7 @@ function keepSheet(n, after) {
     $$('[data-k]', c).forEach(b => (b.onclick = () => {
       const k = b.dataset.k;
       if (k === 'arch') return untilSheet(n, after);
-      closeSheet(); setKeep(n, k); toast(k === 'eph' ? 'Éphémère : supprimée dans 24 heures.' : 'Conservée sans limitation de durée.'); after && after();
+      closeSheet(); setKeep(n, k); toast(k === 'eph' ? 'Éphémère : échéance dans 24 heures.' : 'Conservée sans limitation de durée.'); after && after();
     })));
 }
 
@@ -89,12 +89,3 @@ function untilSheet(n, after) {
 
 /** Bouton « Conservation » d'une page de note. */
 const keepAction = (n, after) => ({ icon: KEEP[keepOf(n)].icon, label: `Conservation : ${keepShort(n) || 'sans limite'}`, fn: () => keepSheet(n, after) });
-
-/** Supprime les notes arrivées à échéance. Renvoie leur nombre. */
-function purgeExpired(t = Date.now()) {
-  const due = liveNotes().filter(n => Core.isExpired(n, t));
-  due.forEach(Core.expireNote);
-  if (due.length) save();
-  return due.length;
-}
-const purgedMessage = n => `${n} note${n > 1 ? 's' : ''} arrivée${n > 1 ? 's' : ''} à échéance ${n > 1 ? 'ont été supprimées' : 'a été supprimée'}.`;

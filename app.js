@@ -486,7 +486,7 @@ function render() {
   $('#view-title').classList.remove('tt', 'eph'); topSub = r.name === 'reglages' ? `AppliMémo · version ${APP_VERSION}` : ''; titleEdit = null;   // Préférences : nom et version sous le titre
   $('.top-row').classList.remove('has-tgl');
   titleHome = ['classeurs', 'memos', 'biblio'].includes(r.name) || (r.name === 'type' && r.type === 'divers');   // « divers » : la page titrée MÉMOS
-  $('#view-title').setAttribute('aria-label', titleHome ? 'Retour au menu' : r.name === 'menu' ? 'Rouvrir le dernier fichier' : 'Boutons de la page');
+  $('#view-title').setAttribute('aria-label', onNotesPage() ? 'Notes éphémères arrivées à échéance' : titleHome ? 'Retour au menu' : r.name === 'menu' ? 'Rouvrir le dernier fichier' : 'Boutons de la page');
   const binder = r.name === 'classeur' && binderById(r.id);
   const color = n ? docColor(n, r.binder) : (binder && binder.color) || '';
   applySection(sectionOf(r), color);
@@ -575,8 +575,9 @@ document.addEventListener('transitionend', e => { if (e.target.closest && e.targ
 document.addEventListener('fmtlayout', updateTop);   // émis par Rich.mountBar à chaque rétractation / dépliage d'une ligne
 window.addEventListener('resize', updateTop);
 const titleEl = $('#view-title');
+const onNotesPage = () => { const r = parseRoute(); return r.name === 'type' && r.type === 'divers'; };   // la page Notes : sa barre du haut ouvre la fenêtre des éphémères (echeances.js)
 const titleClick = e => {
-  if (e.target.closest('button, a') || parseRoute().name === 'menu') return;   // à l'accueil, c'est toute la barre qui agit (voir plus bas)
+  if (e.target.closest('button, a') || parseRoute().name === 'menu' || onNotesPage()) return;   // à l'accueil et sur la page Notes, c'est toute la barre qui agit (voir plus bas)
   if (parseRoute().name === 'calendrier') return calOptions();
   if (titleHome) return nav('#/menu');
   toggleBar(!barOpen);
@@ -584,8 +585,8 @@ const titleClick = e => {
 titleEl.addEventListener('contextmenu', e => e.preventDefault());
 titleEl.addEventListener('click', titleClick);
 // accueil : toute la barre du haut rouvre le dernier fichier (au clavier : Entrée sur le titre)
-$('.topbar').addEventListener('click', e => { if (parseRoute().name === 'menu' && !openTabs.length && !e.target.closest('button, a')) openLast(); });   // avec des onglets : ne fait plus rien
-titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (parseRoute().name === 'menu') { if (!openTabs.length) openLast(); } else titleClick(e); } });
+$('.topbar').addEventListener('click', e => { if (e.target.closest('button, a')) return; if (parseRoute().name === 'menu' && !openTabs.length) openLast(); else if (onNotesPage()) dueOpen(); });   // avec des onglets : ne fait plus rien
+titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (parseRoute().name === 'menu') { if (!openTabs.length) openLast(); } else if (onNotesPage()) dueOpen(); else titleClick(e); } });
 // un éditeur de texte qui apparaît / disparaît fait apparaître / disparaître la bande de mise en forme
 new MutationObserver(syncTop).observe($('#app'), { childList: true, subtree: true });
 window.addEventListener('hashchange', () => { barOpen = false; render(); });
