@@ -286,6 +286,7 @@ function parseRoute(hash = location.hash) {
 function parentHash(r) {
   if (r.name === 'mdp' && r.id) { const up = mdpParent(r.id); return up ? '#/mdp/' + up : '#/mdp'; }
   if (r.name === 'classeur') { const b = binderById(r.id), up = b && parentOf(b); return up ? '#/classeur/' + up : '#/classeurs'; }
+  if (r.name === 'modele') { const l = templateById(r.id); return '#/memos/type/' + (l && l.tt || 'divers'); }   // un modèle d'écriture revient à la page Écritures
   if (r.name !== 'note') return PARENT[r.name] || null;
   if (r.binder) return binderExists(r.binder) ? '#/classeur/' + r.binder : '#/classeurs';
   const n = noteById(r.id);

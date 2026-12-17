@@ -7,6 +7,12 @@ let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('✓', name); };
 const note = (o = {}) => ({ id: 'a1', updatedAt: 10, type: 'divers', title: 'Mémo', data: { text: 'salut' }, ...o });
 
+test('un modèle d\'écriture garde son genre (tt), une note type non', () => {
+  const st = Core.migrate({ lists: [{ id: 'm1', kind: 'template', name: 'Lettre', text: 'x', tt: 'ecritures' }, { id: 'm2', kind: 'template', name: 'Mémo', text: 'y', tt: 'autre' }] });
+  assert.strictEqual(st.lists.find(l => l.id === 'm1').tt, 'ecritures');
+  assert.strictEqual(st.lists.find(l => l.id === 'm2').tt, undefined);
+});
+
 test('le bouton date (data-dt) est conservé, un faux est nettoyé', () => {
   assert.strictEqual(Core.cleanHtml('<div>a <span data-dt="1">📅</span></div>'), '<div>a <span data-dt="1">📅</span></div>');
   assert.strictEqual(Core.cleanHtml('<span data-dt="x" onclick="y()">📅</span>'), '<span>📅</span>');
