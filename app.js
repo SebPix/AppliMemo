@@ -26,19 +26,25 @@ const QUICK_ICON = (() => {   // # pixel plein (contour, sable), o pixel pastel 
 const DATED_ICON = '<span class="ico-dated" aria-hidden="true"><em>🗓️</em><em>🗓️</em><i>✏️</i></span>';   // Note datée : calendrier (bandeau tel quel, bas en miroir pour le pli à gauche) et stylo orienté comme le 📝 de Notes
 const MEMO_ICON = '<svg class="ico-memo" viewBox="1 0 22 26" aria-hidden="true"><rect x="12.1" y="0.2" width="2.2" height="2.2" rx=".7" fill="#8e5bc4" opacity="0.4"/><rect x="6.6" y="2.2" width="3" height="3" rx=".7" fill="#3d7edb" opacity="0.65"/><rect x="16.2" y="3.6" width="2.6" height="2.6" rx=".7" fill="#f5822a" opacity="0.55"/><rect x="3.5" y="8.5" width="3.6" height="3.6" rx=".7" fill="#f7c600" opacity="0.4"/><rect x="8" y="8.5" width="3.6" height="3.6" rx=".7" fill="#e5484d" opacity="0.3"/><rect x="17" y="8.5" width="3.6" height="3.6" rx=".7" fill="#2fa862" opacity="0.45"/><rect x="3.3" y="12.8" width="4" height="4" rx=".7" fill="#2fa862" opacity="0.75"/><rect x="7.8" y="12.8" width="4" height="4" rx=".7" fill="#8e5bc4" opacity="0.7"/><rect x="12.3" y="12.8" width="4" height="4" rx=".7" fill="#3d7edb" opacity="0.65"/><rect x="16.8" y="12.8" width="4" height="4" rx=".7" fill="#d6559a" opacity="0.75"/><rect x="3.3" y="17.3" width="4" height="4" rx=".7" fill="#e5484d"/><rect x="7.8" y="17.3" width="4" height="4" rx=".7" fill="#f7c600"/><rect x="12.3" y="17.3" width="4" height="4" rx=".7" fill="#f5822a"/><rect x="16.8" y="17.3" width="4" height="4" rx=".7" fill="#8e5bc4"/><rect x="3.3" y="21.8" width="4" height="4" rx=".7" fill="#3d7edb"/><rect x="7.8" y="21.8" width="4" height="4" rx=".7" fill="#2fa862"/><rect x="12.3" y="21.8" width="4" height="4" rx=".7" fill="#d6559a"/><rect x="16.8" y="21.8" width="4" height="4" rx=".7" fill="#e5484d"/></svg>';
 const LIB_ICON = '<svg class="ico-lib" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="18.4" width="20" height="4.6" rx="1" fill="#8e5bc4" stroke="#fff" stroke-width=".8"/><rect x="18.4" y="19.4" width="3" height="2.6" rx=".4" fill="#fff" opacity=".92"/><path d="M5 19.0v3.4" stroke="#fff" stroke-width="1" opacity=".75"/><rect x="3.6" y="14" width="18.4" height="4.4" rx="1" fill="#3d7edb" stroke="#fff" stroke-width=".8"/><rect x="18.4" y="15" width="3" height="2.4" rx=".4" fill="#fff" opacity=".92"/><path d="M6.6 14.6v3.2" stroke="#fff" stroke-width="1" opacity=".75"/><rect x="1.6" y="9.8" width="18" height="4.2" rx="1" fill="#2fa862" stroke="#fff" stroke-width=".8"/><rect x="16.0" y="10.8" width="3" height="2.2" rx=".4" fill="#fff" opacity=".92"/><path d="M4.6 10.4v3.0" stroke="#fff" stroke-width="1" opacity=".75"/><rect x="3" y="5.8" width="17.4" height="4" rx="1" fill="#f7c600" stroke="#fff" stroke-width=".8"/><rect x="16.8" y="6.8" width="3" height="2" rx=".4" fill="#fff" opacity=".92"/><path d="M6 6.4v2.8" stroke="#fff" stroke-width="1" opacity=".75"/><g transform="rotate(-9 12 3.7)"><rect x="4.2" y="1.8" width="15.6" height="3.8" rx="1" fill="#e5484d" stroke="#fff" stroke-width=".8"/><rect x="16.2" y="2.8" width="3" height="1.8" rx=".4" fill="#fff" opacity=".92"/><path d="M7.2 2.4v2.6" stroke="#fff" stroke-width="1" opacity=".75"/></g></svg>';
-const STAR_PATH = 'M12 2.8l2.8 5.9 6.4.9-4.7 4.5 1.2 6.4L12 17.4 6.3 20.5l1.2-6.4L2.8 9.6l6.4-.9z';   // contour de l'étoile (aussi dans index.html : « star-clip »)
-const STAR_ICON = (() => {   // Accès rapide : l'étoile d'origine remplie de pixels (16 de large) au dégradé de l'éventail Classeurs, rognés par son contour, plus un filet blanc
-  const N = 16, c = 18.4 / N, x0 = 2.8, y0 = 2.8, n = v => +v.toFixed(3);
-  const poly = [[12, 2.8], [14.8, 8.7], [21.2, 9.6], [16.5, 14.1], [17.7, 20.5], [12, 17.4], [6.3, 20.5], [7.5, 14.1], [2.8, 9.6], [9.2, 8.7]];
-  const inside = (x, y) => poly.reduce((on, a, i) => { const b = poly[(i + 1) % poly.length]; return (a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0] ? !on : on; }, false);
+// Icônes « pixels » (Accès rapide, Préférences, Améliorations) : la forme est remplie d'une mosaïque de pixels au dégradé de l'éventail Classeurs,
+// rognés par son contour (clipPath), avec un filet blanc. Les découpes sont définies une seule fois dans un <svg> caché (pas en display:none : elles ne s'appliqueraient plus).
+const PIX_CLIPS = [];
+const pixIcon = (cls, id, d, [bx, by, bw, bh], N, evenodd) => {
+  const c = bw / N, rows = Math.ceil(bh / c), n = v => +v.toFixed(3);
+  let ctx = null, path = null;
+  try { ctx = document.createElement('canvas').getContext('2d'); path = new Path2D(d); } catch (e) { ctx = null; }
+  const inside = (x, y) => !ctx || ctx.isPointInPath(path, x, y, evenodd ? 'evenodd' : 'nonzero');
   const px = [];
-  for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) {
-    const x = x0 + k * c, y = y0 + r * c;
-    if (![[0, 0], [1, 0], [0, 1], [1, 1], [.5, .5]].some(([u, v]) => inside(x + u * c, y + v * c))) continue;   // la case touche l'étoile
+  for (let r = 0; r < rows; r++) for (let k = 0; k < N; k++) {
+    const x = bx + k * c, y = by + r * c;
+    if (![[0, 0], [1, 0], [0, 1], [1, 1], [.5, .5]].some(([u, v]) => inside(x + u * c, y + v * c))) continue;   // la case touche la forme
     px.push(`<rect x="${n(x + .1)}" y="${n(y + .1)}" width="${n(c - .2)}" height="${n(c - .2)}" rx=".22" fill="${fanColor(k, N - 1)}"/>`);
   }
-  return `<svg class="ico-star" viewBox="2.8 2.8 18.4 17.7" aria-hidden="true"><g clip-path="url(#star-clip)">${px.join('')}</g><path d="${STAR_PATH}" fill="none" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/></svg>`;
-})();
+  PIX_CLIPS.push(`<clipPath id="${id}"><path d="${d}"${evenodd ? ' clip-rule="evenodd"' : ''}/></clipPath>`);
+  return `<svg class="${cls}" viewBox="${bx} ${by} ${bw} ${bh}" aria-hidden="true"><g clip-path="url(#${id})">${px.join('')}</g><path d="${d}" fill="none" stroke="#fff" stroke-width=".9" stroke-linejoin="round"${evenodd ? ' fill-rule="evenodd"' : ''}/></svg>`;
+};
+const STAR_ICON = pixIcon('ico-star', 'star-clip', 'M12 2.8l2.8 5.9 6.4.9-4.7 4.5 1.2 6.4L12 17.4 6.3 20.5l1.2-6.4L2.8 9.6l6.4-.9z', [2.8, 2.8, 18.4, 17.7], 16);   // Accès rapide : l'étoile
+const AMELIO_ICON = pixIcon('ico-bulb', 'bulb-clip', 'M12 2.4c-3.9 0-7 3.1-7 7 0 2.4 1.2 4.5 3 5.8V17.2c0 .7.6 1.3 1.3 1.3h5.4c.7 0 1.3-.6 1.3-1.3v-2c1.8-1.3 3-3.4 3-5.8 0-3.9-3.1-7-7-7zM9.2 19.8h5.6c.5 0 .9.4.9.9s-.4.9-.9.9H9.2c-.5 0-.9-.4-.9-.9s.4-.9.9-.9z', [5, 2.4, 14, 19.2], 12);   // Améliorations : l'ampoule
 /* Contour du bouton « Créer » du Menu : une ligne de pixels qui se touchent, droits sur les côtés (14 par côté) et courbés dans les
  * coins (4 par coin). Elle part du coin haut droit, tourne dans le sens des aiguilles d'une montre et revient s'y relier ;
  * la toute fin est pastel. 36 teintes qui se suivent en dégradé, tirées de l'icône Mémos, parcourues deux fois : une teinte revient
@@ -72,7 +78,7 @@ const CREATE_RING = (() => {
   return `<svg class="create-ring" viewBox="0 0 100 100" aria-hidden="true"><rect x="4.9" y="4.9" width="90.2" height="90.2" rx="10.1" fill="#fff"/>${out}</svg>`;
 })();
 document.getElementById('tab-add').insertAdjacentHTML('afterbegin', CREATE_RING);   // « ＋ Créer » de la barre du bas : le même contour
-const GEAR_ICON = '<svg class="ico-gear" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gearg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9aa0a6"/><stop offset="1" stop-color="#4f555b"/></linearGradient></defs><path fill="url(#gearg)" fill-rule="evenodd" stroke="#555" stroke-width=".6" stroke-linejoin="round" d="M9.66 4.35L10.16 1.56L13.84 1.56L14.34 4.35A8.0 8.0 0 0 1 15.76 4.94L18.08 3.32L20.68 5.92L19.06 8.24A8.0 8.0 0 0 1 19.65 9.66L22.44 10.16L22.44 13.84L19.65 14.34A8.0 8.0 0 0 1 19.06 15.76L20.68 18.08L18.08 20.68L15.76 19.06A8.0 8.0 0 0 1 14.34 19.65L13.84 22.44L10.16 22.44L9.66 19.65A8.0 8.0 0 0 1 8.24 19.06L5.92 20.68L3.32 18.08L4.94 15.76A8.0 8.0 0 0 1 4.35 14.34L1.56 13.84L1.56 10.16L4.35 9.66A8.0 8.0 0 0 1 4.94 8.24L3.32 5.92L5.92 3.32L8.24 4.94A8.0 8.0 0 0 1 9.66 4.35ZM8.3 12.0a3.7 3.7 0 1 0 7.4 0a3.7 3.7 0 1 0 -7.4 0Z"/></svg>';   // roue crantée de Préférences : même taille que l'icône Calendrier (1,1 em)
+const GEAR_ICON = pixIcon('ico-gear', 'gear-clip', 'M9.66 4.35L10.16 1.56L13.84 1.56L14.34 4.35A8.0 8.0 0 0 1 15.76 4.94L18.08 3.32L20.68 5.92L19.06 8.24A8.0 8.0 0 0 1 19.65 9.66L22.44 10.16L22.44 13.84L19.65 14.34A8.0 8.0 0 0 1 19.06 15.76L20.68 18.08L18.08 20.68L15.76 19.06A8.0 8.0 0 0 1 14.34 19.65L13.84 22.44L10.16 22.44L9.66 19.65A8.0 8.0 0 0 1 8.24 19.06L5.92 20.68L3.32 18.08L4.94 15.76A8.0 8.0 0 0 1 4.35 14.34L1.56 13.84L1.56 10.16L4.35 9.66A8.0 8.0 0 0 1 4.94 8.24L3.32 5.92L5.92 3.32L8.24 4.94A8.0 8.0 0 0 1 9.66 4.35ZM8.3 12.0a3.7 3.7 0 1 0 7.4 0a3.7 3.7 0 1 0 -7.4 0Z', [1.56, 1.56, 20.88, 20.88], 16, true);   // roue crantée de Préférences : même taille que l'icône Calendrier (1,1 em)
 const CAL_ICON = '<svg class="ico-cal" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3.5" width="20" height="19" rx="3" fill="#fff" stroke="#555" stroke-width=".8"/><path d="M2 9.5V6.5a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v3Z" fill="#e5484d"/><path d="M7 1.6v4M17 1.6v4" stroke="#555" stroke-width="1.6" stroke-linecap="round"/><g><rect x="5" y="12" width="3.4" height="3.2" rx=".7" fill="#3d7edb"/><rect x="10.3" y="12" width="3.4" height="3.2" rx=".7" fill="#2fa862"/><rect x="15.6" y="12" width="3.4" height="3.2" rx=".7" fill="#f7c600"/><rect x="5" y="17.2" width="3.4" height="3.2" rx=".7" fill="#f5822a"/><rect x="10.3" y="17.2" width="3.4" height="3.2" rx=".7" fill="#8e5bc4"/><rect x="15.6" y="17.2" width="3.4" height="3.2" rx=".7" fill="#d6559a"/></g></svg>';
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const TYPE_META = {
@@ -428,7 +434,7 @@ VIEWS.menu = app => {
     <div class="menu-top">${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="notes"', '📝', 'Notes')}${btn('menu-small', 'data-go="dated"', DATED_ICON, 'Note datée')}</div>
     ${big('classeurs', FAN_ICON, 'Classeurs')}${big('memos', MEMO_ICON, 'Mémos')}
     <div class="menu-half">${big('quick', STAR_ICON, 'Accès rapide')}${big('biblio', LIB_ICON, 'Bibliothèque')}</div><button type="button" class="menu-btn menu-create" id="menu-add">${CREATE_RING}<span class="mi">＋</span><strong>Créer</strong></button>
-    <div class="menu-top">${btn('menu-small', 'data-go="reglages"', GEAR_ICON, 'Préférences')}${btn('menu-small', 'data-go="calendrier"', CAL_ICON, 'Calendrier')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, '💡', 'Améliorations')}</div></div></div>`;
+    <div class="menu-top">${btn('menu-small', 'data-go="reglages"', GEAR_ICON, 'Préférences')}${btn('menu-small', 'data-go="calendrier"', CAL_ICON, 'Calendrier')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, AMELIO_ICON, 'Améliorations')}</div></div></div>`;
   $$('[data-go]', app).forEach(b => (b.onclick = () => {
     const v = b.dataset.go;
     if (v === 'reglages') return nav('#/reglages');
@@ -589,3 +595,6 @@ $('#tabbar').addEventListener('click', e => {
   nav(tabOf(parseRoute()) === v ? '#/' + v : rememberedHash(v));   // autre onglet : dernière fenêtre ; onglet actif : racine (« Menu » : toujours le menu)
 });
 $('#top-back').onclick = () => nav(parentHash(parseRoute()) || '#/menu');   // flèches + icône de la rubrique : un niveau au-dessus
+
+// définitions des découpes des icônes « pixels » (voir pixIcon)
+document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${PIX_CLIPS.join('')}</svg>`);
