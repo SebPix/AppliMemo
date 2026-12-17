@@ -399,6 +399,36 @@ const Ajouts = (() => {
     if (f.classList.contains('shut') && f.contains(getSelection().anchorNode)) { getSelection().removeAllRanges(); if (ed.contains(document.activeElement)) document.activeElement.blur(); }
     decorate(ed);
   }
+  /** Met du texte mis en forme dans le presse-papiers (html + texte brut). */
+  async function writeClip(html, text) {
+    try {
+      if (navigator.clipboard && window.ClipboardItem) {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+        return true;
+      }
+    } catch (x) { /* repli ci-dessous */ }
+    let ok = false;
+    const h = e => { e.stopImmediatePropagation(); e.clipboardData.setData('text/html', html); e.clipboardData.setData('text/plain', text); e.preventDefault(); ok = true; };
+    document.addEventListener('copy', h, true);
+    try { document.execCommand('copy'); } catch (x) { /* ignoré */ }
+    document.removeEventListener('copy', h, true);
+    return ok;
+  }
+  /* Copier / couper un passage qui contient une fenêtre rétractée : elle est insélectionnable (user-select: none), donc le navigateur l'oublierait ;
+   * on fournit nous-mêmes le contenu complet du passage (fenêtres comprises). Les autres sélections suivent le chemin habituel. */
+  function foldSelection() {
+    const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return null;
+    const r = s.getRangeAt(0), at = r.commonAncestorContainer, ed = (at.nodeType === 1 ? at : at.parentElement).closest('#app .rte'); if (!ed) return null;
+    if (![...ed.querySelectorAll('[data-fold].shut')].some(f => r.intersectsNode(f))) return null;
+    const d = document.createElement('div'); d.appendChild(r.cloneContents());
+    const html = Core.cleanHtml(d.innerHTML);
+    return { html, text: Core.htmlText(html) };
+  }
+  ['copy', 'cut'].forEach(kind => document.addEventListener(kind, e => {
+    const x = foldSelection(); if (!x || !e.clipboardData) return;
+    e.clipboardData.setData('text/html', x.html); e.clipboardData.setData('text/plain', x.text); e.preventDefault();
+    if (kind === 'cut') document.execCommand('delete');
+  }));
   const firstLine = f => { const t = Core.htmlText(Core.cleanHtml(f.innerHTML)).split('\n').map(s => s.trim()).find(Boolean); return t || ''; };
   const pageTags = () => allTags(buildIndex()).slice(0, 40);
   const cleanTag = v => { const t = v.trim().replace(/^#+/, '').replace(/\s+/g, '-'); return /^\p{L}[\p{L}\p{N}_-]{0,39}$/u.test(t) ? t : ''; };
@@ -411,7 +441,7 @@ const Ajouts = (() => {
       <div class="aj-lab">À l’ouverture de la page</div>${seg('def', [['0', 'Déroulée'], ['1', 'Rétractée']], f.hasAttribute('data-shut') ? '1' : '0')}
       <div class="aj-lab">Ajouter un raccourci (#)</div><div class="row"><span><b>#</b></span><input type="text" class="grow" data-tag placeholder="thème" autocomplete="off" autocapitalize="off"><button type="button" data-addtag>Ajouter</button></div>
       <div class="tags aj-tags">${pageTags().slice(0, 12).map(t => `<button type="button" class="chip" data-t="${esc(t.label)}">#${esc(t.label)}</button>`).join('')}</div>
-      <div class="btn-list"><button data-note>📝 Enregistrer sous forme de note${locked ? ' (copie non protégée)' : ''}</button><button data-r>🗑 Supprimer la fenêtre</button><button class="btn-gold" data-ok>Fermer</button></div>`, c => {
+      <div class="btn-list"><button data-copy>⧉ Copier la fenêtre${locked ? ' (copie non protégée)' : ''}</button><button data-note>📝 Enregistrer sous forme de note${locked ? ' (copie non protégée)' : ''}</button><button data-r>🗑 Supprimer la fenêtre</button><button class="btn-gold" data-ok>Fermer</button></div>`, c => {
       bindSeg(c, 'bg', v => { if (+v) f.setAttribute('data-bg', v); else f.removeAttribute('data-bg'); fire(ed); });
       bindSeg(c, 'def', v => { if (v === '1') f.setAttribute('data-shut', '1'); else f.removeAttribute('data-shut'); f.classList.toggle('shut', v === '1'); fire(ed); });
       const addTag = v => {
@@ -427,6 +457,11 @@ const Ajouts = (() => {
       $('[data-addtag]', c).onclick = () => addTag($('[data-tag]', c).value);
       $('[data-tag]', c).onkeydown = e => { if (e.key === 'Enter') addTag(e.target.value); };
       $$('[data-t]', c).forEach(b => (b.onclick = () => addTag(b.dataset.t)));
+      $('[data-copy]', c).onclick = async () => {
+        const html = Core.cleanHtml(f.outerHTML), text = Core.htmlText(html);
+        if (!text && !Core.hasWidget(html)) return toast('La fenêtre est vide.');
+        toast(await writeClip(html, text) ? 'Fenêtre copiée ✓ (à coller dans une note)' : 'Copie impossible ici.');
+      };
       $('[data-note]', c).onclick = () => {
         const html = Core.cleanHtml(f.innerHTML), text = Core.htmlText(html);
         if (!text && !Core.hasWidget(html)) return toast('La fenêtre est vide.');
