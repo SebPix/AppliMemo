@@ -290,8 +290,7 @@ const Sync = (() => {
         meta.done = true; saveMeta(); lastSync = Date.now(); setStatus('ok');
         if (needPurge) {
           needPurge = false;
-          const n = purgeExpired();
-          if (n) { redraw(); toast(`${n} élément${n > 1 ? 's' : ''} arrivé${n > 1 ? 's' : ''} au bout de sa durée d’archivage ${n > 1 ? 'ont été effacés' : 'a été effacé'}.`); }
+          dueCheck();   // éphémères arrivées à échéance : une fenêtre les propose (rien n'est supprimé d'office)
         }
       }
     } catch (e) { fail(e); }

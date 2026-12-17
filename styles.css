@@ -605,6 +605,23 @@ body.dnd, body.dnd * { cursor: grabbing !important; -webkit-user-select: none !i
 :root { --eph: #d31f1f; }
 .eph-glass { display: inline-block; flex: none; animation: ephblink 1s ease-in-out infinite; }
 @keyframes ephblink { 50% { opacity: .15; } }
+/* fenêtre des notes éphémères arrivées à échéance (echeances.js) */
+.due-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.due-head h3 { margin: 0 0 6px; }
+.due-x { flex: none; width: 34px; height: 34px; padding: 0; border-radius: 50%; }
+.due-card .meta { margin: 0 0 8px; }
+.due-all { display: flex; gap: 8px; margin: 8px 0 10px; }
+.due-all button { flex: 1; }
+.due-list { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.due-list li { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border: 1px solid rgba(0,0,0,.14); border-radius: 12px; }
+.due-list li.late { border-color: var(--red); }
+.due-open { flex: 1; min-width: 0; text-align: left; background: none; border: 0; box-shadow: none; padding: 4px 6px; }
+.due-open strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.due-open .meta { display: block; margin: 0; }
+.due-list li.late .meta { color: var(--red); }
+.due-show { width: 100%; }
+.due-bar { position: fixed; z-index: 35; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 10px; padding: 10px; background: rgba(255,255,255,.96); border-radius: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+.due-bar .due-del { background: var(--red); color: #fff; animation: ephblink 1s ease-in-out infinite; }
 .lrow.eph .nm, .lrow.eph .nm .t-hm, .pick.eph .nm { color: var(--eph); }
 .top-row h1.tt .eph-glass { font-size: 18px; margin-left: 4px; }
 .top-row h1 > .eph-glass { font-size: 18px; margin-left: 8px; vertical-align: middle; }
