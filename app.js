@@ -37,7 +37,7 @@ const STAR_ICON = (() => {   // Accès rapide : l'étoile d'origine remplie de p
     if (![[0, 0], [1, 0], [0, 1], [1, 1], [.5, .5]].some(([u, v]) => inside(x + u * c, y + v * c))) continue;   // la case touche l'étoile
     px.push(`<rect x="${n(x + .1)}" y="${n(y + .1)}" width="${n(c - .2)}" height="${n(c - .2)}" rx=".22" fill="${fanColor(k, N - 1)}"/>`);
   }
-  return `<svg class="ico-star" viewBox="1.8 1.8 20.4 19.7" aria-hidden="true"><g clip-path="url(#star-clip)">${px.join('')}</g><path d="${STAR_PATH}" fill="none" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/></svg>`;
+  return `<svg class="ico-star" viewBox="2.8 2.8 18.4 17.7" aria-hidden="true"><g clip-path="url(#star-clip)">${px.join('')}</g><path d="${STAR_PATH}" fill="none" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/></svg>`;
 })();
 /* Contour du bouton « Créer » du Menu : une ligne de pixels qui se touchent, droits sur les côtés (14 par côté) et courbés dans les
  * coins (4 par coin). Elle part du coin haut droit, tourne dans le sens des aiguilles d'une montre et revient s'y relier ;
