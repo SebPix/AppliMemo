@@ -306,7 +306,7 @@ VIEWS.note = (app, r) => {
     addDay(n);
     const y = window.scrollY, by = document.body.scrollTop;
     render(); document.body.scrollTop = by; if (y) window.scrollTo(0, y);
-    toast(`+24 h : supprimée dans ${hoursLeft(n)}.`);
+    toast(`+24 h : échéance dans ${hoursLeft(n)}.`);
   };
   const star = $('#n-fav');
   if (star) star.onclick = e => { e.stopPropagation(); n.fav = !n.fav; touch(n); save(); star.innerHTML = favStar(n.fav); };
