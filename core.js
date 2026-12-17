@@ -5,7 +5,7 @@
  *           Les anciennes « fiches de mots de passe » (type password) deviennent des mémos protégés ; les anciennes
  *           check-listes et listes (types checklist et liste) deviennent des mémos (puces à cocher, fenêtres déroulantes).
  *   binders : classeurs { name, parent, color, icon } (un classeur peut en contenir d'autres) ; une note peut en avoir plusieurs (note.binders = [id, …]).
- *   lists : mémos types (kind 'template') : { name, text, html }. Les anciennes versions archivées deviennent des mémos.
+ *   lists : mémos types (kind 'template') : { name, text, html, tt? (« ecritures » : modèle d'écriture) }. Les anciennes versions archivées deviennent des mémos.
  *   vaults : coffres-forts { name, salt, iter, check, hint (indice, EN CLAIR), old : paramètres d'avant les changements de mot de passe }
  *           (jamais un mot de passe). L'ancien coffre unique (« vault ») devient le premier coffre-fort.
  *           Le coffre spécial id 'perso' protège « Mes mots de passe » (ask : redemander le mot de passe à chaque ouverture ;
@@ -287,7 +287,7 @@
     const o = base(x);
     if (!o || !ofChecklists(x) || x.kind !== 'template') return null;
     const d = Array.isArray(x.items) ? oldListData({ items: x.items, cols: x.cols }) : { text: str(x.text), html: x.html };
-    return withRich(Object.assign(o, { kind: 'template', name: str(x.name, 200), text: d.text }), d.html, d.text);
+    return withRich(Object.assign(o, { kind: 'template', name: str(x.name, 200), text: d.text }, x.tt === 'ecritures' ? { tt: 'ecritures' } : {}), d.html, d.text);   // tt : modèle d'écriture (sinon : note type)
   }
   /** Versions archivées d'anciennes check-listes → mémos (même identifiant : identiques sur tous les appareils). */
   function versionNotes(s) {

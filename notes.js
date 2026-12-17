@@ -253,8 +253,8 @@ function notesPage(app, type, ctx = null) {
     $$('.kind-row [data-kind]', app).forEach(b => (b.onclick = () => { opt.kind = b.dataset.kind; render(); }));
   }
   if (ctx) $('#dv-sub', app).onclick = () => createBinderFlow(ctx.binder);
-  if (!voice) $('#dv-tpl', app).onclick = memoTemplates;
-  if (!voice && tplReturn) { tplReturn = false; memoTemplates(); }
+  if (!voice) $('#dv-tpl', app).onclick = () => memoTemplates();   // sans l'évènement : l'argument est le genre de modèle
+  if (!voice && tplReturn === 'divers') { tplReturn = false; memoTemplates(); }
 }
 
 /* ---------- Liste d'un type ---------- */
@@ -265,9 +265,11 @@ VIEWS.type = (app, r) => {
   if (!TYPE_META[t]) return nav(t === 'listes' ? '#/memos/type/divers' : '#/memos');   // ancienne adresse de la page « Liste »
   setTitle(TYPE_META[t].label.toUpperCase());
   const notes = activeNotes().filter(n => n.type === t).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
-  app.innerHTML = `<button class="btn-gold" id="t-new" style="width:100%;margin-bottom:12px">＋ Nouveau : ${esc(TYPE_META[t].one)}</button>
+  const tpl = t === 'ecritures';   // les écritures ont leurs modèles (memotypes.js)
+  app.innerHTML = `<div class="row t-top" style="margin-bottom:12px"><button class="btn-gold grow" id="t-new">＋ Nouveau : ${esc(TYPE_META[t].one)}</button>${tpl ? '<button type="button" id="t-tpl"><span aria-hidden="true">📑</span> Modèle</button>' : ''}</div>
     ${notes.length ? docList(notes, viewOf(t), n => noteRow(n, [noteMeta(n), keepShort(n)].filter(Boolean).join(' · '))) : '<p class="empty">Rien ici pour l’instant.</p>'}`;
   $('#t-new', app).onclick = () => createNoteFlow(t);
+  if (tpl) { $('#t-tpl', app).onclick = () => memoTemplates('ecritures'); if (tplReturn === 'ecritures') { tplReturn = false; memoTemplates('ecritures'); } }
 };
 
 /* ---------- Page d'une note ---------- */
@@ -321,7 +323,7 @@ VIEWS.note = (app, r) => {
     { icon: '🎨', label: 'Couleur', fn: () => noteColorSheet(n, r.binder || '') },
     { icon: n.cal ? '📆✓' : '📆', label: 'Google Agenda', fn: filled(() => Gcal.noteSheet(n, render)) },
     ...(!secured ? [{ icon: '📄', label: 'PDF', fn: filled(() => printKeys(['n:' + n.id])) }] : []),
-    ...(n.type === 'divers' && !secured ? [{ icon: '⭐', label: 'Définir comme note type', fn: filled(() => defineTemplate(n)) }] : []),
+    ...((n.type === 'divers' || n.type === 'ecritures') && !secured ? [{ icon: '⭐', label: n.type === 'ecritures' ? 'Définir comme modèle' : 'Définir comme note type', fn: filled(() => defineTemplate(n)) }] : []),
     { icon: '⧉', label: 'Dupliquer', fn: filled(() => { const c = cloneNote(n); save(); toast('Note dupliquée.'); nav(noteHref(c.id, r.binder)); }) },
     secured ? { icon: '🔐', label: 'Protection', fn: () => protectionSheet(n) } : { icon: '🔐', label: 'Protéger par mot de passe', fn: filled(() => protectNote(n)) },
     { icon: '🗑', label: 'Supprimer', fn: delNote, cls: 'danger' },
