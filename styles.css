@@ -161,7 +161,7 @@ body[data-sub] .top-row h1 { top: calc(50% - 7px); }
 .tabbar button[data-view=biblio][data-pg=quick] { --tc: #fff; --tl: #b3b3b3; }
 :root[data-theme] .tabbar button[data-view] { background: var(--tc); color: #4a4a4a; }
 :root[data-theme] .tabbar button[data-view].on { color: #1a1a1a; font-weight: 700; box-shadow: inset 0 4px 0 var(--tl); }
-.ico-star { display: inline-block; width: 1.2em; height: 1.16em; vertical-align: -.17em; overflow: visible; }
+.ico-star { display: inline-block; width: 1.2em; height: 1.16em; vertical-align: -.17em; overflow: visible; }   /* taille de l'étoile seule ; les pixels qui s'échappent débordent du cadre */
 
 /* ===== 5. Éléments communs ===== */
 .row { display: flex; gap: 8px; align-items: center; }
