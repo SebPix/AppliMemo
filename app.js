@@ -29,7 +29,7 @@ const LIB_ICON = '<svg class="ico-lib" viewBox="0 0 24 24" aria-hidden="true"><r
 // Icônes « pixels » (Accès rapide, Préférences, Améliorations) : la forme est remplie d'une mosaïque de pixels au dégradé de l'éventail Classeurs,
 // rognés par son contour (clipPath), avec un filet blanc. Les découpes sont définies une seule fois dans un <svg> caché (pas en display:none : elles ne s'appliqueraient plus).
 const PIX_CLIPS = [];
-const pixIcon = (cls, id, d, [bx, by, bw, bh], N, evenodd) => {
+const pixIcon = (cls, id, d, [bx, by, bw, bh], N, evenodd, extra = '') => {
   const c = bw / N, rows = Math.ceil(bh / c), n = v => +v.toFixed(3);
   let ctx = null, path = null;
   try { ctx = document.createElement('canvas').getContext('2d'); path = new Path2D(d); } catch (e) { ctx = null; }
@@ -41,10 +41,10 @@ const pixIcon = (cls, id, d, [bx, by, bw, bh], N, evenodd) => {
     px.push(`<rect x="${n(x + .1)}" y="${n(y + .1)}" width="${n(c - .2)}" height="${n(c - .2)}" rx=".22" fill="${fanColor(k, N - 1)}"/>`);
   }
   PIX_CLIPS.push(`<clipPath id="${id}"><path d="${d}"${evenodd ? ' clip-rule="evenodd"' : ''}/></clipPath>`);
-  return `<svg class="${cls}" viewBox="${bx} ${by} ${bw} ${bh}" aria-hidden="true"><g clip-path="url(#${id})">${px.join('')}</g><path d="${d}" fill="none" stroke="#fff" stroke-width=".9" stroke-linejoin="round"${evenodd ? ' fill-rule="evenodd"' : ''}/></svg>`;
+  return `<svg class="${cls}" viewBox="${bx} ${by} ${bw} ${bh}" aria-hidden="true"><g clip-path="url(#${id})">${px.join('')}</g><path d="${d}" fill="none" stroke="#fff" stroke-width=".9" stroke-linejoin="round"${evenodd ? ' fill-rule="evenodd"' : ''}/>${extra}</svg>`;
 };
 const STAR_ICON = pixIcon('ico-star', 'star-clip', 'M12 2.8l2.8 5.9 6.4.9-4.7 4.5 1.2 6.4L12 17.4 6.3 20.5l1.2-6.4L2.8 9.6l6.4-.9z', [2.8, 2.8, 18.4, 17.7], 16);   // Accès rapide : l'étoile
-const AMELIO_ICON = pixIcon('ico-bulb', 'bulb-clip', 'M12 2.4c-3.9 0-7 3.1-7 7 0 2.4 1.2 4.5 3 5.8V17.2c0 .7.6 1.3 1.3 1.3h5.4c.7 0 1.3-.6 1.3-1.3v-2c1.8-1.3 3-3.4 3-5.8 0-3.9-3.1-7-7-7zM9.2 19.8h5.6c.5 0 .9.4.9.9s-.4.9-.9.9H9.2c-.5 0-.9-.4-.9-.9s.4-.9.9-.9z', [5, 2.4, 14, 19.2], 12);   // Améliorations : l'ampoule
+const AMELIO_ICON = pixIcon('ico-bulb', 'bulb-clip', 'M12 2.4C8.1 2.4 5 5.5 5 9.4c0 2.4 1.2 4.3 2.8 5.6.7.6 1 1.2 1 2V20.6a1 1 0 0 0 1 1h4.4a1 1 0 0 0 1-1V17c0-.8.3-1.4 1-2C17.8 13.7 19 11.8 19 9.4 19 5.5 15.9 2.4 12 2.4z', [5, 1.767, 14, 19.833], 12, false, '<rect x="11.4" y="0.2" width="1.1" height="1.1" rx=".22" fill="#f5c400" opacity="0.75"/><rect x="6.6" y="1.2" width="1.1" height="1.1" rx=".22" fill="#f58220" opacity="0.5"/><rect x="16.2" y="0.9" width="1.1" height="1.1" rx=".22" fill="#f5c400" opacity="0.55"/><rect x="2.6" y="6.4" width="1.1" height="1.1" rx=".22" fill="#f5c400" opacity="0.45"/><rect x="20.4" y="6.8" width="1.1" height="1.1" rx=".22" fill="#f58220" opacity="0.4"/><rect x="3.4" y="3.4" width="1.1" height="1.1" rx=".22" fill="#f58220" opacity="0.3"/><rect x="19.4" y="3.2" width="1.1" height="1.1" rx=".22" fill="#f5c400" opacity="0.3"/><path d="M8.8 18.5h6.4M8.8 20h6.4" stroke="#fff" stroke-width=".55" fill="none"/>');   // Améliorations : l'ampoule allumée (culot complet, col progressif, quelques pixels évanescents autour)
 /* Contour du bouton « Créer » du Menu : une ligne de pixels qui se touchent, droits sur les côtés (14 par côté) et courbés dans les
  * coins (4 par coin). Elle part du coin haut droit, tourne dans le sens des aiguilles d'une montre et revient s'y relier ;
  * la toute fin est pastel. 36 teintes qui se suivent en dégradé, tirées de l'icône Mémos, parcourues deux fois : une teinte revient
