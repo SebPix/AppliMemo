@@ -982,3 +982,7 @@ a.vtrans-btn { flex: none; display: inline-block; padding: 10px 12px; border-rad
 :root[data-theme] .cn-when button.on { background: var(--sbar, var(--gold)); color: #fff; }
 :root[data-theme] .cn-sel { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 36px; margin-bottom: 4px; padding: 6px 12px; border-radius: 11px; background: transparent; color: var(--ink); border: 2px dashed var(--sbar, var(--gold)); font-size: 13px; }
 body.note-full .rc, body.note-full .arch-line { display: none; }
+
+.aj-dup { align-items: center; gap: 6px; }
+.aj-dup .mini { width: 38px; min-height: 38px; padding: 0; font-size: 18px; }
+.aj-dn { min-width: 28px; text-align: center; font-size: 17px; }
