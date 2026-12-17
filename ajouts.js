@@ -441,7 +441,7 @@ const Ajouts = (() => {
       <div class="aj-lab">À l’ouverture de la page</div>${seg('def', [['0', 'Déroulée'], ['1', 'Rétractée']], f.hasAttribute('data-shut') ? '1' : '0')}
       <div class="aj-lab">Ajouter un raccourci (#)</div><div class="row"><span><b>#</b></span><input type="text" class="grow" data-tag placeholder="thème" autocomplete="off" autocapitalize="off"><button type="button" data-addtag>Ajouter</button></div>
       <div class="tags aj-tags">${pageTags().slice(0, 12).map(t => `<button type="button" class="chip" data-t="${esc(t.label)}">#${esc(t.label)}</button>`).join('')}</div>
-      <div class="btn-list"><button data-copy>⧉ Copier la fenêtre${locked ? ' (copie non protégée)' : ''}</button><button data-note>📝 Enregistrer sous forme de note${locked ? ' (copie non protégée)' : ''}</button><button data-r>🗑 Supprimer la fenêtre</button><button class="btn-gold" data-ok>Fermer</button></div>`, c => {
+      <div class="btn-list"><button data-copy>⧉ Copier la fenêtre${locked ? ' (copie non protégée)' : ''}</button><div class="row aj-dup"><button type="button" class="grow" data-dup>⧉ Copier / coller</button><button type="button" class="mini" data-dm aria-label="Une copie de moins">−</button><b data-dn class="aj-dn">1</b><button type="button" class="mini" data-dp aria-label="Une copie de plus">+</button></div><button data-note>📝 Enregistrer sous forme de note${locked ? ' (copie non protégée)' : ''}</button><button data-r>🗑 Supprimer la fenêtre</button><button class="btn-gold" data-ok>Fermer</button></div>`, c => {
       bindSeg(c, 'bg', v => { if (+v) f.setAttribute('data-bg', v); else f.removeAttribute('data-bg'); fire(ed); });
       bindSeg(c, 'def', v => { if (v === '1') f.setAttribute('data-shut', '1'); else f.removeAttribute('data-shut'); f.classList.toggle('shut', v === '1'); fire(ed); });
       const addTag = v => {
@@ -461,6 +461,17 @@ const Ajouts = (() => {
         const html = Core.cleanHtml(f.outerHTML), text = Core.htmlText(html);
         if (!text && !Core.hasWidget(html)) return toast('La fenêtre est vide.');
         toast(await writeClip(html, text) ? 'Fenêtre copiée ✓ (à coller dans une note)' : 'Copie impossible ici.');
+      };
+      let copies = 1;   // « Copier / coller dessous » : nombre de copies collées juste sous la fenêtre
+      const setCopies = v => { copies = Math.max(1, Math.min(20, v)); $('[data-dn]', c).textContent = copies; };
+      $('[data-dm]', c).onclick = () => setCopies(copies - 1);
+      $('[data-dp]', c).onclick = () => setCopies(copies + 1);
+      $('[data-dup]', c).onclick = () => {
+        const html = Core.cleanHtml(f.outerHTML), t = document.createElement('template'); t.innerHTML = html;
+        const model = t.content.firstElementChild;
+        if (!model || !model.hasAttribute('data-fold')) return toast('Copie impossible.');
+        for (let i = 0; i < copies; i++) f.after(model.cloneNode(true));
+        fire(ed); closePop(); toast(copies > 1 ? `${copies} copies collées sous la fenêtre ✓ (↶ pour annuler)` : 'Copie collée sous la fenêtre ✓ (↶ pour annuler)');
       };
       $('[data-note]', c).onclick = () => {
         const html = Core.cleanHtml(f.innerHTML), text = Core.htmlText(html);
