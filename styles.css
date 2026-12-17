@@ -289,7 +289,7 @@ body.on-cal .top-row h1 { white-space: normal; line-height: 17px; max-height: 34
 body.on-cal .top-row h1::first-letter { text-transform: uppercase; }
 .sheet-card .cal-opt { position: relative; padding-inline: 44px; }
 .cal-opt .ico-cal { position: absolute; left: 12px; top: 50%; width: 22px; height: 22px; transform: translateY(-50%); }
-.menu-small .ico-cal { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -.1em; }
+.menu-small .ico-cal, .menu-small .ico-gear { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -.1em; }
 .cal-bar { display: flex; flex-wrap: wrap; gap: 4px; max-width: 720px; margin: 0 auto; padding: 0 8px 8px; }
 :root[data-theme] .cal-bar button { min-height: 40px; padding: 4px 10px; background: rgba(255,255,255,.25); color: #fff; }
 :root[data-theme] .cal-bar .cal-mode { flex: 1 1 120px; min-width: 0; padding-inline: 6px; text-align: left; line-height: 1.2; }
