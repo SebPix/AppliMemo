@@ -376,6 +376,19 @@ body.on-cal .top-row h1::first-letter { text-transform: uppercase; }
 /* ===== 8. Mémos, durée de conservation ===== */
 .k-never { --kc: #2b2b2b; } .k-eph { --kc: #12846e; } .k-arch { --kc: #8e44ad; }
 .kc { border-left: 7px solid var(--kc); }
+/* « Éphémère » : glissée vers la gauche, la ligne révèle le réglage des heures (duree.js) */
+.ko-swipe { position: relative; overflow: hidden; border-radius: 12px; }
+.ko-back { position: absolute; top: 0; right: 0; bottom: 0; width: 128px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 14px; background: rgba(0,0,0,.07); }
+.ko-front { position: relative; width: 100%; touch-action: pan-y; transition: width .2s ease; }
+.ko-front .grow { min-width: 0; }
+.ko-front.ko-open .ko-hint { display: none; }
+.ko-front.ko-open .ko-ic { display: none; }
+.ko-hint { margin-left: auto; opacity: .45; font-size: 22px; line-height: 1; }
+.ko-val { text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; line-height: 1.1; min-width: 64px; }
+.ko-val b { display: block; font-size: 22px; }
+.ko-val small { display: block; font-size: 10px; min-height: 1.1em; opacity: .75; }
+.ko-arrows { display: flex; flex-direction: column; gap: 4px; }
+.ko-arrows button { width: 34px; height: 24px; min-height: 0; padding: 0; font-size: 12px; line-height: 1; touch-action: manipulation; }
 :root[data-theme] .keepopt { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; }
 .ko-ic { font-size: 22px; flex: none; width: 1.4em; text-align: center; }
 .ko-ic.vm-ic { width: 3.4em; font-size: 14px; letter-spacing: -1px; white-space: nowrap; word-break: normal; }
