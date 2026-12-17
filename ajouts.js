@@ -7,15 +7,16 @@
  *            (sans data-cut : elle passe à la ligne).
  *   fenêtre  <div data-fold="1" [data-bg="1…8"] [data-shut="1"]><div>lignes…</div></div>
  *   vocal    <span data-voc="<id du son>" data-dur="s">nom</span>        lien  <a href="https://…">titre</a>
+ *   date     <span data-dt="1">📅</span> : bouton provisoire ; un toucher le remplace par la date du jour, un appui long ouvre un calendrier (la date choisie remplace le bouton). Ensuite, c'est du texte.
  * L'état déplié / replié affiché (classe « shut ») ne vaut que pour la page en cours ; data-shut = état à l'ouverture. */
 'use strict';
 
 const Ajouts = (() => {
   const BTN = {
     check: ['☑', 'Puces à cocher'], listing: ['≣', 'Listing'], link: ['🔗', 'Lien web'],
-    voice: ['🎙️', 'Vocal'], fold: ['▤', 'Fenêtre déroulante'], tags: ['#', 'Raccourcis'],
+    voice: ['🎙️', 'Vocal'], fold: ['▤', 'Fenêtre déroulante'], tags: ['#', 'Raccourcis'], date: ['📅', 'Date'],
   };
-  const ROWS = [['check', 'listing', 'link'], ['voice', 'fold', 'tags']];
+  const ROWS = [['check', 'listing', 'link'], ['voice', 'fold', 'tags', 'date']];
   const PUCE_COLORS = ['#555', '#d32f2f', '#ef6c00', '#b8860b', '#2e7d32', '#1565c0', '#6a1b9a', '#757575'];   // index = data-col (0 : par défaut)
   const FOLD_COLORS = ['transparent', '#fff3b0', '#ffd9b3', '#ffd0d8', '#e8d5f7', '#cfe2ff', '#c9f0ee', '#d4f2c8', '#e3e3e3'];   // index = data-bg
   const LONG = 1000;   // appui long (ms)
@@ -40,7 +41,7 @@ const Ajouts = (() => {
   /* ---------- Lignes d'un texte ---------- */
   const isBlock = n => n.nodeType === 1 && /^(DIV|P|UL|OL)$/.test(n.tagName);
   const emptyLine = () => { const d = document.createElement('div'); d.appendChild(document.createElement('br')); return d; };
-  const isEmptyLine = el => el.tagName === 'DIV' && !el.textContent.trim() && !el.querySelector('[data-voc], [data-fold], [data-ck]') && !el.hasAttribute('data-ck') && !el.hasAttribute('data-fold');
+  const isEmptyLine = el => el.tagName === 'DIV' && !el.textContent.trim() && !el.querySelector('[data-voc], [data-dt], [data-fold], [data-ck]') && !el.hasAttribute('data-ck') && !el.hasAttribute('data-fold');
   /** Fenêtre déroulante qui contient ce point, sinon le texte lui-même. */
   const boxOf = (node, ed) => { const el = node.nodeType === 1 ? node : node.parentElement, f = el && el.closest('[data-fold]'); return f && ed.contains(f) ? f : ed; };
   /** Met le contenu d'un conteneur en lignes <div> (même texte brut : une ligne par bloc ou par <br>). */
@@ -144,7 +145,7 @@ const Ajouts = (() => {
   function decorate(ed) {
     measureSoon();
     Rich.tintBullets(ed);
-    $$('[data-voc]', ed).forEach(v => { if (v.getAttribute('contenteditable') !== 'false') v.setAttribute('contenteditable', 'false'); });
+    $$('[data-voc], [data-dt]', ed).forEach(v => { if (v.getAttribute('contenteditable') !== 'false') v.setAttribute('contenteditable', 'false'); });
     $$('[data-fold]', ed).forEach(f => {
       if (!f.classList.contains('dec')) { f.classList.add('dec'); f.classList.toggle('shut', f.hasAttribute('data-shut')); }
       if (f.classList.contains('shut')) f.setAttribute('contenteditable', 'false'); else f.removeAttribute('contenteditable');
@@ -486,6 +487,38 @@ const Ajouts = (() => {
     });
   }
 
+  /* ----- Date : bouton provisoire → date du jour (toucher) ou date choisie dans un calendrier (appui long) ----- */
+  function addDate(ctx) {
+    const chip = document.createElement('span'); chip.setAttribute('data-dt', '1'); chip.textContent = '📅';
+    putInline(ctx, chip); fire(ctx.ed);
+    toast('Touche le bouton : date du jour. Maintiens : choisir une date.');
+  }
+  /** Le bouton devient du texte : la date (définitive). */
+  function setDate(ed, el, ms) {
+    el.replaceWith(document.createTextNode(dateFR(ms)));
+    fire(ed);
+  }
+  function datePick(ed, el) {
+    let y = new Date().getFullYear(), m = new Date().getMonth();
+    popCard('<div class="aj-cal"></div>', c => {
+      const box = $('.aj-cal', c), now = new Date();
+      const draw = () => {
+        const lead = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+        let cells = '<span></span>'.repeat(lead);
+        for (let d = 1; d <= days; d++) cells += `<button type="button" data-d="${d}"${y === now.getFullYear() && m === now.getMonth() && d === now.getDate() ? ' class="today"' : ''}>${d}</button>`;
+        box.innerHTML = `<div class="aj-cal-head"><button type="button" data-mv="-1" aria-label="Mois précédent">‹</button><b>${MOIS[m]} ${y}</b><button type="button" data-mv="1" aria-label="Mois suivant">›</button></div>
+          <div class="aj-cal-grid">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<i>${d}</i>`).join('')}${cells}</div><div class="btn-list"><button type="button" data-no>Annuler</button></div>`;
+      };
+      box.onclick = e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.mv) { m += +b.dataset.mv; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } draw(); }
+        else if (b.dataset.d) { closePop(); if (el.isConnected) setDate(ed, el, new Date(y, m, +b.dataset.d, 12).getTime()); }
+        else closePop();
+      };
+      draw();
+    });
+  }
+
   /* ----- Raccourcis (#) ----- */
   function tagSheet(ctx) {
     const tags = pageTags();
@@ -610,6 +643,7 @@ const Ajouts = (() => {
     const inPad = el => { const r = el.getBoundingClientRect(); return e.clientX - r.left < parseFloat(getComputedStyle(el).paddingLeft); };
     const f = t.closest('[data-fold]');
     if (f && f.classList.contains('shut')) return { kind: 'fold', el: f, ed, shut: true };
+    const dt = t.closest('[data-dt]'); if (dt) return { kind: 'dt', el: dt, ed };
     const v = t.closest('[data-voc]'); if (v) return { kind: 'voc', el: v, ed };
     const num = numberAt(t, e); if (num) return { kind: 'num', el: num, ed };
     const ck = t.closest('[data-ck]'); if (ck && inPad(ck)) return { kind: 'ck', el: ck, ed };
@@ -627,11 +661,11 @@ const Ajouts = (() => {
     if (e.button > 0) return;
     const z = zoneOf(e); if (!z) return;
     const p = press = { ...z, x: e.clientX, y: e.clientY, long: false, timer: 0 };
-    if (z.kind === 'ck' || z.kind === 'fold' || z.kind === 'num') p.timer = setTimeout(() => {
+    if (z.kind === 'ck' || z.kind === 'fold' || z.kind === 'num' || z.kind === 'dt') p.timer = setTimeout(() => {
       if (press !== p || !p.el.isConnected) return;
       p.long = true; swallow = true;
       if (navigator.vibrate) navigator.vibrate(15);
-      if (p.kind === 'ck') checkConfig(p.ed, p.el); else if (p.kind === 'num') startConfig(p.ed, p.el.parentElement); else foldConfig(p.ed, p.el);
+      if (p.kind === 'ck') checkConfig(p.ed, p.el); else if (p.kind === 'num') startConfig(p.ed, p.el.parentElement); else if (p.kind === 'dt') datePick(p.ed, p.el); else foldConfig(p.ed, p.el);
     }, LONG);
   }, true);
   document.addEventListener('pointermove', e => { if (press && !press.long && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) drop(); }, true);
@@ -645,13 +679,14 @@ const Ajouts = (() => {
     else if (p.kind === 'num') setCaret(p.ed, p.el);
     else if (p.kind === 'roll') p.el.classList.toggle('open');
     else if (p.kind === 'peek') peek(p.ed, p.el);
+    else if (p.kind === 'dt') setDate(p.ed, p.el, Date.now());
     else if (p.kind === 'voc') voicePop(p.ed, p.el);
     else linkPop(p.ed, p.el);
   }, true);
   // sur une puce ou le bandeau d'une fenêtre : pas de sélection de texte native, qui interromprait l'appui long (iPhone)
   document.addEventListener('touchstart', e => {
     const z = e.touches.length === 1 && zoneOf({ target: e.target, clientX: e.touches[0].clientX, clientY: e.touches[0].clientY });
-    if (z && (z.kind === 'ck' || z.kind === 'num' || z.kind === 'roll' || (z.kind === 'fold' && !z.shut)) && e.cancelable) e.preventDefault();
+    if (z && (z.kind === 'ck' || z.kind === 'num' || z.kind === 'roll' || z.kind === 'dt' || (z.kind === 'fold' && !z.shut)) && e.cancelable) e.preventDefault();
   }, { capture: true, passive: false });
   // le toucher d'un élément ne doit ni placer le curseur, ni ouvrir le clavier, ni suivre le lien, ni ouvrir le menu du navigateur
   document.addEventListener('mousedown', e => { if (zoneOf(e)) e.preventDefault(); }, true);
@@ -664,7 +699,7 @@ const Ajouts = (() => {
   });
 
   /* ---------- La barre « Ajouts » ---------- */
-  const ACT = { check: addCheck, listing: listingSheet, link: addLink, voice: addVoice, fold: addFold, tags: tagSheet };
+  const ACT = { check: addCheck, listing: listingSheet, link: addLink, voice: addVoice, fold: addFold, tags: tagSheet, date: addDate };
   const host = $('#add-bar');
   Rich.mountRows(host, ROWS.map(row => row.map(id => `<button type="button" data-aj="${id}"><span>${BTN[id][0]}</span>${BTN[id][1]}</button>`).join('')),
     { key: 'applimemo2.add.rows', def: '00', tab: $('#ft-add'), label: 'Ajouts' });
