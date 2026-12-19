@@ -7,6 +7,7 @@
  *            (sans data-cut : elle passe à la ligne).
  *   fenêtre  <div data-fold="1" [data-bg="1…8"] [data-shut="1"]><div>lignes…</div></div>
  *   vocal    <span data-voc="<id du son>" data-dur="s">nom</span>        lien  <a href="https://…">titre</a>
+ *   listing  <span data-ls="1">＋ listing</span> : bouton qui reste dans le texte ; un toucher ouvre la fenêtre « Listing » : les éléments saisis s'ajoutent sous sa ligne.
  *   date     <span data-dt="1">📅</span> : bouton provisoire ; un toucher le remplace par la date du jour, un appui long ouvre un calendrier (la date choisie remplace le bouton). Ensuite, c'est du texte.
  * L'état déplié / replié affiché (classe « shut ») ne vaut que pour la page en cours ; data-shut = état à l'ouverture. */
 'use strict';
@@ -41,7 +42,7 @@ const Ajouts = (() => {
   /* ---------- Lignes d'un texte ---------- */
   const isBlock = n => n.nodeType === 1 && /^(DIV|P|UL|OL)$/.test(n.tagName);
   const emptyLine = () => { const d = document.createElement('div'); d.appendChild(document.createElement('br')); return d; };
-  const isEmptyLine = el => el.tagName === 'DIV' && !el.textContent.trim() && !el.querySelector('[data-voc], [data-dt], [data-fold], [data-ck]') && !el.hasAttribute('data-ck') && !el.hasAttribute('data-fold');
+  const isEmptyLine = el => el.tagName === 'DIV' && !el.textContent.trim() && !el.querySelector('[data-voc], [data-dt], [data-ls], [data-fold], [data-ck]') && !el.hasAttribute('data-ck') && !el.hasAttribute('data-fold');
   /** Fenêtre déroulante qui contient ce point, sinon le texte lui-même. */
   const boxOf = (node, ed) => { const el = node.nodeType === 1 ? node : node.parentElement, f = el && el.closest('[data-fold]'); return f && ed.contains(f) ? f : ed; };
   /** Met le contenu d'un conteneur en lignes <div> (même texte brut : une ligne par bloc ou par <br>). */
@@ -145,7 +146,7 @@ const Ajouts = (() => {
   function decorate(ed) {
     measureSoon();
     Rich.tintBullets(ed);
-    $$('[data-voc], [data-dt]', ed).forEach(v => { if (v.getAttribute('contenteditable') !== 'false') v.setAttribute('contenteditable', 'false'); });
+    $$('[data-voc], [data-dt], [data-ls]', ed).forEach(v => { if (v.getAttribute('contenteditable') !== 'false') v.setAttribute('contenteditable', 'false'); });
     $$('[data-fold]', ed).forEach(f => {
       if (!f.classList.contains('dec')) { f.classList.add('dec'); f.classList.toggle('shut', f.hasAttribute('data-shut')); }
       if (f.classList.contains('shut')) f.setAttribute('contenteditable', 'false'); else f.removeAttribute('contenteditable');
@@ -197,14 +198,23 @@ const Ajouts = (() => {
     plain.forEach(l => { if (off) stripPuce(l); else if (!l.hasAttribute('data-ck')) { l.setAttribute('data-ck', '0'); joinList(l); } });
     setCaret(ctx.ed, plain[plain.length - 1]); fire(ctx.ed);
   }
-  function listingSheet(ctx) {
+  /** Fenêtre « Listing ». `chip` : le bouton « ＋ listing » du texte qui l'ouvre (inutile alors d'en proposer un autre ; les éléments vont sous sa ligne). */
+  function listingSheet(ctx, chip) {
     openSheet(`<h3>Ajouter un ou plusieurs éléments</h3><p class="meta">Une ligne de texte = un élément de la liste.</p>
-      <textarea id="aj-list" rows="10"></textarea><div class="row" style="margin-top:12px"><button class="grow" data-no>Annuler</button><button class="grow btn-gold" data-ok>Ajouter</button></div>`, c => {
+      <textarea id="aj-list" rows="10"></textarea>${chip ? '' : '<button type="button" class="aj-wide" data-btn>＋ Créer un bouton « + listing »</button>'}<div class="row" style="margin-top:12px"><button class="grow" data-no>Annuler</button><button class="grow btn-gold" data-ok>Ajouter</button></div>`, c => {
       setTimeout(() => $('#aj-list', c).focus(), 60);
       $('[data-no]', c).onclick = closeSheet;
+      const mk = $('[data-btn]', c);
+      if (mk) mk.onclick = () => {   // un bouton qui reste dans le texte, pour ajouter des éléments à cet endroit quand on veut
+        closeSheet(); if (!ctx.ed.isConnected) return;
+        const btn = document.createElement('span'); btn.setAttribute('data-ls', '1'); btn.textContent = '＋ listing';
+        putInline(ctx, btn); fire(ctx.ed);
+        toast('Touche « + listing » pour ajouter des éléments sous cette ligne.');
+      };
       $('[data-ok]', c).onclick = () => {
         const rows = $('#aj-list', c).value.split('\n').map(l => l.replace(/^\s*(?:[-*•☐☑]|\[[ xX]?\])\s*/, '').trim()).filter(Boolean);
         closeSheet(); if (!rows.length || !ctx.ed.isConnected) return;
+        if (chip) { if (!chip.isConnected) return toast('Le bouton « + listing » a été supprimé.'); const r = document.createRange(); r.setStartAfter(chip); r.collapse(true); ctx = { ed: ctx.ed, range: r }; }
         const added = rows.map(t => { const d = document.createElement('div'); d.setAttribute('data-ck', '0'); d.textContent = t; return d; });
         putBlocks(ctx, added); added.forEach(joinList);
         fire(ctx.ed); toast(`${rows.length} élément${rows.length > 1 ? 's' : ''} ajouté${rows.length > 1 ? 's' : ''}.`);
@@ -644,6 +654,7 @@ const Ajouts = (() => {
     const f = t.closest('[data-fold]');
     if (f && f.classList.contains('shut')) return { kind: 'fold', el: f, ed, shut: true };
     const dt = t.closest('[data-dt]'); if (dt) return { kind: 'dt', el: dt, ed };
+    const ls = t.closest('[data-ls]'); if (ls) return { kind: 'ls', el: ls, ed };
     const v = t.closest('[data-voc]'); if (v) return { kind: 'voc', el: v, ed };
     const num = numberAt(t, e); if (num) return { kind: 'num', el: num, ed };
     const ck = t.closest('[data-ck]'); if (ck && inPad(ck)) return { kind: 'ck', el: ck, ed };
@@ -680,13 +691,14 @@ const Ajouts = (() => {
     else if (p.kind === 'roll') p.el.classList.toggle('open');
     else if (p.kind === 'peek') peek(p.ed, p.el);
     else if (p.kind === 'dt') setDate(p.ed, p.el, Date.now());
+    else if (p.kind === 'ls') { Hist.commit(); listingSheet({ ed: p.ed }, p.el); }   // les éléments s'ajoutent sous la ligne du bouton
     else if (p.kind === 'voc') voicePop(p.ed, p.el);
     else linkPop(p.ed, p.el);
   }, true);
   // sur une puce ou le bandeau d'une fenêtre : pas de sélection de texte native, qui interromprait l'appui long (iPhone)
   document.addEventListener('touchstart', e => {
     const z = e.touches.length === 1 && zoneOf({ target: e.target, clientX: e.touches[0].clientX, clientY: e.touches[0].clientY });
-    if (z && (z.kind === 'ck' || z.kind === 'num' || z.kind === 'roll' || z.kind === 'dt' || (z.kind === 'fold' && !z.shut)) && e.cancelable) e.preventDefault();
+    if (z && (z.kind === 'ck' || z.kind === 'num' || z.kind === 'roll' || z.kind === 'dt' || z.kind === 'ls' || (z.kind === 'fold' && !z.shut)) && e.cancelable) e.preventDefault();
   }, { capture: true, passive: false });
   // le toucher d'un élément ne doit ni placer le curseur, ni ouvrir le clavier, ni suivre le lien, ni ouvrir le menu du navigateur
   document.addEventListener('mousedown', e => { if (zoneOf(e)) e.preventDefault(); }, true);

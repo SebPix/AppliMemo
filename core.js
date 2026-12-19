@@ -88,15 +88,15 @@
     return out.length ? ` style="${out.join(';')}"` : '';
   }
   const attrOf = (attrs, name) => { const m = new RegExp('(?:^|\\s)' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s"\'>]+))', 'i').exec(attrs); return m ? (m[1] ?? m[2] ?? m[3] ?? '') : null; };
-  /* Éléments ajoutés dans un texte (voir ajouts.js) : puce à cocher et fenêtre déroulante (div), vocal et bouton date (span). Valeurs imposées. */
+  /* Éléments ajoutés dans un texte (voir ajouts.js) : puce à cocher et fenêtre déroulante (div), vocal, bouton date et bouton « + listing » (span). Valeurs imposées. */
   const WIDGET_ATTRS = {
     div: [['data-ck', /^[01]$/], ['data-strike', /^0$/], ['data-del', /^1$/], ['data-box', /^[134]$/], ['data-col', /^[1-7]$/], ['data-cols', /^[23]$/], ['data-cut', /^(roll|hover)$/], ['data-fold', /^1$/], ['data-bg', /^[1-8]$/], ['data-shut', /^1$/]],
-    span: [['data-voc', ID_RE], ['data-dur', /^\d{1,5}$/], ['data-dt', /^1$/]],
+    span: [['data-voc', ID_RE], ['data-dur', /^\d{1,5}$/], ['data-dt', /^1$/], ['data-ls', /^1$/]],
     li: [['data-col', /^[1-7]$/]],   // ligne colorée : puce (ou numéro) et texte
     ol: [['start', /^\d{1,5}$/]],   // numéro de départ
   };
   /** Le html contient-il un de ces éléments ? (un texte « vide » doit alors quand même garder son html) */
-  const hasWidget = h => /<(div|span)\b[^>]*\sdata-(ck|fold|voc|dt)=/.test(h || '');
+  const hasWidget = h => /<(div|span)\b[^>]*\sdata-(ck|fold|voc|dt|ls)=/.test(h || '');
   const attrEsc = v => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   /** HTML d'éditeur → HTML sûr (liste blanche : gras, italique, souligné, listes, alignement, couleur, surlignage, taille, liens http, éléments ajoutés). */
   function cleanHtml(h) {

@@ -17,7 +17,7 @@ const Rich = (() => {
   function linkifyIn(root, caret) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (URL_HINT.test(n.data) && !(n.parentElement && n.parentElement.closest('a, [data-voc], [data-dt], script, style'))) nodes.push(n);
+      if (URL_HINT.test(n.data) && !(n.parentElement && n.parentElement.closest('a, [data-voc], [data-dt], [data-ls], script, style'))) nodes.push(n);
     }
     const cut = (t, at) => { const tail = t.splitText(at); if (caret && caret.node === t && caret.off > at) { caret.node = tail; caret.off -= at; } return tail; };
     let changed = false;
