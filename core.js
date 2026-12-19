@@ -464,7 +464,11 @@
     return snap;
   }
 
-  const Core = { SCHEMA, TYPES, KEEPS, EPH_MS, migrate, merge, restoreFrom, emptyState, emptyData, leftOut, binderParent, safeColor, safeIcon, isExpired, expireNote,
+  /* numéro de la version Développement : celui de la version en ligne + 1 (dernier nombre), suivi de « .dev » : 1.2.14 → 1.2.15.dev */
+  const nextVersion = v => { const p = String(v).split('.'), k = parseInt(p[p.length - 1], 10); if (!(k >= 0)) return `${v}.1`; p[p.length - 1] = String(k + 1); return p.join('.'); };
+  const devVersion = v => `${nextVersion(v)}.dev`;
+
+  const Core = { nextVersion, devVersion, SCHEMA, TYPES, KEEPS, EPH_MS, migrate, merge, restoreFrom, emptyState, emptyData, leftOut, binderParent, safeColor, safeIcon, isExpired, expireNote,
     safeUrl, validEmail, mergeCoffre, legacyCoffre, extractTags, tagKey, cleanHtml, htmlText, richOK, hasWidget, audioIds, cleanData: (type, d) => normData(type, obj(d)) };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;

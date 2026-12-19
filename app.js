@@ -6,6 +6,7 @@ const APP_VERSION = '1.2.9';
 // clés propres à la 1.2 : les données de la 1.1.7 ne sont ni lues ni modifiées (reprise par export / import .json)
 const STORE_KEY = 'applimemo2.data';
 const PREFS_KEY = 'applimemo2.prefs';   // préférences propres à l'appareil
+const appShown = () => Dev.version(APP_VERSION);   // version affichée : « 1.2.10.dev » dans la version Développement (dev.js)
 /* Icônes dessinées : Classeurs (éventail de feuilles multicolores), Note rapide (sablier en pixels, dégradé du rouge au violet)
  * Mémos (carré de pixels multicolores qui s'estompe vers le haut, trois pixels s'en échappent) et Bibliothèque (pile de livres
  * multicolores). Celles de la barre du bas sont recopiées dans index.html. */
@@ -265,7 +266,7 @@ function promptSheet(title, { label = '', value = '', okLabel = 'OK', prefix = '
  * #/note/<id>  #/biblio  #/tag/<clé>  #/reglages  #/calendrier  #/mdp  #/mdp/<dossier> (Mes mots de passe) */
 const VIEWS = {};            // rempli par les fichiers de pages : VIEWS[nom] = (app, params) => …
 let renderTok = 0;           // invalide les rendus asynchrones périmés
-const TITLES = { menu: `APPLI MEMO / version N° ${APP_VERSION}`, classeurs: 'CLASSEURS', memos: 'MÉMOS', biblio: 'BIBLIOTHÈQUE', reglages: 'PRÉFÉRENCES', calendrier: 'CALENDRIER', calnote: 'NOTE CALENDRIER' };
+const TITLES = { menu: `APPLI MEMO / version N° ${appShown()}`, classeurs: 'CLASSEURS', memos: 'MÉMOS', biblio: 'BIBLIOTHÈQUE', reglages: 'PRÉFÉRENCES', calendrier: 'CALENDRIER', calnote: 'NOTE CALENDRIER' };
 const TAB_OF = { calnote: 'memos', mdp: 'memos', classeurs: 'classeurs', classeur: 'classeurs', memos: 'memos', type: 'memos', modele: 'memos', note: 'memos', biblio: 'biblio', tag: 'biblio' };
 const PARENT = { calnote: '#/memos/type/divers', mdp: '#/memos/type/password', type: '#/memos', modele: '#/memos/type/divers', tag: '#/biblio', reglages: '#/menu', calendrier: '#/menu' };
 /** Onglet d'une page : une note ouverte depuis un classeur reste dans l'onglet Classeurs. */
@@ -484,7 +485,7 @@ function render() {
   $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === tab));
   if (tab) tabLast[tab] = location.hash || '#/' + tab;
   $('#view-title').textContent = TITLES[r.name] || '';
-  $('#view-title').classList.remove('tt', 'eph'); topSub = r.name === 'reglages' ? `AppliMémo · version ${APP_VERSION}` : ''; titleEdit = null; topOpts = null;   // Préférences : nom et version sous le titre
+  $('#view-title').classList.remove('tt', 'eph'); topSub = r.name === 'reglages' ? `AppliMémo · version ${appShown()}` : ''; titleEdit = null; topOpts = null;   // Préférences : nom et version sous le titre
   $('.top-row').classList.remove('has-tgl');
   titleHome = ['classeurs', 'memos', 'biblio'].includes(r.name) || (r.name === 'type' && r.type === 'divers');   // « divers » : la page titrée MÉMOS
   $('#view-title').setAttribute('aria-label', onNotesPage() ? 'Notes éphémères arrivées à échéance' : titleHome ? 'Retour au menu' : r.name === 'menu' ? 'Rouvrir le dernier fichier' : 'Boutons de la page');
