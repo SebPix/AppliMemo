@@ -996,8 +996,12 @@ body.note-full .rc, body.note-full .arch-line { display: none; }
 .aj-dup .mini { width: 38px; min-height: 38px; padding: 0; font-size: 18px; }
 .aj-dn { min-width: 28px; text-align: center; font-size: 17px; }
 
-/* clavier à l'écran ouvert : de la place sous le texte pour le remonter au-dessus du clavier (voir clavier.js) */
-body.kb-on #app, body.kb-on.note-full #app { padding-bottom: calc(40px + var(--kb, 0px)); }
+/* clavier à l'écran ouvert (voir clavier.js) : la barre du haut, avec ses bandes déployées, suit la partie visible de l'écran ; seul le texte défile,
+ * dans la fenêtre restante entre cette barre et le clavier (--vvtop : décalage de la partie visible, --vvh : sa hauteur) */
+body.kb-on .topbar { top: var(--vvtop, 0px); }
+body.kb-on #app { position: fixed; left: 0; right: 0; top: calc(var(--vvtop, 0px) + var(--toph, 52px)); height: calc(var(--vvh, 100vh) - var(--toph, 52px)); max-width: 720px; margin: 0 auto; padding-bottom: 40px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+body.kb-on.note-full #app { top: var(--vvtop, 0px); height: var(--vvh, 100vh); max-width: none; }
+body.kb-on .bar-pop { top: calc(var(--vvtop, 0px) + 52px + env(safe-area-inset-top)); bottom: auto; height: calc(var(--vvh, 100vh) - 52px - env(safe-area-inset-top)); }
 
 /* lucarne : « Options déployées à l'ouverture » entre les boutons et Supprimer */
 .bp-opts { margin: 12px 0; padding: 10px 12px; border-radius: 12px; background: rgba(127,127,127,.12); }
