@@ -315,7 +315,10 @@ function rememberOpened(r) {
   const hash = location.hash, from = shownPage.route;
   if (hash === shownPage.hash) return;   // simple réaffichage de la même page
   shownPage = { hash, route: r };
-  if (r.name === 'note' && r.id) addOpenTab(r.id, hash);
+  if (r.name === 'note' && r.id) {   // ouverte par glissement sur la barre (swipe.js) : pas d'onglet tant que son contenu n'est pas modifié (voir plus bas)
+    if (r.id === swipeOpened) pendingTab = r.id; else { pendingTab = ''; addOpenTab(r.id, hash); }
+    swipeOpened = '';
+  }
   if (!['note', 'modele', 'classeur'].includes(r.name)) return;
   const inside = from && (from.name === 'note' ? from.binder : from.name === 'classeur' ? from.id : '');
   if (r.name === 'classeur' && inside && subtreeIds(r.id).includes(inside)) return;
@@ -350,6 +353,11 @@ function saveTabs() {
     lastTabId = typeof s.last === 'string' ? s.last : '';
   } catch (e) { /* ignoré */ }
 })();
+let swipeOpened = '', pendingTab = '';   // note qu'un glissement va ouvrir ; note ouverte ainsi, qui n'a pas encore d'onglet
+document.addEventListener('input', e => {   // le contenu de la note est modifié : elle devient un onglet
+  if (!pendingTab || !e.target.closest || !e.target.closest('#app .rte') || parseRoute().id !== pendingTab) return;
+  addOpenTab(pendingTab, location.hash); pendingTab = '';
+});
 function addOpenTab(id, hash) {
   const t = openTabs.find(x => x.id === id);
   if (t) t.hash = hash; else openTabs.push({ id, hash });
