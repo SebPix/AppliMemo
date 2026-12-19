@@ -432,7 +432,7 @@ VIEWS.menu = app => {
   const btn = (cls, attrs, ic, lab) => `<button type="button" class="${cls}" ${attrs}><span class="mi">${ic}</span><strong>${lab}</strong></button>`;
   const big = (go, ic, lab) => btn('menu-btn', `data-go="${go}"`, ic, lab);
   app.innerHTML = `<div class="menu-wrap"><div class="menu-grid">
-    <div class="menu-top">${btn('menu-small', 'data-go="notes"', '📝', 'Notes')}${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="dated"', DATED_ICON, 'Note datée')}</div>
+    <div class="menu-top">${btn('menu-small', 'id="menu-newnote"', '📝', 'Notes')}${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="dated"', DATED_ICON, 'Note datée')}</div>
     ${big('classeurs', FAN_ICON, 'Classeurs')}${big('memos', MEMO_ICON, 'Mémos')}
     <div class="menu-half">${big('quick', STAR_ICON, 'Accès rapide')}${big('biblio', LIB_ICON, 'Bibliothèque')}</div><button type="button" class="menu-btn menu-create" id="menu-add">${CREATE_RING}<span class="mi">＋</span><strong>Créer</strong></button>
     <div class="menu-top">${btn('menu-small', 'data-go="reglages"', GEAR_ICON, 'Préférences')}${btn('menu-small', 'data-go="calendrier"', CAL_ICON, 'Calendrier')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, AMELIO_ICON, 'Améliorations')}</div></div></div>`;
@@ -440,13 +440,13 @@ VIEWS.menu = app => {
     const v = b.dataset.go;
     if (v === 'reglages') return nav('#/reglages');
     if (v === 'calendrier') { calReset(); calAutoConnect(); return nav('#/calendrier'); }   // depuis le Menu : toujours la journée en cours
-    if (v === 'notes') return nav('#/memos/type/divers');
     if (v === 'dated') return datedSheet();
     if (v === 'biblio' || v === 'quick') { libOverview = v === 'quick'; return nav('#/biblio'); }   // Bibliothèque et Accès rapide : deux boutons distincts
     nav(v === 'memos' ? '#/memos' : rememberedHash(v));   // « Mémos » depuis le menu : toujours la page des rubriques
   }));
   if (Gcal.autoReady()) Gcal.preload();   // le script de Google est prêt quand on touche « Calendrier »
   $('#menu-note', app).onclick = quickNote;
+  $('#menu-newnote', app).onclick = () => createNoteFlow('divers');   // « Notes » : une nouvelle note (la liste est dans Mémos)
   $('#menu-add', app).onclick = quickAddSheet;
   $('#menu-amelio', app).onclick = ameliToggle;
 };
