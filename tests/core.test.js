@@ -261,5 +261,11 @@ test('numéro de la version Développement : celui d\'en ligne + 1, puis « .dev
   assert.strictEqual(Core.nextVersion('beta'), 'beta.1');
 });
 
+test('le bouton « + listing » (data-ls) est conservé, un faux est nettoyé', () => {
+  assert.ok(Core.cleanHtml('<div>a <span data-ls="1">＋ listing</span></div>').includes('data-ls="1"'));
+  assert.ok(!Core.cleanHtml('<div><span data-ls="x" onclick="1">＋</span></div>').includes('data-ls'));
+  assert.ok(Core.hasWidget('<div><span data-ls="1">＋ listing</span></div>'));
+});
+
 
 console.log(`\n${n} tests réussis.`);

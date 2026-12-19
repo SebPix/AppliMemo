@@ -719,6 +719,7 @@ li[data-col="5"] { --pc: #1565c0 !important; } li[data-col="6"] { --pc: #6a1b9a 
 [data-voc] { display: inline-block; max-width: 100%; padding: 0 10px; border-radius: 99px; background: #ffe0e6; color: #2b2b2b; border: 1px solid #d0607c; font-size: .92em; line-height: 1.6; vertical-align: baseline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 [data-voc]::before { content: '🎙️ '; }
 [data-dt] { display: inline-block; padding: 0 9px; border-radius: 99px; background: #dcecff; color: #2b2b2b; border: 1px solid #5b8fc7; line-height: 1.6; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+[data-ls] { display: inline-block; padding: 0 9px; border-radius: 99px; background: #dff3e1; color: #2b2b2b; border: 1px solid #4c9a5b; line-height: 1.6; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* bouton « ＋ listing » (ajouts.js) */
 /* calendrier de la date à choisir (ajouts.js) */
 .aj-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .aj-cal-head b { text-transform: capitalize; }
