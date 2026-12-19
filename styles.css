@@ -619,6 +619,14 @@ body.dnd, body.dnd * { cursor: grabbing !important; -webkit-user-select: none !i
 .mdp-banner { border: 2px dashed var(--gold); }
 .mfa-code { margin: 10px 0; padding: 12px; border-radius: 10px; border: 2px dashed var(--gold); font: 700 19px/1.4 ui-monospace, Menlo, monospace; text-align: center; letter-spacing: .04em; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
 
+/* ----- Titre en grand (notes et mémos ; app.js, setBig) : le titre occupe toute la barre ; ne restent, en petit, que l'icône, l'étoile et le sablier ----- */
+body.big-title .topbar { touch-action: pan-y; }   /* le glissement horizontal sur la barre change de note (swipe.js) */
+body.big-title .top-row { height: auto; min-height: 64px; padding-block: 8px; }
+body.big-title .top-row > :not(#view-title), body.big-title #top-sub { display: none !important; }
+body.big-title .top-row h1 { position: static; transform: none; flex: 1; width: 100%; max-width: none !important; font-size: 26px; line-height: 1.15; letter-spacing: .01em; white-space: normal; }
+body.big-title .tt .tt-name { flex: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+body.big-title .top-row h1 .lockb, body.big-title .top-row h1 .eph-msg, body.big-title .top-row h1 .eph-add { display: none !important; }
+
 /* ----- Documents éphémères : nom en rouge et sablier clignotant ----- */
 :root[data-theme] .eph-add { flex: none; min-height: 0; margin-left: 4px; padding: 4px 7px; border-radius: 9px; background: #d31f1f; color: #fff; font-size: 11px; font-weight: 700; line-height: 14px; letter-spacing: 0; white-space: nowrap; box-shadow: 0 0 0 1.5px #fff; }
 :root { --eph: #d31f1f; }

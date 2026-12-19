@@ -38,3 +38,51 @@ function swipeGo(dir) {
   }, { passive: true });
   document.addEventListener('touchcancel', () => { armed = false; }, { passive: true });
 })();
+
+/* ---------- Titre en grand (notes et mémos) : glisser sur la barre du haut = passer à une autre note ----------
+ * Une seule suite, qui enchaîne trois groupes, sans doublon :
+ *   1. les onglets ouverts ; 2. puis les fichiers mémorisés comme récents (du plus récent aux plus anciens) ;
+ *   3. puis les autres fichiers du même type que la note de départ (note, note rapide, note datée, écriture, coffre-fort…), dans l'ordre de leur liste.
+ * Doigt de la droite vers la gauche = suivant dans la suite, de la gauche vers la droite = précédent. Une bulle annonce le changement de groupe ;
+ * pas de retour au début. La suite est figée tant qu'on enchaîne les glissements : ouvrir une note la ramène en tête des récents et en fait un
+ * onglet, ce qui sinon changerait l'ordre en route. */
+const noteSwipe = (() => {
+  let snap = null;   // { items : [{ id, hash, group }], i }
+  const kindOf = n => (n.lock ? 'lock' : n.type === 'divers' ? noteKind(n) : n.type);
+  const hashFor = (id, hash) => { const r = parseRoute(hash); return r.binder && !binderExists(r.binder) ? '#/note/' + id : hash; };
+  const GROUP = { tabs: 'Onglets ouverts', recents: 'Fichiers récents', type: 'Même type de fichier' };
+  function build(id) {
+    const items = [], seen = new Set();
+    const add = (nid, hash, group) => { if (noteById(nid) && !seen.has(nid)) { seen.add(nid); items.push({ id: nid, hash: hashFor(nid, hash), group }); } };
+    openTabs.forEach(t => add(t.id, t.hash, 'tabs'));
+    for (const h of [location.hash, ...lastList()]) { const r = parseRoute(h); if (r.name === 'note') add(r.id, h, 'recents'); }
+    const cur = noteById(id);
+    activeNotes().filter(n => kindOf(n) === kindOf(cur)).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr')).forEach(n => add(n.id, '#/note/' + n.id, 'type'));
+    return { items, i: items.findIndex(x => x.id === id) };
+  }
+  function go(dir) {
+    const r = parseRoute(); if (r.name !== 'note' || !noteById(r.id)) return;
+    if (!(snap && snap.items[snap.i] && snap.items[snap.i].hash === location.hash)) snap = build(r.id);
+    const j = snap.i + dir, from = snap.items[snap.i];
+    if (snap.items.length < 2) return toast('Aucun autre fichier vers lequel aller.');
+    if (j < 0 || j >= snap.items.length) return toast(dir < 0 ? 'C’est le premier fichier de la suite.' : 'C’est la fin : plus aucun autre fichier.');
+    const to = snap.items[j];
+    snap.i = j; slideDir = dir; nav(to.hash);
+    if (to.group !== from.group) toast(GROUP[to.group]);
+  }
+  let sx = 0, sy = 0, st = 0, armed = false;
+  const bar = $('.topbar');
+  bar.addEventListener('pointerdown', e => {
+    armed = document.body.classList.contains('big-title') && e.isPrimary && !e.target.closest('button, a') && $('#sheet').hidden && $('#pop').hidden;
+    sx = e.clientX; sy = e.clientY; st = Date.now();
+  });
+  bar.addEventListener('pointerup', e => {
+    if (!armed) return; armed = false;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 1.6 * Math.abs(dy) || Date.now() - st > 900) return;
+    noteSwipe.quiet = Date.now() + 400;   // le clic qui suit un glisser à la souris ne doit pas rendre la barre complète
+    go(dx < 0 ? 1 : -1);
+  });
+  bar.addEventListener('pointercancel', () => { armed = false; });
+  return { go, quiet: 0 };
+})();

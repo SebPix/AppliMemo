@@ -493,6 +493,8 @@ function render() {
   const color = n ? docColor(n, r.binder) : (binder && binder.color) || '';
   applySection(sectionOf(r), color);
   document.body.classList.toggle('doc-colored', !!n && !!color);   // document d'un classeur coloré : son contenu l'est aussi
+  if (bigFor !== location.hash) { bigFor = location.hash; bigTitle = true; }   // une autre page : le titre est de nouveau en grand
+  document.body.classList.toggle('big-title', bigTitle && r.name === 'note');
   document.body.classList.toggle('on-menu', r.name === 'menu');
   document.body.classList.toggle('on-cal', r.name === 'calendrier');
   { const fr = $('#filter-rows'); fr.hidden = true; fr.innerHTML = ''; }   // lignes de filtres : propres à la liste complète d'Accès rapide
@@ -529,6 +531,10 @@ let titleEdit = null;   // { name, fn } : la page peut être renommée (ligne «
 let topOpts = null;     // { get(), set(v) } : réglage « options déployées à l'ouverture » de la page (voir setBarOpts)
 let topSub = '';        // petite ligne sous le titre (type d'un mémo nommé)
 let titleHome = false;  // Classeurs, Mémos, Bibliothèque, Accès rapide : toucher le titre ramène au Menu
+/* Notes et mémos : à l'ouverture, le titre occupe toute la barre du haut, en grand (seuls restent l'icône, l'étoile et le sablier) ; un toucher sur
+ * la barre rend l'affichage habituel, et un toucher sur sa partie vide (hors boutons et titre) remet le titre en grand. */
+let bigTitle = true, bigFor = '';   // bigFor : la page pour laquelle bigTitle vaut
+function setBig(on) { bigTitle = on; document.body.classList.toggle('big-title', on && parseRoute().name === 'note'); updateTop(); }
 /** Titre d'une page de mémo : « icône + nom » dans la barre du haut ; onEdit : renommer. */
 function setNoteTitle({ icon, name, sub, onEdit, extra = '' }) {
   titleEdit = onEdit ? { name, fn: onEdit } : null;
@@ -616,10 +622,19 @@ const titleClick = e => {
   toggleBar(!barOpen);
 };
 titleEl.addEventListener('contextmenu', e => e.preventDefault());
+$('.topbar').addEventListener('click', e => {   // titre en grand (voir setBig) ; capture : avant le clic du titre
+  if (parseRoute().name !== 'note') return;
+  const t = e.target;
+  if (typeof noteSwipe !== 'undefined' && Date.now() < noteSwipe.quiet) { e.stopPropagation(); e.preventDefault(); return; }   // fin d'un glissement (swipe.js)
+  if (document.body.classList.contains('big-title')) {
+    if (t.closest('button, a')) return;   // l'étoile garde son rôle
+    e.stopPropagation(); setBig(false);
+  } else if (t.closest('.top-row, #top-sub') && !t.closest('button, a, #view-title')) setBig(true);   // la partie vide de la barre
+}, true);
 titleEl.addEventListener('click', titleClick);
 // accueil : toute la barre du haut rouvre le dernier fichier (au clavier : Entrée sur le titre)
 $('.topbar').addEventListener('click', e => { if (e.target.closest('button, a')) return; if (parseRoute().name === 'menu' && !openTabs.length) openLast(); else if (onNotesPage()) dueOpen(); });   // avec des onglets : ne fait plus rien
-titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (parseRoute().name === 'menu') { if (!openTabs.length) openLast(); } else if (onNotesPage()) dueOpen(); else titleClick(e); } });
+titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (document.body.classList.contains('big-title')) setBig(false); else if (parseRoute().name === 'menu') { if (!openTabs.length) openLast(); } else if (onNotesPage()) dueOpen(); else titleClick(e); } });
 // un éditeur de texte qui apparaît / disparaît fait apparaître / disparaître la bande de mise en forme
 new MutationObserver(syncTop).observe($('#app'), { childList: true, subtree: true });
 window.addEventListener('hashchange', () => { barOpen = false; render(); });
