@@ -243,4 +243,16 @@ test('couleur propre à une note : gardée si valide, absente sinon, effacée av
   assert.strictEqual(Core.expireNote(g({ color: '#2e9e5b', keep: 'eph', until: 5 })).color, undefined);
 });
 
+test('options déployées à l\'ouverture : trois indicateurs 0/1, absent si rien n\'est déployé', () => {
+  const g = o => Core.migrate({ notes: [note(o)] }).notes[0];
+  assert.strictEqual(g({ open: '101' }).open, '101');
+  assert.strictEqual(g({ open: '000' }).open, undefined);
+  assert.strictEqual(g({ open: '12x' }).open, undefined);
+  assert.strictEqual(g({}).open, undefined);
+  assert.strictEqual(Core.expireNote(g({ open: '110', keep: 'eph', until: 5 })).open, undefined);
+  const l = Core.migrate({ lists: [{ id: 'm1', kind: 'template', name: 'L', text: 'x', open: '011' }] }).lists[0];
+  assert.strictEqual(l.open, '011');
+});
+
+
 console.log(`\n${n} tests réussis.`);

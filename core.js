@@ -253,6 +253,8 @@
     for (const m of JSON.stringify(n.data || {}).matchAll(/data-voc=\\"([A-Za-z0-9_-]{1,40})\\"/g)) out.add(m[1]);
     return [...out];
   }
+  /** « 101 » : Mise en forme, Ajouts, Affichage déployés à l'ouverture (absent = aucun). */
+  const openBars = v => typeof v === 'string' && /^[01]{3}$/.test(v) && v !== '000';
   function normNote(x) {
     if (x && x.type === 'password') x = fromFiche(x);
     if (x && OLD_LISTS.includes(x.type)) x = { ...x, type: 'divers' };
@@ -275,6 +277,7 @@
     if (binders.length) o.binders = binders;
     if (!o.deletedAt && safeColor(x.color)) o.color = safeColor(x.color);   // couleur propre à la note (sinon : celle de son classeur)
     if (!o.deletedAt && num(x.colorAt) > 0) o.colorAt = Math.round(num(x.colorAt));   // quand cette couleur a été choisie (ou retirée) : la synchronisation la suit à part du reste de la note
+    if (!o.deletedAt && openBars(x.open)) o.open = x.open;   // barres déployées à l'ouverture de la note
     const lock = !o.deletedAt && normLock(x.lock);
     if (lock) o.lock = lock;
     if (lock && x.ask) o.ask = true;
@@ -287,7 +290,7 @@
     const o = base(x);
     if (!o || !ofChecklists(x) || x.kind !== 'template') return null;
     const d = Array.isArray(x.items) ? oldListData({ items: x.items, cols: x.cols }) : { text: str(x.text), html: x.html };
-    return withRich(Object.assign(o, { kind: 'template', name: str(x.name, 200), text: d.text }, x.tt === 'ecritures' ? { tt: 'ecritures' } : {}), d.html, d.text);   // tt : modèle d'écriture (sinon : note type)
+    return withRich(Object.assign(o, { kind: 'template', name: str(x.name, 200), text: d.text }, x.tt === 'ecritures' ? { tt: 'ecritures' } : {}, !o.deletedAt && openBars(x.open) ? { open: x.open } : {}), d.html, d.text);   // tt : modèle d'écriture (sinon : note type)
   }
   /** Versions archivées d'anciennes check-listes → mémos (même identifiant : identiques sur tous les appareils). */
   function versionNotes(s) {
@@ -421,7 +424,7 @@
   function expireNote(n) {
     const at = (n.updatedAt || 0) + 1;
     Object.assign(n, { title: '', data: emptyData(n.type), updatedAt: at, deletedAt: at });
-    delete n.keep; delete n.until; delete n.per; delete n.on; delete n.quick; delete n.cal; delete n.calTime; delete n.binders; delete n.color; delete n.colorAt; delete n.lock; delete n.ask;
+    delete n.keep; delete n.until; delete n.per; delete n.on; delete n.quick; delete n.cal; delete n.calTime; delete n.binders; delete n.color; delete n.colorAt; delete n.open; delete n.lock; delete n.ask;
     return n;
   }
 

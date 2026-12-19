@@ -100,6 +100,7 @@ VIEWS.modele = (app, r) => {
   setActions([
     { icon: '＋', label: L.make, fn: () => (isBlank(l) ? toast('Écris d’abord quelque chose.') : noteFromTemplate(l)) },
   ]);
+  setBarOpts({ get: () => l.open, set: v => { if (v === '000') delete l.open; else l.open = v; touch(l); save(); } });
   app.innerHTML = '<div id="n-body"></div>';
   bodyDivers($('#n-body'), pn, () => {});
 };

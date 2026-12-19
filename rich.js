@@ -392,12 +392,13 @@ const Rich = (() => {
     drag(handle, -1);
     handle.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
     apply(shown, false);
+    return { setOpen: open => apply(shown.map(() => !!open), false) };   // déployer / rétracter tout, sans changer la mémoire de l'appareil
   }
   /** Monte la barre de mise en forme dans `host` (+ sa fenêtre de choix `pop`). Plusieurs barres possibles : la principale (#fmt-bar, onglet `tab`) et celle d'Améliorations. */
   function mountBar(host, pop, key, tab) {
     let popFor = '';
     const closePopup = () => { pop.hidden = true; popFor = ''; };
-    mountRows(host, ROWS.map(row => row.map(id => (id === '|' ? '<i class="vsep"></i>' : `<button type="button" data-c="${id}"><span>${BTN[id][0]}</span>${BTN[id][1]}</button>`)).join('')),
+    const rows = mountRows(host, ROWS.map(row => row.map(id => (id === '|' ? '<i class="vsep"></i>' : `<button type="button" data-c="${id}"><span>${BTN[id][0]}</span>${BTN[id][1]}</button>`)).join('')),
       { key, tab, label: 'Mise en forme', onChange: (none, save) => { if (!none || save) closePopup(); } });
 
     function openPopup(kind, btn) {
@@ -418,11 +419,12 @@ const Rich = (() => {
       const b = e.target.closest('button'); if (!b) return;
       const k = popFor; closePopup(); POPS[k].fn(+b.dataset.i);
     });
-    return { close: closePopup };
+    return { close: closePopup, setOpen: rows.setOpen };
   }
   // Ne pas voler le focus à l'éditeur (sinon la sélection est perdue)
   document.addEventListener('mousedown', e => { if (e.target.closest(SKIP_FOCUS)) e.preventDefault(); });
-  mountBar($('#fmt-bar'), $('#fmt-pop'), 'applimemo2.fmt.rows', $('#ft-fmt'));
+  /** Les trois bandes de la page (fmt : Mise en forme, add : Ajouts, view : Affichage), chacune { setOpen(bool) } ; add et view s'inscrivent à leur chargement. */
+  const bars = { fmt: mountBar($('#fmt-bar'), $('#fmt-pop'), 'applimemo2.fmt.rows', $('#ft-fmt')) };
 
-  return { editor, read, bind, view, append, content, mountBar, mountRows, paintLine, lineColor, tintBullets };
+  return { bars, editor, read, bind, view, append, content, mountBar, mountRows, paintLine, lineColor, tintBullets };
 })();

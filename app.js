@@ -484,7 +484,7 @@ function render() {
   $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === tab));
   if (tab) tabLast[tab] = location.hash || '#/' + tab;
   $('#view-title').textContent = TITLES[r.name] || '';
-  $('#view-title').classList.remove('tt', 'eph'); topSub = r.name === 'reglages' ? `AppliMémo · version ${APP_VERSION}` : ''; titleEdit = null;   // Préférences : nom et version sous le titre
+  $('#view-title').classList.remove('tt', 'eph'); topSub = r.name === 'reglages' ? `AppliMémo · version ${APP_VERSION}` : ''; titleEdit = null; topOpts = null;   // Préférences : nom et version sous le titre
   $('.top-row').classList.remove('has-tgl');
   titleHome = ['classeurs', 'memos', 'biblio'].includes(r.name) || (r.name === 'type' && r.type === 'divers');   // « divers » : la page titrée MÉMOS
   $('#view-title').setAttribute('aria-label', onNotesPage() ? 'Notes éphémères arrivées à échéance' : titleHome ? 'Retour au menu' : r.name === 'menu' ? 'Rouvrir le dernier fichier' : 'Boutons de la page');
@@ -511,6 +511,7 @@ function render() {
   setActions(null);
   $('#tag-slot').innerHTML = ''; delete $('#ft-view').dataset.on;   // #raccourcis et onglet « Affichage » : remplis par la page d'une note
   VIEWS[r.name](app, r);
+  if (barsFor !== location.hash) { barsFor = location.hash; presetBars(topOpts ? topOpts.get() : ''); }   // une autre page : les bandes s'ouvrent comme le réglage de la page (rétractées par défaut)
   Hist.open();
   syncTop();
   window.scrollTo(0, 0);
@@ -524,6 +525,7 @@ function render() {
 let topActions = [];
 let barOpen = false;
 let titleEdit = null;   // { name, fn } : la page peut être renommée (ligne « nom ✏️ » en haut de la lucarne)
+let topOpts = null;     // { get(), set(v) } : réglage « options déployées à l'ouverture » de la page (voir setBarOpts)
 let topSub = '';        // petite ligne sous le titre (type d'un mémo nommé)
 let titleHome = false;  // Classeurs, Mémos, Bibliothèque, Accès rapide : toucher le titre ramène au Menu
 /** Titre d'une page de mémo : « icône + nom » dans la barre du haut ; onEdit : renommer. */
@@ -537,6 +539,28 @@ function setNoteTitle({ icon, name, sub, onEdit, extra = '' }) {
 const setTitle = t => { $('#view-title').textContent = t; };
 /** Boutons de la page : [{ icon, label, fn, cls }]. */
 function setActions(list) { topActions = list || []; if (!topActions.length) barOpen = false; syncTop(); }
+/* « Options déployées à l'ouverture » : pour chaque note, les bandes Mise en forme / Ajouts / Affichage s'ouvrent déployées ou rétractées.
+ * Réglage de la page : chaîne de 3 chiffres (« 101 »), rien = tout rétracté. La page le déclare par setBarOpts({ get, set }). */
+const BAR_OPTS = [['Mise en forme', 'fmt'], ['Ajouts', 'add'], ['Affichage', 'view']];
+let barsFor = null;   // adresse de la page dont les bandes ont déjà été réglées (un simple réaffichage ne les referme pas)
+const setBarOpts = o => { topOpts = { get: () => (/^[01]{3}$/.test(o.get() || '') ? o.get() : '000'), set: o.set }; };
+function presetBars(flags) {
+  const f = /^[01]{3}$/.test(flags || '') ? flags : '000';
+  if (typeof Rich !== 'undefined') BAR_OPTS.forEach(([, k], i) => { const b = Rich.bars && Rich.bars[k]; if (b) b.setOpen(f[i] === '1'); });
+}
+/** Les bandes que la page possède : Mise en forme et Ajouts s'il y a un texte, Affichage sur la page d'une note. */
+const barsHere = () => [!!$('#app .rte'), !!$('#app .rte'), !!$('#ft-view').dataset.on];
+function paintBarOpts() {
+  const bp = $('#bar-pop'), f = topOpts.get(), here = barsHere(), on = BAR_OPTS.filter((_, i) => here[i] && f[i] === '1').length, all = here.filter(Boolean).length;
+  const main = $('[data-oall]', bp); main.checked = on > 0; main.indeterminate = on > 0 && on < all;
+  $$('[data-oi]', bp).forEach(c => { c.checked = f[+c.dataset.oi] === '1'; });
+}
+$('#bar-pop').addEventListener('change', e => {
+  const c = e.target; if (!topOpts || !c.matches('[data-oall], [data-oi]')) return;
+  const f = topOpts.get().split(''), here = barsHere();
+  if (c.matches('[data-oall]')) here.forEach((h, i) => { if (h) f[i] = c.checked ? '1' : '0'; }); else f[+c.dataset.oi] = c.checked ? '1' : '0';
+  topOpts.set(f.join('')); paintBarOpts();
+});
 function renderBarPop(show) {
   const bp = $('#bar-pop'); bp.hidden = !show;
   if (!show) return;
@@ -544,7 +568,14 @@ function renderBarPop(show) {
   head.classList.toggle('rn', !!titleEdit);
   if (titleEdit) head.innerHTML = `<button type="button" class="bp-rename" data-rename title="Renommer"><span class="bp-name">${esc(titleEdit.name)}</span><span class="bp-pen" aria-label="Renommer">✏️</span></button>`;
   else head.textContent = ($('#view-title').innerText || '').replace(/\s+/g, ' ').trim();
-  $('.bp-grid', bp).innerHTML = topActions.map((a, i) => `<button type="button" data-i="${i}" class="${a.cls || ''}"><span>${a.icon}</span>${esc(a.label)}</button>`).join('');
+  const btn = (a, i) => `<button type="button" data-i="${i}" class="${a.cls || ''}"><span>${a.icon}</span>${esc(a.label)}</button>`;
+  $('.bp-grid:not(.bp-danger)', bp).innerHTML = topActions.map((a, i) => (a.cls === 'danger' ? '' : btn(a, i))).join('');
+  const opts = $('.bp-opts', bp), here = barsHere();
+  opts.hidden = !topOpts || !here.some(Boolean);
+  opts.innerHTML = opts.hidden ? '' : `<label class="bp-opt-all"><input type="checkbox" data-oall> Options déployées à l’ouverture</label>
+    <div class="bp-opt-sub">${BAR_OPTS.map(([l], i) => (here[i] ? `<label><input type="checkbox" data-oi="${i}"> ${l}</label>` : '')).join('')}</div>`;
+  if (!opts.hidden) paintBarOpts();
+  $('.bp-danger', bp).innerHTML = topActions.map((a, i) => (a.cls === 'danger' ? btn(a, i) : '')).join('');   // Supprimer : sous les options
 }
 function updateTop() { document.documentElement.style.setProperty('--toph', $('.topbar').offsetHeight + 'px'); }
 function syncTop() {

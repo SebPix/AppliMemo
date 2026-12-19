@@ -316,6 +316,7 @@ VIEWS.note = (app, r) => {
   // nouveau document encore vide : pas d'action qui l'enregistrerait ailleurs ; le supprimer, c'est simplement le quitter
   const filled = fn => () => (isBlankFresh(n) ? toast('Écris d’abord quelque chose.') : fn());
   const delNote = () => isBlankFresh(n) ? nav(parentHash(r)) : confirmSheet(`Supprimer « ${noteTitle(n)} » ?`, 'Supprimer', () => { const up = parentHash(r); withUndo('Supprimé', () => kill(n)); nav(r.binder ? up : '#/memos/type/' + n.type); });
+  setBarOpts({ get: () => n.open, set: v => { if (v === '000') delete n.open; else n.open = v; touch(n); save(); } });   // « Options déployées à l'ouverture »
   const secured = !!n.lock;
   setActions([
     keepAction(n, render),

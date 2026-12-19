@@ -701,7 +701,7 @@ const Ajouts = (() => {
   /* ---------- La barre « Ajouts » ---------- */
   const ACT = { check: addCheck, listing: listingSheet, link: addLink, voice: addVoice, fold: addFold, tags: tagSheet, date: addDate };
   const host = $('#add-bar');
-  Rich.mountRows(host, ROWS.map(row => row.map(id => `<button type="button" data-aj="${id}"><span>${BTN[id][0]}</span>${BTN[id][1]}</button>`).join('')),
+  Rich.bars.add = Rich.mountRows(host, ROWS.map(row => row.map(id => `<button type="button" data-aj="${id}"><span>${BTN[id][0]}</span>${BTN[id][1]}</button>`).join('')),
     { key: 'applimemo2.add.rows', def: '00', tab: $('#ft-add'), label: 'Ajouts' });
   host.addEventListener('click', e => {
     const b = e.target.closest('button[data-aj]'); if (!b) return;

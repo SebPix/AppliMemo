@@ -4,7 +4,7 @@
 
 /* ---------- Onglet « Affichage » de la bande sous la barre du haut (même modèle que « Mise en forme » et « Ajouts ») ---------- */
 const viewBarActions = { file: null, tree: null, full: () => enterFull() };
-Rich.mountRows($('#view-bar'), ['<button type="button" data-vw="file"><span>📁</span><b></b></button><button type="button" data-vw="tree"><span>🌳</span>Arborescence</button><button type="button" data-vw="full"><span>⛶</span>Plein écran</button>'],
+Rich.bars.view = Rich.mountRows($('#view-bar'), ['<button type="button" data-vw="file"><span>📁</span><b></b></button><button type="button" data-vw="tree"><span>🌳</span>Arborescence</button><button type="button" data-vw="full"><span>⛶</span>Plein écran</button>'],
   { key: 'applimemo2.view.rows', def: '0', tab: $('#ft-view'), label: 'Affichage' });
 $('#view-bar').addEventListener('click', e => { const b = e.target.closest('button[data-vw]'), fn = b && viewBarActions[b.dataset.vw]; if (fn) fn(); });
 /** Appelé par la page d'une note : filed = nombre de classeurs qui la contiennent. */
