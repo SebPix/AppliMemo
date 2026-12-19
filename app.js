@@ -625,6 +625,7 @@ titleEl.addEventListener('contextmenu', e => e.preventDefault());
 $('.topbar').addEventListener('click', e => {   // titre en grand (voir setBig) ; capture : avant le clic du titre
   if (parseRoute().name !== 'note') return;
   const t = e.target;
+  if (typeof noteSwipe !== 'undefined' && Date.now() < noteSwipe.quiet) { e.stopPropagation(); e.preventDefault(); return; }   // fin d'un glissement (swipe.js)
   if (document.body.classList.contains('big-title')) {
     if (t.closest('button, a')) return;   // l'étoile garde son rôle
     e.stopPropagation(); setBig(false);
