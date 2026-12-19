@@ -234,7 +234,7 @@ VIEWS.reglages = app => {
     catch (e) { msg(Dev.on ? 'Impossible de joindre la version en ligne (hors ligne ?).' : 'La version Développement n’est pas disponible (pas encore publiée, ou hors ligne).'); }
   };
   const dcopy = $('#p-dev-copy');
-  if (dcopy) dcopy.onclick = () => confirmSheet('Remplacer TOUTES les données de la version Développement par celles de la version en ligne (de cet appareil) ? Ce que tu y as fait sera perdu. Les sons ne sont pas copiés.', 'Remplacer', () => {
+  if (dcopy) dcopy.onclick = () => confirmSheet('Remplacer TOUTES les données de la version Développement par celles de la version en ligne (de cet appareil) ? Ce que tu y as fait sera perdu. Copiés : notes, classeurs, Améliorations. Pas copiés : réglages, synchronisation, sons.', 'Remplacer', () => {
     if (Dev.copyFromOnline()) location.reload(); else $('#p-dev-msg').textContent = 'Aucune donnée de la version en ligne sur cet appareil.';
   });
   const updMsg = t => { $('#p-upd-msg').textContent = t; };
