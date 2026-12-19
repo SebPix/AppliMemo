@@ -428,11 +428,11 @@ $('#top-tabs').addEventListener('click', e => {
 
 /* ---------- Page MENU d'accueil (barre du bas masquée) ---------- */
 VIEWS.menu = app => {
-  // 4 lignes : 3 petits boutons (Note rapide · Notes · Note datée), 2 lignes de grands boutons (Accès rapide et Bibliothèque se partagent un carré), 3 petits boutons (Préférences · Calendrier · Améliorations)
+  // 4 lignes : 3 petits boutons (Notes · Note rapide · Note datée), 2 lignes de grands boutons (Accès rapide et Bibliothèque se partagent un carré), 3 petits boutons (Préférences · Calendrier · Améliorations)
   const btn = (cls, attrs, ic, lab) => `<button type="button" class="${cls}" ${attrs}><span class="mi">${ic}</span><strong>${lab}</strong></button>`;
   const big = (go, ic, lab) => btn('menu-btn', `data-go="${go}"`, ic, lab);
   app.innerHTML = `<div class="menu-wrap"><div class="menu-grid">
-    <div class="menu-top">${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="notes"', '📝', 'Notes')}${btn('menu-small', 'data-go="dated"', DATED_ICON, 'Note datée')}</div>
+    <div class="menu-top">${btn('menu-small', 'data-go="notes"', '📝', 'Notes')}${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="dated"', DATED_ICON, 'Note datée')}</div>
     ${big('classeurs', FAN_ICON, 'Classeurs')}${big('memos', MEMO_ICON, 'Mémos')}
     <div class="menu-half">${big('quick', STAR_ICON, 'Accès rapide')}${big('biblio', LIB_ICON, 'Bibliothèque')}</div><button type="button" class="menu-btn menu-create" id="menu-add">${CREATE_RING}<span class="mi">＋</span><strong>Créer</strong></button>
     <div class="menu-top">${btn('menu-small', 'data-go="reglages"', GEAR_ICON, 'Préférences')}${btn('menu-small', 'data-go="calendrier"', CAL_ICON, 'Calendrier')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, AMELIO_ICON, 'Améliorations')}</div></div></div>`;

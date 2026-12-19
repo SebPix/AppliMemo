@@ -91,11 +91,11 @@ function cloneNote(src) {
 const inCat = (n, t) => n.type === t || (t === 'password' && !!n.lock);
 
 /* ---------- Accueil Mémos ---------- */
-/** Première ligne : les genres de notes (rapides, toutes, datées) vers la page Notes déjà filtrée, et la Note calendrier. */
+/** Première ligne : les genres de notes (toutes, rapides, datées) vers la page Notes déjà filtrée, et la Note calendrier. */
 function memoKinds(notes) {
   const docs = notes.filter(n => inCat(n, 'divers')), cnt = k => docs.filter(n => noteKind(n) === k).length;
   const kind = (k, icon, label, n) => `<a class="tile" href="#/memos/type/divers" data-kind="${k}"><span class="ti">${icon}</span><strong>${label}</strong><span class="meta">${n}</span></a>`;
-  return kind('quick', QUICK_ICON, 'Notes rapides', cnt('quick')) + kind('', '📝', 'Notes', docs.length) + kind('dated', DATED_ICON, 'Notes datées', cnt('dated'))
+  return kind('', '📝', 'Notes', docs.length) + kind('quick', QUICK_ICON, 'Notes rapides', cnt('quick')) + kind('dated', DATED_ICON, 'Notes datées', cnt('dated'))
     + `<a class="tile" href="#/calnote"><span class="ti">${CALNOTE_ICON}</span><strong>Note calendrier</strong><span class="meta">${notes.filter(n => n.per).length}</span></a>`;
 }
 let mmQ = '';
