@@ -378,7 +378,7 @@ body.on-cal .top-row h1::first-letter { text-transform: uppercase; }
 .kc { border-left: 7px solid var(--kc); }
 /* « Éphémère » : glissée vers la gauche, la ligne révèle le réglage des heures (duree.js) */
 .ko-swipe { position: relative; overflow: hidden; border-radius: 12px; }
-.ko-back { position: absolute; top: 0; right: 0; bottom: 0; width: 128px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 14px; background: rgba(0,0,0,.07); }
+.ko-back { position: absolute; top: 0; right: 0; bottom: 0; width: 184px; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 8px 0 6px; background: rgba(0,0,0,.07); }
 .ko-front { position: relative; width: 100%; touch-action: pan-y; transition: width .2s ease; }
 .ko-front .grow { min-width: 0; }
 .ko-front.ko-open .ko-hint { display: none; }
@@ -386,7 +386,11 @@ body.on-cal .top-row h1::first-letter { text-transform: uppercase; }
 .ko-hint { margin-left: auto; opacity: .45; font-size: 22px; line-height: 1; }
 .ko-val { text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; line-height: 1.1; min-width: 64px; }
 .ko-val b { display: block; font-size: 22px; }
-.ko-val small { display: block; font-size: 10px; min-height: 1.1em; opacity: .75; }
+.ko-in { width: 70px; font-size: 20px; text-align: center; padding: 2px; user-select: text; -webkit-user-select: text; touch-action: auto; }
+.ko-calbtn { width: 38px; height: 38px; padding: 0; font-size: 18px; flex: none; }
+.ko-cal { margin: 2px 0 8px; padding: 10px; border-radius: 12px; background: rgba(0,0,0,.05); }
+.aj-cal-grid button:disabled { opacity: .3; }
+.ko-val small { display: block; font-size: 10px; min-height: 1.1em; opacity: .75; line-height: 1.15; }
 .ko-arrows { display: flex; flex-direction: column; gap: 4px; }
 .ko-arrows button { width: 34px; height: 24px; min-height: 0; padding: 0; font-size: 12px; line-height: 1; touch-action: manipulation; }
 :root[data-theme] .keepopt { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; }
