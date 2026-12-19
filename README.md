@@ -5,7 +5,7 @@ Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris 
 
 ## Versions : en ligne et Développement
 - **En ligne** = branche `main`, publiée à la racine du site. **Développement** = branche `dev`, publiée dans `dev/` (même site, autre adresse). Préférences → « Ouvrir la version Développement » / « Ouvrir la version en ligne ».
-- La version Développement a ses **propres données** (clés `dev.…` du navigateur, collections Firestore `data121dev` / `audio121dev`) ; seule la session de connexion est commune. Préférences → « Copier les données de la version en ligne » (cet appareil, sans les sons) la remplit pour tester.
+- La version Développement a ses **propres données** (clés `dev.…` du navigateur, collections Firestore `data121dev` / `audio121dev`) ; seule la session de connexion est commune. Préférences → « Copier les données de la version en ligne » (cet appareil : notes, classeurs, Améliorations ; pas les réglages, la synchronisation ni les sons) la remplit pour tester.
 - Son numéro est **calculé** : celui de la version en ligne + 1, suivi de « .dev » (1.2.14 → 1.2.15.dev). Ne jamais le saisir dans `dev`.
 - **Règle** : `dev` contient toujours `main`. Les modifications faites depuis VS Code vont directement dans `main` ; avant toute tâche sur `dev`, et avant de publier, fusionner `main` dans `dev`. « Publier dev » = fusionner `dev` dans `main`. Ne pas changer `VERSION` dans `sw.js` : la publication le remplace par le numéro du commit.
 - Publication : `.github/workflows/publier.yml` (relancé par `publier-dev.yml` à chaque envoi sur `dev`) assemble les deux versions avec `.github/publier.sh`. Réglage unique : GitHub → Settings → Pages → Source : **GitHub Actions**.

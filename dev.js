@@ -8,13 +8,16 @@
 'use strict';
 const Dev = (() => {
   const on = /\/dev\/(?:index\.html)?$/.test(location.pathname);
-  const P = 'dev.', DATA = 'applimemo2.data';
+  const P = 'dev.';
+  /* ce que « Copier les données de la version en ligne » reprend : les notes (et leurs classeurs…) et le contenu des Améliorations.
+   * Pas les réglages de l'appareil, ni la synchronisation (à activer ici), ni la sécurité, ni les sons (autre base). */
+  const COPY = ['applimemo2.data', 'applimemo2.amelio.notes', 'applimemo2.amelio.html', 'applimemo2.amelio.on'];
   const S = Storage.prototype, rawGet = S.getItem, rawSet = S.setItem, rawDel = S.removeItem;
   const mine = k => !/^firebase/i.test(String(k));   // ce qui est propre à la version Développement
   let frozen = false;   // pendant la copie des données : l'appli ne doit pas réécrire les siennes par-dessus
   if (on) {
     S.getItem = function (k) { return rawGet.call(this, mine(k) ? P + k : k); };
-    S.setItem = function (k, v) { if (frozen && k === DATA) return; return rawSet.call(this, mine(k) ? P + k : k, v); };
+    S.setItem = function (k, v) { if (frozen && COPY.includes(k)) return; return rawSet.call(this, mine(k) ? P + k : k, v); };
     S.removeItem = function (k) { return rawDel.call(this, mine(k) ? P + k : k); };
     S.clear = function () { Object.keys(this).filter(k => k.startsWith(P)).forEach(k => rawDel.call(this, k)); };   // jamais les données de la version en ligne
     const F = IDBFactory.prototype, rawOpen = F.open, rawDelDb = F.deleteDatabase;
@@ -23,20 +26,19 @@ const Dev = (() => {
     document.documentElement.classList.add('is-dev');
     document.title = 'AppliMémo DEV';
   }
-  const online = () => { try { return rawGet.call(localStorage, DATA); } catch (e) { return null; } };
+  const online = k => { try { return rawGet.call(localStorage, k); } catch (e) { return null; } };
   return {
     on,
     suffix: on ? 'dev' : '',   // ajouté aux noms de collections Firestore
     cachePrefix: on ? 'amdev121' : 'am121',   // caches du service worker (sw.js)
     version: v => (on ? Core.devVersion(v) : v),
     otherUrl: () => new URL(on ? '../' : 'dev/', location.href).href,   // l'autre version du site
-    hasOnline: () => on && !!online(),
-    /* remplace les données de cette version par celles de la version en ligne, stockées sur cet appareil (sons non copiés) */
+    hasOnline: () => on && COPY.some(k => online(k) !== null),
+    /* remplace les données de cette version par celles de la version en ligne, stockées sur cet appareil (voir COPY) */
     copyFromOnline() {
-      const raw = online();
-      if (!on || !raw) return false;
+      if (!on || !this.hasOnline()) return false;
       frozen = true;
-      rawSet.call(localStorage, P + DATA, raw);
+      for (const k of COPY) { const raw = online(k); if (raw === null) rawDel.call(localStorage, P + k); else rawSet.call(localStorage, P + k, raw); }   // absent en ligne : retiré ici aussi
       return true;
     },
   };
