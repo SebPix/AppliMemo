@@ -4,6 +4,7 @@
  * Rien n'est chargé ni envoyé tant qu'on ne s'est pas connecté (Préférences). La logique de fusion est dans sync-core.js.
  *
  *  - Documents : users/{uid}/data121/{clé} = { j : élément en JSON, at }. La 1.1.7 utilise « data » : les deux applis ne se mélangent pas.
+ *  - Version Développement : mêmes noms suivis de « dev » (data121dev, audio121dev), les règles Firestore les couvrent déjà.
  *  - Sons : users/{uid}/audio121/ : « <id> » = { v, n, mime, kid, iv } et ses morceaux « <id>.<v>.<i> » = { d : base64 } (un document
  *    Firestore est limité à 1 Mo). Lus à la demande seulement ; envoyés avant les notes qui les citent ; chiffrés s'ils sont protégés.
  *  - Envoi : une transaction par élément (relecture du serveur, fusion, écriture) : une version plus récente n'est jamais écrasée.
@@ -12,7 +13,7 @@
  *  - Effacement automatique : seulement après une synchronisation réussie (voir main.js). */
 'use strict';
 const Sync = (() => {
-  const META_KEY = 'applimemo2.sync', SDK = '10.12.2', COLLECTION = 'data121', SOUNDS = 'audio121';
+  const META_KEY = 'applimemo2.sync', SDK = '10.12.2', COLLECTION = 'data121' + Dev.suffix, SOUNDS = 'audio121' + Dev.suffix;   // « …dev » : la version Développement a ses propres données (dev.js)
   const CHUNK = 700000, MAX_SOUND = 30e6, MAX_DOC = 1000000;
   /* meta : { on : synchro voulue sur cet appareil, uid, email, done : premier échange réussi, extras, reglages : dernières valeurs échangées,
    *          sons : { id : empreinte sous laquelle le serveur l'a } } */

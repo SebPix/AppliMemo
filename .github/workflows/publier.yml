@@ -1,0 +1,45 @@
+# Publie le site sur GitHub Pages : la branche main à la racine, la branche dev (si elle existe) dans dev/.
+# Réglage nécessaire, une seule fois : GitHub → Settings → Pages → Source : « GitHub Actions ».
+name: Publier le site (main + dev)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # bouton « Run workflow » (onglet Actions) ; publie aussi la branche dev, voir publier-dev.yml
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+      - name: La branche dev existe-t-elle ?
+        id: dev
+        run: |
+          if git -C main ls-remote --exit-code --heads origin dev >/dev/null 2>&1; then echo "existe=oui" >> "$GITHUB_OUTPUT"; else echo "existe=non" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.dev.outputs.existe == 'oui'
+        with:
+          ref: dev
+          path: dev
+      - name: Assembler le site
+        run: bash main/.github/publier.sh main "$([ -d dev ] && echo dev || echo -)" _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploiement
+        uses: actions/deploy-pages@v4

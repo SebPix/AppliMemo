@@ -39,6 +39,7 @@ body.note-full .rte.big { min-height: calc(100vh - 110px); }
 
 /* ===== 2. Barre du haut ===== */
 .topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 20; padding-top: env(safe-area-inset-top); background: var(--sbar, var(--gold)); color: #fff; }
+html.is-dev .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: repeating-linear-gradient(135deg, #6b3fd4 0 8px, #fff 8px 16px); pointer-events: none; }   /* version Développement (dev.js) */
 .top-row { position: relative; display: flex; align-items: center; gap: 10px; height: 52px; padding-inline: 10px; }
 .top-row h1 { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: calc(100% - 124px); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   text-align: center; font-size: 15px; line-height: 24px; letter-spacing: .08em; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
