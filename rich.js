@@ -10,8 +10,41 @@ const Rich = (() => {
 
   /* ---------- Éditeur ---------- */
   const plainHtml = t => esc(t).replace(/\n/g, '<br>');
+  /* ---------- Adresses web (https://…) : reconnues comme des liens ---------- */
+  const URL_RE = /\bhttps?:\/\/[^\s<>"'`]+/gi, URL_TAIL = /[.,;:!?)\]}»”’…]+$/;
+  /** Transforme en liens les adresses http(s) du texte de root (sauf dans un lien, un vocal ou un bouton date déjà là).
+   *  caret : { node, off } = curseur, suivi à travers les découpes du texte. Renvoie true si quelque chose a changé. */
+  function linkifyIn(root, caret) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (/https?:\/\//i.test(n.data) && !(n.parentElement && n.parentElement.closest('a, [data-voc], [data-dt], script, style'))) nodes.push(n);
+    }
+    const cut = (t, at) => { const tail = t.splitText(at); if (caret && caret.node === t && caret.off > at) { caret.node = tail; caret.off -= at; } return tail; };
+    let changed = false;
+    nodes.forEach(t0 => {
+      let t = t0;
+      for (;;) {
+        URL_RE.lastIndex = 0;
+        const m = URL_RE.exec(t.data); if (!m) break;
+        const url = m[0].replace(URL_TAIL, ''), href = Core.safeUrl(url);
+        if (!href || url.length < 11) { if (m.index + m[0].length >= t.data.length) break; t = cut(t, m.index + m[0].length); continue; }   // pas une adresse : on passe
+        const mid = m.index ? cut(t, m.index) : t, rest = url.length < mid.data.length ? cut(mid, url.length) : null;
+        const a = document.createElement('a'); a.setAttribute('href', href);
+        mid.before(a); a.appendChild(mid); changed = true;
+        if (!rest) break;
+        t = rest;
+      }
+    });
+    return changed;
+  }
+  /** html → html, adresses transformées en liens. */
+  function linkify(html) {
+    if (!/https?:\/\//i.test(html)) return html;
+    const doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
+    return linkifyIn(doc.body) ? doc.body.innerHTML : html;
+  }
   /** Contenu à afficher : html mis en forme s'il correspond au texte brut, sinon le texte brut. */
-  const content = (html, text) => (Core.richOK(html, text || '') ? Core.cleanHtml(html) : plainHtml(text || ''));
+  const content = (html, text) => linkify(Core.richOK(html, text || '') ? Core.cleanHtml(html) : plainHtml(text || ''));
   /** Balisage d'un éditeur riche (à placer dans un innerHTML). */
   const editor = (html, text, ph, cls = '') =>
     `<div class="rte ${cls} ${text || Core.hasWidget(html) ? '' : 'is-empty'}" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" data-ph="${esc(ph)}">${content(html, text)}</div>`;
@@ -27,6 +60,16 @@ const Rich = (() => {
     obj[textKey] = v.text;
     if (v.html) obj[htmlKey] = v.html; else delete obj[htmlKey];
   }
+  /** En écrivant : l'adresse devient un lien dès qu'on tape un espace ou Entrée derrière elle, ou qu'on la colle. */
+  document.addEventListener('input', e => {
+    const ed = e.target.closest && e.target.closest('.rte'), it = e.inputType;
+    if (!ed || !it) return;
+    if (!(it === 'insertParagraph' || it === 'insertLineBreak' || it === 'insertFromPaste' || it === 'insertFromDrop' || (it === 'insertText' && /^[\s\u00a0]$/.test(e.data || '')))) return;
+    const sel = getSelection(), caret = sel.rangeCount && sel.isCollapsed && ed.contains(sel.anchorNode) ? { node: sel.anchorNode, off: sel.anchorOffset } : null;
+    if (!linkifyIn(ed, caret)) return;
+    if (caret && caret.node.isConnected) sel.collapse(caret.node, caret.off);
+    ed.dispatchEvent(new Event('input', { bubbles: true }));   // enregistre le texte avec ses liens
+  });
   /** Version lecture seule (PDF…) : bloc HTML sûr. */
   const view = (html, text) => `<div class="rich">${content(html, text)}</div>`;
   /** Ajoute des lignes de texte à la fin d'un champ en gardant sa mise en forme. */
