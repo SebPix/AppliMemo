@@ -21,24 +21,23 @@
     const e = n.nodeType === 1 ? (n.childNodes[r.startOffset] && n.childNodes[r.startOffset].nodeType === 1 ? n.childNodes[r.startOffset] : n) : n.parentElement, b = e.getBoundingClientRect();
     return e === el ? { top: b.top, bottom: b.top + 30 } : b;
   }
-  /** Ce qui défile : le texte de la page (#app) quand le clavier est ouvert ou en plein écran, sinon le corps de la page
-   *  (html et body ont tous deux overflow-x: hidden, donc body défile seul) ou la fenêtre. */
-  const scroller = () => (document.body.classList.contains('kb-on') || document.body.classList.contains('note-full') ? $('#app') : document.body.scrollHeight > document.body.clientHeight + 1 ? document.body : document.scrollingElement);
-  /** Clavier ouvert : la page passe en deux parties, barre du haut fixe (avec ses bandes) et texte défilant dans le reste de l'écran visible. */
+  /** Ce qui défile : le corps de la page (html et body ont tous deux overflow-x: hidden, donc body défile seul, et, clavier ouvert, il tient dans la partie visible),
+   *  le texte en plein écran (#app), ou la fenêtre. */
+  const scroller = () => (document.body.classList.contains('note-full') ? $('#app') : document.body.scrollHeight > document.body.clientHeight + 1 || document.body.classList.contains('kb-on') ? document.body : document.scrollingElement);
+  /** Clavier ouvert : la page passe dans la partie visible de l'écran, barre du haut comprise ; la position de lecture est conservée. */
   function setKeyboard(on) {
     const b = document.body, was = b.classList.contains('kb-on');
     if (on === was) return;
-    if (!b.classList.contains('note-full')) {   // la position de lecture passe d'un défilement à l'autre
-      if (on) { const y = scroller().scrollTop; b.classList.add('kb-on'); $('#app').scrollTop = y; b.scrollTop = 0; document.scrollingElement.scrollTop = 0; }
-      else { const y = $('#app').scrollTop; b.classList.remove('kb-on'); scroller().scrollTop = y; }
-    } else b.classList.toggle('kb-on', on);
+    const sc = scroller(), y = sc.scrollTop;
+    b.classList.toggle('kb-on', on);
+    scroller().scrollTop = y; document.scrollingElement.scrollTop = 0;
   }
   function ensure() {
     const kb = kbHeight(), root = document.documentElement.style;
     setKeyboard(kb > 120 && !!editing());
     root.setProperty('--vvtop', Math.round(vv.offsetTop) + 'px'); root.setProperty('--vvh', Math.round(vv.height) + 'px');
     const el = editing(); if (!el) return;
-    const tab = $('.tabbar'), top = Math.max($('.topbar').getBoundingClientRect().bottom, vv.offsetTop) + MARGIN;
+    const tab = $('.tabbar'), pinned = !document.body.classList.contains('kb-on'), top = (pinned ? Math.max($('.topbar').getBoundingClientRect().bottom, vv.offsetTop) : vv.offsetTop) + MARGIN;   // clavier ouvert, la barre du haut défile avec le texte
     const bottom = vv.offsetTop + vv.height - MARGIN - (kb > 120 ? 0 : tab.offsetHeight);
     const r = caretRect(el, bottom - top);
     const d = r.bottom > bottom ? r.bottom - bottom : r.top < top ? r.top - top : 0;
