@@ -44,7 +44,7 @@ function swipeGo(dir) {
  *   1. les onglets ouverts ; 2. puis les fichiers mémorisés comme récents (du plus récent aux plus anciens) ;
  *   3. puis les autres fichiers du même type que la note de départ (note, note rapide, note datée, écriture, coffre-fort…), dans l'ordre de leur liste.
  * Doigt de la droite vers la gauche = suivant dans la suite, de la gauche vers la droite = précédent. Une bulle annonce le changement de groupe ;
- * pas de retour au début. La suite est figée tant qu'on enchaîne les glissements : ouvrir une note la ramène en tête des récents et en fait un
+ * pas de retour au début. Une note ouverte ainsi n'a pas d'onglet tant que son contenu n'est pas modifié. La suite est figée tant qu'on enchaîne les glissements : ouvrir une note la ramène en tête des récents et en fait un
  * onglet, ce qui sinon changerait l'ordre en route. */
 const noteSwipe = (() => {
   let snap = null;   // { items : [{ id, hash, group }], i }
@@ -67,7 +67,7 @@ const noteSwipe = (() => {
     if (snap.items.length < 2) return toast('Aucun autre fichier vers lequel aller.');
     if (j < 0 || j >= snap.items.length) return toast(dir < 0 ? 'C’est le premier fichier de la suite.' : 'C’est la fin : plus aucun autre fichier.');
     const to = snap.items[j];
-    snap.i = j; slideDir = dir; nav(to.hash);
+    snap.i = j; slideDir = dir; swipeOpened = to.id; nav(to.hash);   // swipeOpened : pas d'onglet pour cette ouverture (app.js)
     if (to.group !== from.group) toast(GROUP[to.group]);
   }
   let sx = 0, sy = 0, st = 0, armed = false;
