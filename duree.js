@@ -107,7 +107,8 @@ function bindEphSwipe(c) {
       let cells = '<span></span>'.repeat(lead);
       for (let d = 1; d <= days; d++) {
         const past = new Date(y, m, d).getTime() <= t0;   // au moins demain : la durée est d'une heure minimum
-        cells += `<button type="button" data-d="${d}"${past ? ' disabled' : ''}>${d}</button>`;
+        const isToday = y === now.getFullYear() && m === now.getMonth() && d === now.getDate();
+        cells += `<button type="button" data-d="${d}"${past ? ' disabled' : ''}${isToday ? ' class="today"' : ''}>${d}</button>`;
       }
       cal.innerHTML = `<div class="aj-cal-head"><button type="button" data-mv="-1" aria-label="Mois précédent">‹</button><b>${MOIS[m]} ${y}</b><button type="button" data-mv="1" aria-label="Mois suivant">›</button></div>
         <div class="aj-cal-grid">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<i>${d}</i>`).join('')}${cells}</div>`;
