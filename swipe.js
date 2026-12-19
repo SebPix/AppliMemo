@@ -40,34 +40,35 @@ function swipeGo(dir) {
 })();
 
 /* ---------- Titre en grand (notes et mémos) : glisser sur la barre du haut = passer à une autre note ----------
- * Le mode se choisit tout seul, d'après la note affichée :
- *   1. elle est dans les onglets ouverts (au moins 2) : d'onglet à onglet ;
- *   2. sinon, si au moins 2 fichiers sont mémorisés comme récents : du plus récent aux plus anciens ;
- *   3. sinon : d'un fichier à l'autre du même type (note, note rapide, note datée, écriture, coffre-fort…), dans l'ordre de leur liste.
- * Doigt de la droite vers la gauche = suivant (l'onglet de droite, le fichier plus ancien, le suivant de la liste). Pas de retour au début.
- * La liste est figée tant qu'on enchaîne les glissements : ouvrir une note la ramène en tête des récents, ce qui sinon dérangerait l'ordre. */
+ * Une seule suite, qui enchaîne trois groupes, sans doublon :
+ *   1. les onglets ouverts ; 2. puis les fichiers mémorisés comme récents (du plus récent aux plus anciens) ;
+ *   3. puis les autres fichiers du même type que la note de départ (note, note rapide, note datée, écriture, coffre-fort…), dans l'ordre de leur liste.
+ * Doigt de la droite vers la gauche = suivant dans la suite, de la gauche vers la droite = précédent. Une bulle annonce le changement de groupe ;
+ * pas de retour au début. La suite est figée tant qu'on enchaîne les glissements : ouvrir une note la ramène en tête des récents et en fait un
+ * onglet, ce qui sinon changerait l'ordre en route. */
 const noteSwipe = (() => {
-  let snap = null;   // { kind, items : adresses, i, }
+  let snap = null;   // { items : [{ id, hash, group }], i }
   const kindOf = n => (n.lock ? 'lock' : n.type === 'divers' ? noteKind(n) : n.type);
   const hashFor = (id, hash) => { const r = parseRoute(hash); return r.binder && !binderExists(r.binder) ? '#/note/' + id : hash; };
+  const GROUP = { tabs: 'Onglets ouverts', recents: 'Fichiers récents', type: 'Même type de fichier' };
   function build(id) {
-    const tabs = openTabs.filter(t => noteById(t.id));
-    if (tabs.length >= 2 && tabs.some(t => t.id === id)) return { kind: 'tabs', items: tabs.map(t => hashFor(t.id, t.hash)), i: tabs.findIndex(t => t.id === id) };
-    const seen = new Set(), rec = [];
-    for (const h of [location.hash, ...lastList()]) { const r = parseRoute(h); if (r.name === 'note' && noteById(r.id) && !seen.has(r.id)) { seen.add(r.id); rec.push({ id: r.id, hash: hashFor(r.id, h) }); } }
-    if (rec.length >= 2) return { kind: 'recents', items: rec.map(x => x.hash), i: rec.findIndex(x => x.id === id) };
-    const cur = noteById(id), same = activeNotes().filter(n => kindOf(n) === kindOf(cur)).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr'));
-    return { kind: 'type', items: same.map(n => '#/note/' + n.id), i: same.findIndex(n => n.id === id) };
+    const items = [], seen = new Set();
+    const add = (nid, hash, group) => { if (noteById(nid) && !seen.has(nid)) { seen.add(nid); items.push({ id: nid, hash: hashFor(nid, hash), group }); } };
+    openTabs.forEach(t => add(t.id, t.hash, 'tabs'));
+    for (const h of [location.hash, ...lastList()]) { const r = parseRoute(h); if (r.name === 'note') add(r.id, h, 'recents'); }
+    const cur = noteById(id);
+    activeNotes().filter(n => kindOf(n) === kindOf(cur)).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr')).forEach(n => add(n.id, '#/note/' + n.id, 'type'));
+    return { items, i: items.findIndex(x => x.id === id) };
   }
-  const END = { tabs: ['Premier onglet.', 'Dernier onglet.'], recents: ['C’est le fichier le plus récent.', 'C’est le plus ancien fichier mémorisé.'], type: ['Premier fichier de ce type.', 'Dernier fichier de ce type.'] };
   function go(dir) {
     const r = parseRoute(); if (r.name !== 'note' || !noteById(r.id)) return;
-    const here = location.hash;
-    if (!(snap && snap.items[snap.i] === here)) snap = build(r.id);
-    const j = snap.i + dir;
+    if (!(snap && snap.items[snap.i] && snap.items[snap.i].hash === location.hash)) snap = build(r.id);
+    const j = snap.i + dir, from = snap.items[snap.i];
     if (snap.items.length < 2) return toast('Aucun autre fichier vers lequel aller.');
-    if (j < 0 || j >= snap.items.length) return toast(END[snap.kind][dir < 0 ? 0 : 1]);
-    snap.i = j; slideDir = dir; nav(snap.items[j]);
+    if (j < 0 || j >= snap.items.length) return toast(dir < 0 ? 'C’est le premier fichier de la suite.' : 'C’est la fin : plus aucun autre fichier.');
+    const to = snap.items[j];
+    snap.i = j; slideDir = dir; nav(to.hash);
+    if (to.group !== from.group) toast(GROUP[to.group]);
   }
   let sx = 0, sy = 0, st = 0, armed = false;
   const bar = $('.topbar');
