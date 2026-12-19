@@ -10,14 +10,14 @@ const Rich = (() => {
 
   /* ---------- Éditeur ---------- */
   const plainHtml = t => esc(t).replace(/\n/g, '<br>');
-  /* ---------- Adresses web (https://…) : reconnues comme des liens ---------- */
-  const URL_RE = /\bhttps?:\/\/[^\s<>"'`]+/gi, URL_TAIL = /[.,;:!?)\]}»”’…]+$/;
-  /** Transforme en liens les adresses http(s) du texte de root (sauf dans un lien, un vocal ou un bouton date déjà là).
+  /* ---------- Adresses web (https://… ou www.…) : reconnues comme des liens ---------- */
+  const URL_RE = /(?:\bhttps?:\/\/|(?<![\w@.\/-])www\.)[^\s<>"'`]+/gi, URL_HINT = /https?:\/\/|www\./i, URL_OK = /^(?:https?:\/\/.{3,}|www\.[^\s.\/]+\.[^\s.\/])/i, URL_TAIL = /[.,;:!?)\]}»”’…]+$/;
+  /** Transforme en liens les adresses http(s) et www. du texte de root (sauf dans un lien, un vocal ou un bouton date déjà là).
    *  caret : { node, off } = curseur, suivi à travers les découpes du texte. Renvoie true si quelque chose a changé. */
   function linkifyIn(root, caret) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (/https?:\/\//i.test(n.data) && !(n.parentElement && n.parentElement.closest('a, [data-voc], [data-dt], script, style'))) nodes.push(n);
+      if (URL_HINT.test(n.data) && !(n.parentElement && n.parentElement.closest('a, [data-voc], [data-dt], script, style'))) nodes.push(n);
     }
     const cut = (t, at) => { const tail = t.splitText(at); if (caret && caret.node === t && caret.off > at) { caret.node = tail; caret.off -= at; } return tail; };
     let changed = false;
@@ -27,7 +27,7 @@ const Rich = (() => {
         URL_RE.lastIndex = 0;
         const m = URL_RE.exec(t.data); if (!m) break;
         const url = m[0].replace(URL_TAIL, ''), href = Core.safeUrl(url);
-        if (!href || url.length < 11) { if (m.index + m[0].length >= t.data.length) break; t = cut(t, m.index + m[0].length); continue; }   // pas une adresse : on passe
+        if (!href || !URL_OK.test(url)) { if (m.index + m[0].length >= t.data.length) break; t = cut(t, m.index + m[0].length); continue; }   // pas une adresse : on passe
         const mid = m.index ? cut(t, m.index) : t, rest = url.length < mid.data.length ? cut(mid, url.length) : null;
         const a = document.createElement('a'); a.setAttribute('href', href);
         mid.before(a); a.appendChild(mid); changed = true;
@@ -39,7 +39,7 @@ const Rich = (() => {
   }
   /** html → html, adresses transformées en liens. */
   function linkify(html) {
-    if (!/https?:\/\//i.test(html)) return html;
+    if (!URL_HINT.test(html)) return html;
     const doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
     return linkifyIn(doc.body) ? doc.body.innerHTML : html;
   }
