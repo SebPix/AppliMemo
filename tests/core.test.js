@@ -254,5 +254,12 @@ test('options déployées à l\'ouverture : trois indicateurs 0/1, absent si rie
   assert.strictEqual(l.open, '011');
 });
 
+test('numéro de la version Développement : celui d\'en ligne + 1, puis « .dev »', () => {
+  assert.strictEqual(Core.devVersion('1.2.14'), '1.2.15.dev');
+  assert.strictEqual(Core.devVersion('1.2.9'), '1.2.10.dev');
+  assert.strictEqual(Core.devVersion('2.0'), '2.1.dev');
+  assert.strictEqual(Core.nextVersion('beta'), 'beta.1');
+});
+
 
 console.log(`\n${n} tests réussis.`);

@@ -128,8 +128,9 @@ async function forceUpdate(setMsg) {
     if (!res.some(Boolean)) throw new Error('hors ligne');
     setMsg('Nettoyage…');
     // seulement ce qui appartient à cette appli : d'autres (dont la 1.1.7) peuvent partager la même adresse
-    if ('serviceWorker' in navigator) { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.unregister(); }
-    if (window.caches) await Promise.all((await caches.keys()).filter(k => k.startsWith('am121')).map(k => caches.delete(k)));
+    if ('serviceWorker' in navigator) { const reg = await navigator.serviceWorker.getRegistration(); if (reg && reg.scope.endsWith('/dev/') === Dev.on) await reg.unregister(); }   // la sienne seulement
+    if (window.caches) await Promise.all((await caches.keys()).filter(k => k.startsWith(Dev.cachePrefix))   // la version Développement a ses propres caches
+      .map(k => caches.delete(k)));
     setMsg('Rechargement…');
     location.replace(location.pathname + '?maj=' + Date.now() + (location.hash || ''));
   } catch (e) { setMsg('Impossible : vérifie ta connexion internet, puis réessaie.'); }
@@ -197,14 +198,22 @@ VIEWS.reglages = app => {
 
     ${Gcal.settingsCard()}
 
+    <div class="card"><h3>🧪 ${Dev.on ? 'Version Développement' : 'Version en développement'}</h3>
+      ${Dev.on
+        ? `<p class="meta">Tu es dans la <b>version Développement</b> : ses données sont <b>séparées</b> de celles de la version en ligne. Rien de ce que tu fais ici ne l’affecte.</p>
+      <div class="btn-list"><button id="p-dev-go">↩ Ouvrir la version en ligne</button>${Dev.hasOnline() ? '<button id="p-dev-copy">⬇ Copier les données de la version en ligne</button>' : ''}</div>`
+        : `<p class="meta">Pour essayer les nouveautés avant leur publication. La version Développement a ses <b>propres données</b>, séparées de celles-ci.</p>
+      <div class="btn-list"><button id="p-dev-go">🧪 Ouvrir la version Développement</button></div>`}
+      <p class="meta" id="p-dev-msg" role="status"></p></div>
+
     <div class="card"><h3>🔄 Mise à jour de l’appli</h3>
-      <p class="meta">Version installée : <b>${esc(APP_VERSION)}</b>. Si une nouvelle version n’apparaît pas (iPhone, appli ajoutée à l’écran d’accueil…), « Forcer la mise à jour » retélécharge tout depuis internet. <b>Tes données ne sont pas touchées.</b></p>
+      <p class="meta">Version installée : <b>${esc(appShown())}</b>. Si une nouvelle version n’apparaît pas (iPhone, appli ajoutée à l’écran d’accueil…), « Forcer la mise à jour » retélécharge tout depuis internet. <b>Tes données ne sont pas touchées.</b></p>
       <div class="btn-list"><button id="p-upd-chk">Vérifier la version en ligne</button><button class="btn-gold" id="p-upd-force">Forcer la mise à jour</button></div>
       <p class="meta" id="p-upd-msg" role="status"></p></div>
 
     ${Sync.card()}
 
-    <p class="meta" style="text-align:center">AppliMémo ${APP_VERSION} · données ${Sync.enabled() ? 'synchronisées avec ton compte' : 'stockées sur cet appareil'}</p>`;
+    <p class="meta" style="text-align:center">AppliMémo ${appShown()} · données ${Sync.enabled() ? 'synchronisées avec ton compte' : 'stockées sur cet appareil'}</p>`;
   $('#p-theme').value = prefs.theme; $('#p-theme').onchange = e => { prefs.theme = e.target.value; savePrefs(); };
   $('#p-keeptabs').checked = !!prefs.keepTabs; $('#p-keeptabs').onchange = e => { prefs.keepTabs = e.target.checked; savePrefs(); saveTabs(); };
   $('#p-lock').value = String(prefs.autoLock); $('#p-lock').onchange = e => { prefs.autoLock = +e.target.value; savePrefs(); armLock(); persistKeys(); };
@@ -218,12 +227,22 @@ VIEWS.reglages = app => {
   const vl = $('#p-vlock'); if (vl) vl.onclick = () => lockAll();
   Gcal.bindSettings(app);
   Sync.bind();
+  $('#p-dev-go').onclick = async () => {   // on vérifie que l'autre version existe (la version Développement n'est pas toujours publiée)
+    const msg = t => { $('#p-dev-msg').textContent = t; };
+    msg('Ouverture…');
+    try { const r = await fetch(Dev.otherUrl(), { method: 'HEAD', cache: 'no-store' }); if (!r.ok) throw 0; flush(); location.href = Dev.otherUrl(); }
+    catch (e) { msg(Dev.on ? 'Impossible de joindre la version en ligne (hors ligne ?).' : 'La version Développement n’est pas disponible (pas encore publiée, ou hors ligne).'); }
+  };
+  const dcopy = $('#p-dev-copy');
+  if (dcopy) dcopy.onclick = () => confirmSheet('Remplacer TOUTES les données de la version Développement par celles de la version en ligne (de cet appareil) ? Ce que tu y as fait sera perdu. Les sons ne sont pas copiés.', 'Remplacer', () => {
+    if (Dev.copyFromOnline()) location.reload(); else $('#p-dev-msg').textContent = 'Aucune donnée de la version en ligne sur cet appareil.';
+  });
   const updMsg = t => { $('#p-upd-msg').textContent = t; };
   $('#p-upd-chk').onclick = async () => {
     updMsg('Vérification…');
     try {
       const v = await onlineVersion();
-      updMsg(v === APP_VERSION ? `✓ À jour (version ${v}).` : `Version ${v} disponible (installée : ${APP_VERSION}). Touche « Forcer la mise à jour ».`);
+      updMsg(v === APP_VERSION ? `✓ À jour (version ${Dev.version(v)}).` : `Version ${Dev.version(v)} disponible (installée : ${appShown()}). Touche « Forcer la mise à jour ».`);
     } catch (e) { updMsg('Impossible de joindre le serveur (hors ligne ?).'); }
   };
   $('#p-upd-force').onclick = () => confirmSheet('Retélécharger l’appli et la recharger ? Tes données sont conservées.', 'Mettre à jour', () => forceUpdate(updMsg));
