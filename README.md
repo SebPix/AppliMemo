@@ -1,4 +1,4 @@
-# AppliMémo 1.2.9
+# AppliMémo 1.2.10
 
 Mes mémos. PWA installable, utilisable hors ligne.
 Version repartie d'une base épurée : les éléments de la 1.1.7 y sont repris un par un.
