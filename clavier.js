@@ -9,7 +9,10 @@
   const MARGIN = 16;
   /** Champ en cours de saisie dans la page (les fenêtres flottantes se placent seules). */
   const editing = () => { const a = document.activeElement; return a && a.matches && a.matches(EDIT) && a.closest('#app') ? a : null; };
-  const kbHeight = () => Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+  /** Hauteur du clavier. On compare la hauteur visible à celle de la fenêtre, SANS retirer le décalage (offsetTop) : à l'ouverture du clavier iOS fait glisser la partie
+   *  visible vers le bas (offsetTop > 0) pour montrer le curseur, et en le retirant on trouvait un clavier de 0 : la page n'était pas placée dans la partie visible,
+   *  la barre du haut restait fixe hors de l'écran et on ne pouvait pas remonter au-delà de la première ligne. Zoom par pincement : pas de clavier. */
+  const kbHeight = () => vv.scale > 1.05 ? 0 : Math.max(0, Math.round(window.innerHeight - vv.height));
   /** Rectangle du curseur (ou de la fin de la sélection si elle est plus haute que la zone visible), dans l'écran. */
   function caretRect(el, room) {
     const s = getSelection();
