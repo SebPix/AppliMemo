@@ -42,7 +42,8 @@ function swipeGo(dir) {
 /* ---------- Titre en grand (notes et mémos) : glisser sur la barre du haut = passer à une autre note ----------
  * Une seule suite, qui enchaîne trois groupes, sans doublon :
  *   1. les onglets ouverts ; 2. puis les fichiers mémorisés comme récents (du plus récent aux plus anciens) ;
- *   3. puis les autres fichiers du même type que la note de départ (note, note rapide, note datée, écriture, coffre-fort…), dans l'ordre de leur liste.
+ *   3. puis tous les autres fichiers, type par type : d'abord le type de la note de départ (note, note rapide, note datée, écriture, coffre-fort…), puis
+ *      les autres types, chacun dans l'ordre de sa liste. La suite ne s'arrête qu'après le dernier fichier de la dernière rubrique.
  * Doigt de la droite vers la gauche = suivant dans la suite, de la gauche vers la droite = précédent. Une bulle annonce le changement de groupe ;
  * pas de retour au début. Une note ouverte ainsi n'a pas d'onglet tant que son contenu n'est pas modifié. La suite est figée tant qu'on enchaîne les glissements : ouvrir une note la ramène en tête des récents et en fait un
  * onglet, ce qui sinon changerait l'ordre en route. */
@@ -50,15 +51,19 @@ const noteSwipe = (() => {
   let snap = null;   // { items : [{ id, hash, group }], i }
   const kindOf = n => (n.lock ? 'lock' : n.type === 'divers' ? noteKind(n) : n.type);
   const hashFor = (id, hash) => { const r = parseRoute(hash); return r.binder && !binderExists(r.binder) ? '#/note/' + id : hash; };
-  const GROUP = { tabs: 'Onglets ouverts', recents: 'Fichiers récents', type: 'Même type de fichier' };
+  const KIND_NAME = { note: 'Notes', quick: 'Notes rapides', dated: 'Notes datées', lock: 'Coffres-forts' };
+  const kindName = k => KIND_NAME[k] || (TYPE_META[k] && TYPE_META[k].label) || k;
+  const KIND_ORDER = () => ['note', 'quick', 'dated', ...Object.keys(TYPE_META).filter(k => k !== 'divers' && k !== 'password'), 'lock'];   // ordre des rubriques ; le coffre-fort en dernier
+  const groupName = (g, first) => g === 'tabs' ? 'Onglets ouverts' : g === 'recents' ? 'Fichiers récents' : (first ? 'Même type : ' : 'Type suivant : ') + kindName(g.slice(5));
   function build(id) {
     const items = [], seen = new Set();
     const add = (nid, hash, group) => { if (noteById(nid) && !seen.has(nid)) { seen.add(nid); items.push({ id: nid, hash: hashFor(nid, hash), group }); } };
     openTabs.forEach(t => add(t.id, t.hash, 'tabs'));
     for (const h of [location.hash, ...lastList()]) { const r = parseRoute(h); if (r.name === 'note') add(r.id, h, 'recents'); }
-    const cur = noteById(id);
-    activeNotes().filter(n => kindOf(n) === kindOf(cur)).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr')).forEach(n => add(n.id, '#/note/' + n.id, 'type'));
-    return { items, i: items.findIndex(x => x.id === id) };
+    const all = activeNotes(), start = kindOf(noteById(id)), order = KIND_ORDER(), rank = k => (order.includes(k) ? order.indexOf(k) : order.length);
+    [...new Set(all.map(kindOf))].sort((a, b) => (b === start) - (a === start) || rank(a) - rank(b)).forEach(k =>   // le type de départ d'abord
+      all.filter(n => kindOf(n) === k).sort((a, b) => (b.fav - a.fav) || noteTitle(a).localeCompare(noteTitle(b), 'fr')).forEach(n => add(n.id, '#/note/' + n.id, 'type:' + k)));
+    return { items, i: items.findIndex(x => x.id === id), start };
   }
   function go(dir) {
     const r = parseRoute(); if (r.name !== 'note' || !noteById(r.id)) return;
@@ -68,7 +73,7 @@ const noteSwipe = (() => {
     if (j < 0 || j >= snap.items.length) return toast(dir < 0 ? 'C’est le premier fichier de la suite.' : 'C’est la fin : plus aucun autre fichier.');
     const to = snap.items[j];
     snap.i = j; slideDir = dir; swipeOpened = to.id; nav(to.hash);   // swipeOpened : pas d'onglet pour cette ouverture (app.js)
-    if (to.group !== from.group) toast(GROUP[to.group]);
+    if (to.group !== from.group) toast(groupName(to.group, to.group === 'type:' + snap.start));
   }
   let sx = 0, sy = 0, st = 0, armed = false;
   const bar = $('.topbar');
