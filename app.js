@@ -436,12 +436,49 @@ $('#top-tabs').addEventListener('click', e => {
 });
 
 /* ---------- Page MENU d'accueil (barre du bas masquée) ---------- */
+/* Première rangée du Menu : glisser vers la gauche en partant de « Note datée » (vers « Notes ») rétracte les 3 boutons ; il reste une flèche ‹ et, à sa droite,
+ * une barre de recherche (sur la largeur des 3 boutons). La flèche (ou un glissé vers la droite, ou un défilement latéral inverse) remet les boutons. Entrée : la recherche
+ * s'ouvre dans Accès rapide (« Rechercher dans tous les mémos… »). L'état est gardé tant que l'appli est ouverte ; l'aspect de départ est inchangé. */
+let menuFold = false;
+function menuFoldInit(app) {
+  const row = $('#menu-row1', app), q = $('#menu-q', app), dated = $('[data-go=dated]', row);
+  const set = on => {
+    menuFold = on; row.classList.toggle('fold', on);
+    $$('.menu-small', row).forEach(b => (b.tabIndex = on ? -1 : 0)); $('#menu-unfold', row).tabIndex = on ? 0 : -1; q.tabIndex = on ? 0 : -1;
+    if (!on) q.blur();
+  };
+  set(menuFold);
+  $('#menu-unfold', row).onclick = () => set(false);
+  $('#menu-find', row).onsubmit = e => {
+    e.preventDefault(); libFullQ = q.value; libOverview = true; q.blur();
+    nav('#/biblio');
+  };
+  let g = null;   // geste en cours : { x, y, from }
+  row.addEventListener('pointerdown', e => { g = { x: e.clientX, y: e.clientY, from: e.target.closest('[data-go=dated]') ? 'dated' : e.target.closest('.menu-find') ? 'find' : '' }; });
+  row.addEventListener('pointermove', e => {
+    if (!g) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (Math.abs(dx) < 28 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    if (!menuFold && g.from === 'dated' && dx < 0) set(true);
+    else if (menuFold && g.from === 'find' && dx > 0 && document.activeElement !== q) set(false);
+    else return;
+    row.dataset.swiped = '1'; setTimeout(() => { delete row.dataset.swiped; }, 0); g = null;
+  });
+  ['pointerup', 'pointercancel'].forEach(t => row.addEventListener(t, () => { g = null; }));
+  row.addEventListener('click', e => { if (row.dataset.swiped) { e.preventDefault(); e.stopPropagation(); } }, true);   // le « click » qui suit le geste n'ouvre pas « Note datée »
+  row.addEventListener('wheel', e => {   // pavé tactile / molette latérale
+    if (Math.abs(e.deltaX) < 30 || Math.abs(e.deltaX) < 1.5 * Math.abs(e.deltaY)) return;
+    if (!menuFold && e.deltaX > 0 && e.target.closest('[data-go=dated]')) { set(true); e.preventDefault(); }
+    else if (menuFold && e.deltaX < 0) { set(false); e.preventDefault(); }
+  }, { passive: false });
+}
 VIEWS.menu = app => {
   // 4 lignes : 3 petits boutons (Notes · Note rapide · Note datée), 2 lignes de grands boutons (Accès rapide et Bibliothèque se partagent un carré), 3 petits boutons (Préférences · Calendrier · Améliorations)
   const btn = (cls, attrs, ic, lab) => `<button type="button" class="${cls}" ${attrs}><span class="mi">${ic}</span><strong>${lab}</strong></button>`;
   const big = (go, ic, lab) => btn('menu-btn', `data-go="${go}"`, ic, lab);
   app.innerHTML = `<div class="menu-wrap"><div class="menu-grid">
-    <div class="menu-top">${btn('menu-small', 'id="menu-newnote"', '📝', 'Notes')}${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="dated"', DATED_ICON, 'Note datée')}</div>
+    <div class="menu-row1${menuFold ? ' fold' : ''}" id="menu-row1"><div class="menu-top">${btn('menu-small', 'id="menu-newnote"', '📝', 'Notes')}${btn('menu-small', 'id="menu-note"', QUICK_ICON, 'Note rapide')}${btn('menu-small', 'data-go="dated"', DATED_ICON, 'Note datée')}</div>
+      <form class="menu-find" id="menu-find" role="search"><button type="button" class="menu-unfold" id="menu-unfold" aria-label="Remettre les boutons">‹</button><input type="search" id="menu-q" placeholder="Rechercher un mémo…" autocomplete="off" enterkeyhint="search"></form></div>
     ${big('classeurs', FAN_ICON, 'Classeurs')}${big('memos', MEMO_ICON, 'Mémos')}
     <div class="menu-half">${big('quick', STAR_ICON, 'Accès rapide')}${big('biblio', LIB_ICON, 'Bibliothèque')}</div><button type="button" class="menu-btn menu-create" id="menu-add">${CREATE_RING}<span class="mi">＋</span><strong>Créer</strong></button>
     <div class="menu-top">${btn('menu-small', 'data-go="reglages"', GEAR_ICON, 'Préférences')}${btn('menu-small', 'data-go="calendrier"', CAL_ICON, 'Calendrier')}${btn(`menu-small menu-amelio ${ameliIsOn() ? 'on' : ''}`, `id="menu-amelio" aria-pressed="${ameliIsOn()}"`, AMELIO_ICON, 'Améliorations')}</div></div></div>`;
@@ -454,6 +491,7 @@ VIEWS.menu = app => {
     nav(v === 'memos' ? '#/memos' : rememberedHash(v));   // « Mémos » depuis le menu : toujours la page des rubriques
   }));
   if (Gcal.autoReady()) Gcal.preload();   // le script de Google est prêt quand on touche « Calendrier »
+  menuFoldInit(app);
   $('#menu-note', app).onclick = quickNote;
   $('#menu-newnote', app).onclick = () => createNoteFlow('divers');   // « Notes » : une nouvelle note (la liste est dans Mémos)
   $('#menu-add', app).onclick = quickAddSheet;

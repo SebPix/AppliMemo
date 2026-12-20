@@ -254,6 +254,16 @@ body.on-menu .top-row h1 { white-space: normal; line-height: 16px; font-size: 13
 .menu-half .menu-btn .mi { font-size: clamp(22px, calc(var(--ms) * .19), 32px); }
 /* lignes 1 et 4 : trois petits boutons sur toute la largeur */
 .menu-top { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; }
+/* première rangée : les 3 boutons se rétractent pour une barre de recherche (voir menuFoldInit, app.js) ; même hauteur de rangée, rien ne bouge en dessous */
+.menu-row1 { grid-column: 1 / -1; position: relative; display: flex; justify-content: center; align-items: center; touch-action: pan-y; }
+.menu-row1 .menu-top { transition: gap .22s ease; }
+:root[data-theme] .menu-row1 .menu-small { transition: width .22s ease, padding .22s ease, opacity .18s ease; overflow: hidden; white-space: nowrap; }
+:root[data-theme] .menu-row1.fold .menu-small { width: 0; padding-left: 0; padding-right: 0; opacity: 0; pointer-events: none; box-shadow: none; }
+.menu-row1.fold .menu-top { gap: 0; }
+.menu-find { position: absolute; left: 50%; top: 50%; width: min(304px, 100%); height: 46px; display: flex; align-items: center; gap: 6px; margin: 0; transform: translate(-50%, -50%) scaleX(.2); transform-origin: left center; opacity: 0; pointer-events: none; transition: transform .22s ease, opacity .18s ease; }
+.menu-row1.fold .menu-find { transform: translate(-50%, -50%); opacity: 1; pointer-events: auto; }
+.menu-find input[type=search] { flex: 1; min-width: 0; height: 100%; margin: 0; }
+:root[data-theme] .menu-unfold { flex: none; width: 44px; height: 100%; padding: 0; border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); font-size: 26px; line-height: 1; }
 :root[data-theme] .menu-small { width: 96px; height: var(--lowh); padding: 6px 4px; border-radius: 19px; background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; }
 .menu-small .mi { font-size: clamp(24px, calc(var(--lowh) * .34), 31px); line-height: 1; }
 :root[data-theme] .menu-btn.menu-create { position: relative; border-radius: 0; background: transparent; box-shadow: none; }   /* fond blanc et contour : le dessin CREATE_RING (app.js), dans tous les thèmes */
