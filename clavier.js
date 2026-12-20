@@ -43,7 +43,7 @@
     setKeyboard(kb > 120 && !!editing());
     root.setProperty('--vvtop', Math.round(vv.offsetTop) + 'px'); root.setProperty('--vvh', Math.round(vv.height) + 'px');
     const el = editing(); if (!el || !follow) return;
-    const tab = $('.tabbar'), pinned = !document.body.classList.contains('kb-on'), top = (pinned ? Math.max($('.topbar').getBoundingClientRect().bottom, vv.offsetTop) : vv.offsetTop) + MARGIN;   // clavier ouvert, la barre du haut défile avec le texte
+    const tab = $('.tabbar'), top = Math.max($('.topbar').getBoundingClientRect().bottom, vv.offsetTop) + MARGIN;   // la barre du haut reste en place : le texte défile dessous
     const bottom = vv.offsetTop + vv.height - MARGIN - (kb > 120 ? 0 : tab.offsetHeight);
     const r = caretRect(el, bottom - top);
     const d = r.bottom > bottom ? r.bottom - bottom : r.top < top ? r.top - top : 0;
