@@ -32,11 +32,14 @@
     b.classList.toggle('kb-on', on);
     scroller().scrollTop = y; document.scrollingElement.scrollTop = 0;
   }
-  function ensure() {
+  /** `follow` : faut-il aussi ramener le curseur dans la zone visible ? Seulement quand c'est lui qui a bougé (frappe, déplacement, clavier qui s'ouvre) :
+   *  iOS signale « selectionchange » et le défilement du viewport visuel pendant qu'on fait défiler la page, la sélection n'ayant pas bougé ; la suivre alors
+   *  empêche de remonter vers les bandes et le titre. */
+  function ensure(follow = true) {
     const kb = kbHeight(), root = document.documentElement.style;
     setKeyboard(kb > 120 && !!editing());
     root.setProperty('--vvtop', Math.round(vv.offsetTop) + 'px'); root.setProperty('--vvh', Math.round(vv.height) + 'px');
-    const el = editing(); if (!el) return;
+    const el = editing(); if (!el || !follow) return;
     const tab = $('.tabbar'), pinned = !document.body.classList.contains('kb-on'), top = (pinned ? Math.max($('.topbar').getBoundingClientRect().bottom, vv.offsetTop) : vv.offsetTop) + MARGIN;   // clavier ouvert, la barre du haut défile avec le texte
     const bottom = vv.offsetTop + vv.height - MARGIN - (kb > 120 ? 0 : tab.offsetHeight);
     const r = caretRect(el, bottom - top);
@@ -44,12 +47,15 @@
     if (Math.abs(d) < 2) return;
     scroller().scrollBy(0, d);
   }
-  let raf = 0;
-  const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(ensure); };
+  let raf = 0, follow = false;
+  const soon = f => { follow = follow || f; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const f2 = follow; follow = false; ensure(f2); }); };
+  let sig = null;   // la sélection telle qu'on l'a vue la dernière fois
+  const selSig = () => { const s = getSelection(); return s.rangeCount ? [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset] : null; };
+  const selMoved = () => { const s = selSig(), moved = !(s && sig && s.every((v, i) => v === sig[i])); sig = s; return moved; };
   // le clavier apparaît avec une animation : on revérifie pendant qu'il se déploie
-  document.addEventListener('focusin', () => { if (editing()) [0, 120, 300, 600].forEach(t => setTimeout(ensure, t)); });
-  document.addEventListener('focusout', () => setTimeout(() => { if (!editing()) ensure(); }, 50));
-  vv.addEventListener('resize', soon);
-  vv.addEventListener('scroll', soon);
-  document.addEventListener('selectionchange', soon);   // le curseur avance en écrivant, ou on le déplace
+  document.addEventListener('focusin', () => { if (editing()) [0, 120, 300, 600].forEach(t => setTimeout(() => ensure(true), t)); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!editing()) ensure(false); }, 50));
+  vv.addEventListener('resize', () => soon(true));   // le clavier s'ouvre, se ferme ou change de taille
+  vv.addEventListener('scroll', () => soon(false));   // la partie visible a glissé : on remet la page à sa place, sans toucher au défilement
+  document.addEventListener('selectionchange', () => soon(selMoved()));   // le curseur avance en écrivant, ou on le déplace ; sinon (défilement) on le laisse
 })();
