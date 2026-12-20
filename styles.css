@@ -630,7 +630,14 @@ body.dnd, body.dnd * { cursor: grabbing !important; -webkit-user-select: none !i
 .mfa-code { margin: 10px 0; padding: 12px; border-radius: 10px; border: 2px dashed var(--gold); font: 700 19px/1.4 ui-monospace, Menlo, monospace; text-align: center; letter-spacing: .04em; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
 
 /* ----- Titre en grand (notes et mémos ; app.js, setBig) : le titre occupe toute la barre ; ne restent, en petit, que l'icône, l'étoile et le sablier ----- */
-body.big-title .topbar { touch-action: pan-y; }   /* le glissement horizontal sur la barre change de note (swipe.js) */
+/* notes : la barre du haut reçoit seule les glissements (de côté : autre note, swipe.js ; vers le haut : la replier, app.js) ; les lignes qui défilent de côté gardent leur geste */
+body.on-note .topbar { touch-action: none; max-height: 360px; transition: max-height .2s ease; }
+body.on-note .topbar .fmt-bar, body.on-note .topbar .tag-slot { touch-action: pan-x; }
+body.on-note .topbar > * { transition: opacity .15s; }
+/* partie haute rétractée : un liseré à tirer vers le bas */
+body.top-away .topbar { max-height: calc(env(safe-area-inset-top) + 16px); overflow: hidden; cursor: pointer; }
+body.top-away .topbar > * { opacity: 0; pointer-events: none; }
+body.top-away .topbar::before { content: ''; position: absolute; left: 50%; bottom: 5px; width: 46px; height: 5px; margin-left: -23px; border-radius: 3px; background: currentColor; opacity: .65; }
 body.big-title .top-row { height: auto; min-height: 64px; padding-block: 8px; }
 body.big-title .top-row > :not(#view-title), body.big-title #top-sub { display: none !important; }
 body.big-title .top-row h1 { position: static; transform: none; flex: 1; width: 100%; max-width: none !important; font-size: 26px; line-height: 1.15; letter-spacing: .01em; white-space: normal; }
@@ -1022,9 +1029,9 @@ body.note-full .rc, body.note-full .arch-line { display: none; }
 .aj-dn { min-width: 28px; text-align: center; font-size: 17px; }
 
 /* clavier à l'écran ouvert (voir clavier.js) : la page tient dans la partie visible de l'écran (au-dessus du clavier) et défile là-dedans, d'un seul tenant :
- * la barre du haut (titre, bandes) suit le texte, on y remonte en arrivant en haut du défilement. --vvtop : décalage de la partie visible, --vvh : sa hauteur */
+ * la barre du haut (titre, bandes) reste en place, seul le texte défile (on peut la rétracter, voir app.js). --vvtop : décalage de la partie visible, --vvh : sa hauteur */
 body.kb-on:not(.note-full) { position: fixed; top: var(--vvtop, 0px); left: 0; right: 0; height: var(--vvh, 100vh); padding-top: 0; padding-bottom: 40px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-body.kb-on:not(.note-full) .topbar { position: relative; top: auto; }
+body.kb-on:not(.note-full) .topbar { position: sticky; top: 0; }   /* la barre du haut reste en place en haut de la partie visible : seul le texte défile dessous */
 body.kb-on:not(.note-full) .tabbar { display: none; }
 body.kb-on.note-full #app { top: var(--vvtop, 0px); bottom: auto; height: var(--vvh, 100vh); max-width: none; padding-bottom: 40px; }
 body.kb-on .bar-pop { top: calc(var(--vvtop, 0px) + 52px + env(safe-area-inset-top)); bottom: auto; height: calc(var(--vvh, 100vh) - 52px - env(safe-area-inset-top)); }
