@@ -539,9 +539,10 @@ function render() {
   const color = n ? docColor(n, r.binder) : (binder && binder.color) || '';
   applySection(sectionOf(r), color);
   document.body.classList.toggle('doc-colored', !!n && !!color);   // document d'un classeur coloré : son contenu l'est aussi
-  if (bigFor !== location.hash) { bigFor = location.hash; bigTitle = true; }   // une autre page : le titre est de nouveau en grand
+  if (bigFor !== location.hash) { bigFor = location.hash; bigTitle = true; document.body.classList.remove('top-away'); }   // une autre page : le titre est de nouveau en grand, la partie haute déployée
   document.body.classList.toggle('big-title', bigTitle && r.name === 'note');
   document.body.classList.toggle('on-menu', r.name === 'menu');
+  document.body.classList.toggle('on-note', r.name === 'note');
   document.body.classList.toggle('on-cal', r.name === 'calendrier');
   { const fr = $('#filter-rows'); fr.hidden = true; fr.innerHTML = ''; }   // lignes de filtres : propres à la liste complète d'Accès rapide
   { const cb = $('#cal-bar'); cb.hidden = true; cb.innerHTML = ''; }   // choix de la période : propre au Calendrier
@@ -672,11 +673,32 @@ $('.topbar').addEventListener('click', e => {   // titre en grand (voir setBig) 
   if (parseRoute().name !== 'note') return;
   const t = e.target;
   if (typeof noteSwipe !== 'undefined' && Date.now() < noteSwipe.quiet) { e.stopPropagation(); e.preventDefault(); return; }   // fin d'un glissement (swipe.js)
+  if (document.body.classList.contains('top-away')) { e.stopPropagation(); e.preventDefault(); setAway(false); return; }   // un toucher sur le liseré redéploie la partie haute
   if (document.body.classList.contains('big-title')) {
     if (t.closest('button, a')) return;   // l'étoile garde son rôle
     e.stopPropagation(); setBig(false);
   } else if (t.closest('.top-row, #top-sub') && !t.closest('button, a, #view-title')) setBig(true);   // la partie vide de la barre
 }, true);
+/* Partie haute rétractable (notes) : glisser vers le haut sur la barre (titre, mise en forme, ajouts, affichage) la replie ; il reste un liseré, qu'on tire vers le bas
+ * (ou qu'on touche) pour la remettre en place. Elle se redéploie d'elle-même en changeant de page. Le défilement du texte (clavier ouvert) ne la touche pas. */
+function setAway(on) {
+  document.body.classList.toggle('top-away', !!on && parseRoute().name === 'note');
+  if (typeof noteSwipe !== 'undefined') noteSwipe.quiet = Date.now() + 400;   // le clic qui suit un glisser à la souris ne compte pas
+  updateTop();
+}
+{
+  const bar = $('.topbar'); let g = null;
+  bar.addEventListener('pointerdown', e => {
+    g = parseRoute().name === 'note' && e.isPrimary && !(e.pointerType === 'mouse' && e.button) && !e.target.closest('.fmt-grip, .fmt-reveal, .top-tab') && $('#sheet').hidden && $('#pop').hidden ? { x: e.clientX, y: e.clientY } : null;
+  });
+  bar.addEventListener('pointermove', e => {
+    if (!g) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y, away = document.body.classList.contains('top-away');
+    if (!away && dy < -36 && -dy > 1.4 * Math.abs(dx)) { g = null; setAway(true); }
+    else if (away && dy > 20 && dy > 1.4 * Math.abs(dx)) { g = null; setAway(false); }
+  });
+  ['pointerup', 'pointercancel'].forEach(t => bar.addEventListener(t, () => { g = null; }));
+}
 titleEl.addEventListener('click', titleClick);
 // accueil : toute la barre du haut rouvre le dernier fichier (au clavier : Entrée sur le titre)
 $('.topbar').addEventListener('click', e => { if (e.target.closest('button, a')) return; if (parseRoute().name === 'menu' && !openTabs.length) openLast(); else if (onNotesPage()) dueOpen(); });   // avec des onglets : ne fait plus rien
