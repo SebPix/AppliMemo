@@ -2,7 +2,7 @@
  * Les pages sont dans notes.js, lists.js, library.js, settings.js ; le démarrage dans main.js. */
 'use strict';
 
-const APP_VERSION = '1.2.10';
+const APP_VERSION = '1.2.11';
 // clés propres à la 1.2 : les données de la 1.1.7 ne sont ni lues ni modifiées (reprise par export / import .json)
 const STORE_KEY = 'applimemo2.data';
 const PREFS_KEY = 'applimemo2.prefs';   // préférences propres à l'appareil
@@ -536,9 +536,10 @@ function render() {
   titleHome = ['classeurs', 'memos', 'biblio'].includes(r.name) || (r.name === 'type' && r.type === 'divers');   // « divers » : la page titrée MÉMOS
   $('#view-title').setAttribute('aria-label', onNotesPage() ? 'Notes éphémères arrivées à échéance' : titleHome ? 'Retour au menu' : r.name === 'menu' ? 'Rouvrir le dernier fichier' : 'Boutons de la page');
   const binder = r.name === 'classeur' && binderById(r.id);
-  const color = n ? docColor(n, r.binder) : (binder && binder.color) || '';
+  const tpl = r.name === 'modele' && templateById(r.id);   // un mémo type prend la couleur prévue pour ses notes
+  const color = n ? docColor(n, r.binder) : tpl ? tpl.pColor || '' : (binder && binder.color) || '';
   applySection(sectionOf(r), color);
-  document.body.classList.toggle('doc-colored', !!n && !!color);   // document d'un classeur coloré : son contenu l'est aussi
+  document.body.classList.toggle('doc-colored', (!!n || !!tpl) && !!color);   // document d'un classeur coloré : son contenu l'est aussi
   if (bigFor !== location.hash) { bigFor = location.hash; bigTitle = true; document.body.classList.remove('top-away'); }   // une autre page : le titre est de nouveau en grand, la partie haute déployée
   document.body.classList.toggle('big-title', bigTitle && r.name === 'note');
   document.body.classList.toggle('on-menu', r.name === 'menu');
