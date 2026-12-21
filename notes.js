@@ -333,8 +333,19 @@ VIEWS.note = (app, r) => {
 };
 
 /* ---------- Mémo divers et écriture : un texte mis en forme ---------- */
+/** Ce qui défile dans la page (comme clavier.js) : le texte en plein écran (#app), le corps de la page, ou la fenêtre. */
+const pageScroller = () => (document.body.classList.contains('note-full') ? $('#app') : document.body.scrollHeight > document.body.clientHeight + 1 || document.body.classList.contains('kb-on') ? document.body : document.scrollingElement);
+/** Bouton d'extrémité d'un texte long : « Bas de page » au début (à droite), « Haut de page » à la fin. */
+const jumpBtn = to => `<button type="button" class="jump jump-${to}" hidden>${to === 'dn' ? '⤓ Bas de page' : '⤒ Haut de page'}</button>`;
 function bodyDivers(box, n, refreshTags) {
-  box.innerHTML = Rich.editor(n.data.html, n.data.text, 'Écris ici… (#thème pour classer)', 'big');
-  const t = debounce(refreshTags, 500);
-  $('.rte', box).oninput = e => { Rich.bind(n.data, 'text', 'html', e.target); touch(n); save(); t(); };
+  box.innerHTML = jumpBtn('dn') + Rich.editor(n.data.html, n.data.text, 'Écris ici… (#thème pour classer)', 'big') + jumpBtn('up');
+  const t = debounce(refreshTags, 500), ed = $('.rte', box);
+  ed.oninput = e => { Rich.bind(n.data, 'text', 'html', e.target); touch(n); save(); t(); };
+  // un texte plus long que l'écran : un bouton à chaque bout pour sauter à l'autre (le clavier, s'il est ouvert, reste ouvert)
+  const dn = $('.jump-dn', box), up = $('.jump-up', box);
+  const room = () => window.innerHeight - ($('.topbar').offsetHeight || 60) - 24;   // place disponible pour le texte, sous la barre du haut
+  const sync = () => { if (!ed.isConnected) return window.removeEventListener('resize', sync); const long = ed.offsetHeight > room(); dn.hidden = up.hidden = !long; };
+  [dn, up].forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => { const s = pageScroller(); s.scrollTo({ top: b === dn ? s.scrollHeight : 0, behavior: 'smooth' }); }; });
+  if (window.ResizeObserver) new ResizeObserver(sync).observe(ed);
+  window.addEventListener('resize', sync); sync();
 }
