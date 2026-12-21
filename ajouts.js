@@ -143,8 +143,21 @@ const Ajouts = (() => {
   window.addEventListener('hashchange', hideTip);
 
   /* ---------- Présentation (ce qui n'est pas enregistré) ---------- */
+  /** Début de rangée (.rs) des puces en colonnes : une rangée de 2 ou 3 puces qui se suivent ; une autre colonnade ou une autre ligne la recommence. Présentation seulement. */
+  function rowStarts(ed) {
+    [ed, ...$$('[data-fold]', ed)].forEach(box => {
+      let n = 0, cols = '';
+      [...box.children].forEach(el => {
+        const k = el.hasAttribute('data-ck') && el.getAttribute('data-cols');
+        if (!k) { n = 0; cols = ''; el.classList.remove('rs'); return; }
+        if (k !== cols) { cols = k; n = 0; }
+        el.classList.toggle('rs', n % +k === 0); n++;
+      });
+    });
+  }
   function decorate(ed) {
     measureSoon();
+    rowStarts(ed);
     Rich.tintBullets(ed);
     $$('[data-voc], [data-dt], [data-ls]', ed).forEach(v => { if (v.getAttribute('contenteditable') !== 'false') v.setAttribute('contenteditable', 'false'); });
     $$('[data-fold]', ed).forEach(f => {
