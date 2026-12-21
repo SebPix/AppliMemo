@@ -169,14 +169,30 @@ const Ajouts = (() => {
     const p = el.previousElementSibling; if (!p || !p.hasAttribute('data-ck')) return;
     ['data-cols', 'data-cut'].forEach(a => { if (p.hasAttribute(a)) el.setAttribute(a, p.getAttribute(a)); });
   }
+  /** Entrée dans une ligne d'une fenêtre déroulante : la suite de la ligne passe dans une nouvelle ligne, juste dessous, dans la même fenêtre (puce décochée). */
+  function splitFoldLine(ed, line, at) {
+    const tail = document.createRange(); tail.setStart(at.startContainer, at.startOffset); tail.setEnd(line, line.childNodes.length);
+    const rest = tail.extractContents(), next = line.cloneNode(false);
+    next.appendChild(rest);
+    if (line.hasAttribute('data-ck')) next.setAttribute('data-ck', '0');
+    [line, next].forEach(l => { if (!l.textContent && !l.querySelector('[data-voc], [data-dt], [data-ls], img')) { l.textContent = ''; l.appendChild(document.createElement('br')); } });
+    line.after(next);
+    const r = document.createRange(); r.setStart(next, 0); r.collapse(true);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    fire(ed);
+  }
   document.addEventListener('beforeinput', e => {
     if (e.inputType !== 'insertParagraph') return;
     const el = caretEl(), ed = el && el.closest('#app .rte'); if (!ed) return;
     const ck = el.closest('[data-ck]');
-    if (ck && ed.contains(ck)) {
-      if (!ck.textContent.trim() && !ck.querySelector('[data-voc]')) { e.preventDefault(); stripPuce(ck); setCaret(ed, ck); fire(ed); }
-      return;
+    if (ck && ed.contains(ck) && !ck.textContent.trim() && !ck.querySelector('[data-voc]')) { e.preventDefault(); stripPuce(ck); setCaret(ed, ck); fire(ed); return; }
+    // une ligne (puce ou texte) d'une fenêtre déroulante : on coupe la ligne nous-mêmes, la nouvelle reste dans la même fenêtre
+    // (le moteur d'iPhone coupait la fenêtre en deux : la nouvelle ligne se retrouvait dans une seconde fenêtre)
+    const s = getSelection(), line = el.closest('div');
+    if (s.rangeCount && s.isCollapsed && line && line.parentElement && line.parentElement.matches('[data-fold]') && ed.contains(line) && !el.closest('li, ul, ol')) {
+      e.preventDefault(); splitFoldLine(ed, line, s.getRangeAt(0)); return;
     }
+    if (ck && ed.contains(ck)) return;
     const f = el.closest('[data-fold]');
     if (f && ed.contains(f) && el === f) {   // texte directement dans la fenêtre : on en fait des lignes, sinon « Entrée » couperait la fenêtre en deux
       const lines = linesOf({ ed, range: getSelection().getRangeAt(0).cloneRange() });
