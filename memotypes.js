@@ -121,7 +121,7 @@ function memoTemplates(type = 'divers') {
 /** Nouveau mémo à partir d'un mémo type. */
 function noteFromTemplate(t, binders = []) {
   const here = currentBinder(), type = tplKind(t), pre = (t.pBinders || []).filter(binderExists), all = [...new Set([...binders, ...pre])];   // ses classeurs prévus s'ajoutent à celui d'où l'on crée
-  const n = draftNote(type, newNoteName(type), all, copyContent(t));
+  const n = draftNote(type, t.name, all, copyContent(t));   // même titre que le modèle (renommable ensuite)
   // réglages prévus dans le modèle (jamais appliqués à lui-même) : couleur, puis conservation
   if (t.pColor) { n.color = t.pColor; n.colorAt = Date.now(); }
   if (t.pKeep === 'eph') setKeep(n, 'eph', ephUntil(t.pHours));
