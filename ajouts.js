@@ -711,6 +711,23 @@ const Ajouts = (() => {
     else if (p.kind === 'voc') voicePop(p.ed, p.el);
     else linkPop(p.ed, p.el);
   }, true);
+  /* Une puce vide (celle qu'Entrée vient de créer) : l'iPhone n'y place pas toujours le curseur quand on la touche, surtout dans une fenêtre déroulante ;
+   * un simple toucher (hors carré à cocher) y pose donc le curseur nous-mêmes, et le vérifie un instant plus tard au cas où l'iPhone le déplacerait après coup. */
+  let tap = null;
+  document.addEventListener('pointerdown', e => { tap = e.isPrimary && !e.button ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; }, true);
+  document.addEventListener('pointerup', e => {
+    const d = tap; tap = null;
+    if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10 || e.timeStamp - d.t > 600 || e.metaKey || e.ctrlKey) return;
+    const line = e.target.closest && e.target.closest('#app .rte [data-ck]');
+    if (!line || !line.isContentEditable || line.textContent.trim() || line.querySelector('[data-voc], [data-dt], [data-ls]') || zoneOf(e)) return;
+    const ed = line.closest('.rte');
+    const put = () => {
+      if (!line.isConnected) return;
+      const s = getSelection(), n = s.rangeCount && s.anchorNode, inside = n && line.contains(n.nodeType === 1 ? n : n.parentElement);
+      if (!inside || document.activeElement !== ed) setCaret(ed, line);
+    };
+    put(); setTimeout(put, 60); setTimeout(put, 250);
+  }, true);
   // sur une puce ou le bandeau d'une fenêtre : pas de sélection de texte native, qui interromprait l'appui long (iPhone)
   document.addEventListener('touchstart', e => {
     const z = e.touches.length === 1 && zoneOf({ target: e.target, clientX: e.touches[0].clientX, clientY: e.touches[0].clientY });
