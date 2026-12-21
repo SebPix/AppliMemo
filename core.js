@@ -5,7 +5,7 @@
  *           Les anciennes « fiches de mots de passe » (type password) deviennent des mémos protégés ; les anciennes
  *           check-listes et listes (types checklist et liste) deviennent des mémos (puces à cocher, fenêtres déroulantes).
  *   binders : classeurs { name, parent, color, icon } (un classeur peut en contenir d'autres) ; une note peut en avoir plusieurs (note.binders = [id, …]).
- *   lists : mémos types (kind 'template') : { name, text, html, tt? (« ecritures » : modèle d'écriture) }. Les anciennes versions archivées deviennent des mémos.
+ *   lists : mémos types (kind 'template') : { name, text, html, tt? (« ecritures » : modèle d'écriture), pKeep?/pHours?/pDays?, pColor?, pBinders? (préréglage des notes créées) }. Les anciennes versions archivées deviennent des mémos.
  *   vaults : coffres-forts { name, salt, iter, check, hint (indice, EN CLAIR), old : paramètres d'avant les changements de mot de passe }
  *           (jamais un mot de passe). L'ancien coffre unique (« vault ») devient le premier coffre-fort.
  *           Le coffre spécial id 'perso' protège « Mes mots de passe » (ask : redemander le mot de passe à chaque ouverture ;
@@ -290,7 +290,16 @@
     const o = base(x);
     if (!o || !ofChecklists(x) || x.kind !== 'template') return null;
     const d = Array.isArray(x.items) ? oldListData({ items: x.items, cols: x.cols }) : { text: str(x.text), html: x.html };
-    return withRich(Object.assign(o, { kind: 'template', name: str(x.name, 200), text: d.text }, x.tt === 'ecritures' ? { tt: 'ecritures' } : {}, !o.deletedAt && openBars(x.open) ? { open: x.open } : {}), d.html, d.text);   // tt : modèle d'écriture (sinon : note type)
+    // préréglage des notes créées à partir de ce modèle (jamais appliqué au modèle lui-même) : conservation (pKeep : 'eph' + pHours, ou 'arch' + pDays après la création), couleur, classeurs
+    const pre = {};
+    if (!o.deletedAt) {
+      if (x.pKeep === 'eph' && num(x.pHours) >= 1) { pre.pKeep = 'eph'; pre.pHours = Math.min(Math.round(num(x.pHours)), 24 * 366); }
+      else if (x.pKeep === 'arch' && num(x.pDays) >= 1) { pre.pKeep = 'arch'; pre.pDays = Math.min(Math.round(num(x.pDays)), 3650); }
+      if (safeColor(x.pColor)) pre.pColor = safeColor(x.pColor);
+      const pb = [...new Set(arr(x.pBinders).filter(isId))].slice(0, 100);
+      if (pb.length) pre.pBinders = pb;
+    }
+    return withRich(Object.assign(o, { kind: 'template', name: str(x.name, 200), text: d.text }, x.tt === 'ecritures' ? { tt: 'ecritures' } : {}, !o.deletedAt && openBars(x.open) ? { open: x.open } : {}, pre), d.html, d.text);   // tt : modèle d'écriture (sinon : note type)
   }
   /** Versions archivées d'anciennes check-listes → mémos (même identifiant : identiques sur tous les appareils). */
   function versionNotes(s) {
