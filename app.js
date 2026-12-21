@@ -2,7 +2,7 @@
  * Les pages sont dans notes.js, lists.js, library.js, settings.js ; le démarrage dans main.js. */
 'use strict';
 
-const APP_VERSION = '1.2.10';
+const APP_VERSION = '1.2.11';
 // clés propres à la 1.2 : les données de la 1.1.7 ne sont ni lues ni modifiées (reprise par export / import .json)
 const STORE_KEY = 'applimemo2.data';
 const PREFS_KEY = 'applimemo2.prefs';   // préférences propres à l'appareil
