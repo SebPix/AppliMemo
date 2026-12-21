@@ -375,7 +375,7 @@ function renderTopTabs(r) {
   document.body.classList.toggle('has-otabs', show);
   box.innerHTML = show ? openTabs.map(t => { const n = noteById(t.id);
     const color = docColor(n, parseRoute(t.hash).binder || '');   // la couleur qu'a la note dans son classeur
-    return `<button type="button" role="tab" class="top-tab ${t.id === lastTabId ? 'on' : ''} ${color ? 'colored' : ''}" style="${colorVars(color)}" data-tab="${t.id}" title="${esc(noteTitle(n))}" aria-selected="${t.id === lastTabId}"><span class="tt-i">${noteIcon(n)}</span><span class="tt-n">${esc(noteTitle(n))}</span></button>`; }).join('') : '';
+    return `<button type="button" role="tab" class="top-tab ${t.id === lastTabId ? 'on' : ''} ${color ? 'colored' : ''} ${isEph(n) ? 'eph' : ''}" style="${colorVars(color)}" data-tab="${t.id}" title="${esc(noteTitle(n))}" aria-selected="${t.id === lastTabId}"><span class="tt-i">${noteIcon(n)}</span><span class="tt-n">${esc(noteTitle(n))}</span></button>`; }).join('') : '';
 }
 /** Ferme un onglet (la note, elle, reste). */
 function closeOpenTab(id) {
