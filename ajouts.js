@@ -199,6 +199,18 @@ const Ajouts = (() => {
       setCaret(ed, lines[0]);
     }
   }, true);
+  /* Puces sur deux ou trois colonnes : dans une puce VIDE qui commence une rangée, le navigateur envoie la frappe à la fin de la puce précédente (le curseur y est,
+   * mais l'insertion se fait ailleurs) : la première lettre, on l'écrit nous-mêmes dans la puce ; la suite est un texte ordinaire. */
+  document.addEventListener('beforeinput', e => {
+    if (e.inputType !== 'insertText' || !e.data) return;
+    const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return;
+    const el = caretEl(), line = el && el.closest('#app .rte [data-ck][data-cols]'); if (!line || line.textContent || line.querySelector('[data-voc], [data-dt], [data-ls]')) return;
+    const ed = line.closest('.rte'); if (!ed || !line.isContentEditable) return;
+    e.preventDefault();
+    line.textContent = e.data;
+    const r = document.createRange(); r.setStart(line.firstChild, line.firstChild.length); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+    ed.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: e.data }));
+  }, true);
   document.addEventListener('input', e => {
     if (e.inputType !== 'insertParagraph') return;
     const el = caretEl(), ck = el && el.closest('#app .rte [data-ck]'); if (!ck) return;
