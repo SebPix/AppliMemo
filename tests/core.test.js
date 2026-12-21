@@ -7,6 +7,16 @@ let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('✓', name); };
 const note = (o = {}) => ({ id: 'a1', updatedAt: 10, type: 'divers', title: 'Mémo', data: { text: 'salut' }, ...o });
 
+test('le préréglage d\'un mémo type (conservation, couleur, classeurs) est conservé, nettoyé, et ne rend pas le modèle éphémère', () => {
+  const l = Core.migrate({ lists: [{ id: 'm1', kind: 'template', name: 'T', text: 'x', pKeep: 'eph', pHours: 48.4, pColor: '#AABBCC', pBinders: ['b1', 'b1', '<bad>'], keep: 'eph', until: 5 },
+    { id: 'm2', kind: 'template', name: 'U', text: 'y', pKeep: 'arch', pDays: 30, pColor: 'red' }, { id: 'm3', kind: 'template', name: 'V', text: 'z', pKeep: 'eph', pHours: 0 }] }).lists;
+  const a = l.find(x => x.id === 'm1'), b = l.find(x => x.id === 'm2'), c = l.find(x => x.id === 'm3');
+  assert.deepStrictEqual([a.pKeep, a.pHours, a.pColor, a.pBinders], ['eph', 48, '#aabbcc', ['b1']]);
+  assert.strictEqual(a.keep, undefined); assert.strictEqual(a.until, undefined);   // le modèle lui-même n'a aucune échéance
+  assert.deepStrictEqual([b.pKeep, b.pDays, b.pColor], ['arch', 30, undefined]);
+  assert.strictEqual(c.pKeep, undefined);
+});
+
 test('un modèle d\'écriture garde son genre (tt), une note type non', () => {
   const st = Core.migrate({ lists: [{ id: 'm1', kind: 'template', name: 'Lettre', text: 'x', tt: 'ecritures' }, { id: 'm2', kind: 'template', name: 'Mémo', text: 'y', tt: 'autre' }] });
   assert.strictEqual(st.lists.find(l => l.id === 'm1').tt, 'ecritures');
