@@ -719,6 +719,12 @@ li[data-col="5"] { --pc: #1565c0 !important; } li[data-col="6"] { --pc: #6a1b9a 
 .rte [data-ck][data-cols], .rich [data-ck][data-cols] { display: inline-block; vertical-align: top; padding-right: 6px; }
 .rte [data-ck][data-cols="2"], .rich [data-ck][data-cols="2"] { width: 50%; }
 .rte [data-ck][data-cols="3"], .rich [data-ck][data-cols="3"] { width: 33.33%; }
+/* Dans le texte qu'on modifie, les colonnes sont des blocs flottants et non des « inline-block » : un navigateur d'iPhone n'y posait pas le curseur dans une puce vide
+ * commençant une rangée (colonne de gauche). Chaque début de rangée (.rs, posé par ajouts.js) repart sous la précédente ; le reste de la page passe dessous. */
+.rte [data-ck][data-cols] { display: block; float: left; }
+.rte [data-ck][data-cols].rs { clear: left; }
+.rte, .rte [data-fold] { display: flow-root; }
+.rte > :not([data-cols]), .rte [data-fold] > :not([data-cols]) { clear: both; }
 /* ligne trop longue : coupée (« dérouler » : ▾ ; « survol ») ; entière pendant qu'on y écrit. Le PDF montre toujours tout. */
 .rte [data-ck][data-cut]:not(.open):not(.editing) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rte [data-ck][data-cut="roll"].cut:not(.editing) { padding-right: 32px; }
