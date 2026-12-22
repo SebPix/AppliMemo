@@ -459,6 +459,39 @@ const Ajouts = (() => {
     if (!first) return null;
     const t = document.createRange(); t.setStart(first.n, first.at); t.setEnd(last.n, last.at); return t;
   }
+  /** Les seuls blocs touchés par la sélection, au niveau du texte : une liste à puces/numéros ou une ligne à retours (<br>) est coupée pour ne garder que les éléments / lignes choisis. */
+  function selectedBlocks(ed, range) {
+    const mark = at => { const m = document.createElement('i'), r = range.cloneRange(); r.collapse(at); r.insertNode(m); return m; };
+    const end = mark(false), start = mark(true);
+    toLines(ed);
+    const has = (el, m) => el === m || el.contains(m);
+    const kids = [...ed.children], ia = kids.findIndex(c => has(c, start)), ib = Math.max(ia, kids.findIndex(c => has(c, end)));
+    const out = [];
+    kids.slice(ia, ib + 1).forEach((c, k) => {
+      const first = k === 0, last = c === kids[ib];
+      if (/^(UL|OL)$/.test(c.tagName)) {
+        const li = [...c.children], si = first ? Math.max(0, li.findIndex(x => has(x, start))) : 0, ei = last ? Math.max(si, li.findIndex(x => has(x, end))) : li.length - 1;
+        if (si === 0 && ei === li.length - 1) return out.push(c);
+        const base = c.tagName === 'OL' ? (parseInt(c.getAttribute('start'), 10) || 1) : 0;
+        const piece = (from, to) => { const l = c.cloneNode(false); if (base && base + from !== 1) l.setAttribute('start', base + from); l.append(...li.slice(from, to)); return l; };
+        const before = si ? piece(0, si) : null, mid = piece(si, ei + 1), after = ei < li.length - 1 ? piece(ei + 1, li.length) : null;
+        c.replaceWith(...[before, mid, after].filter(Boolean));
+        return out.push(mid);
+      }
+      if (c.tagName === 'DIV' && !c.hasAttribute('data-fold') && !c.querySelector('[data-fold]') && [...c.children].some(x => x.nodeName === 'BR') && [...c.childNodes].some((x, i, all) => x.nodeName === 'BR' && i < all.length - 1)) {
+        const rows = []; let row = c.cloneNode(false);
+        [...c.childNodes].forEach(x => { if (x.nodeName === 'BR') { if (!row.childNodes.length) row.appendChild(x); rows.push(row); row = c.cloneNode(false); } else row.appendChild(x); });
+        if (row.childNodes.length) rows.push(row);
+        c.replaceWith(...rows);
+        const si = first ? Math.max(0, rows.findIndex(x => has(x, start))) : 0, ei = last ? Math.max(si, rows.findIndex(x => has(x, end))) : rows.length - 1;
+        return out.push(...rows.slice(si, ei + 1));
+      }
+      out.push(c);
+    });
+    start.remove(); end.remove();
+    out.forEach(l => { l.normalize(); if (!l.firstChild) l.appendChild(document.createElement('br')); });
+    return out;
+  }
   function addFold(ctx) {
     if (ctx.multi) { const r = ctx.multi.cloneRange(); r.collapse(false); ctx = { ed: ctx.ed, range: r }; }   // morceaux séparés : on n'enferme rien, la fenêtre vide vient après le dernier
     if (boxOf(ctx.range.startContainer, ctx.ed) !== ctx.ed) return toast('On ne peut pas mettre une fenêtre déroulante dans une autre.');
@@ -466,7 +499,7 @@ const Ajouts = (() => {
     const tight = !ctx.none && !ctx.range.collapsed && tightRange(ctx.range);
     if (tight) {   // du texte est sélectionné : les lignes touchées (successives) passent dans la fenêtre, la première en est le titre
       if (boxOf(tight.endContainer, ctx.ed) !== ctx.ed) return toast('La sélection touche déjà une fenêtre déroulante.');
-      const lines = linesOf({ ed: ctx.ed, range: tight });
+      const lines = selectedBlocks(ctx.ed, tight);
       if (lines.some(l => l.hasAttribute('data-fold') || l.querySelector('[data-fold]'))) return toast('La sélection contient déjà une fenêtre déroulante.');
       lines[0].before(f); f.append(...lines);
       if (!f.nextElementSibling) f.after(emptyLine());
