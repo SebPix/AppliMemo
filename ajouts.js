@@ -24,16 +24,23 @@ const Ajouts = (() => {
 
   /* ---------- Où écrire : dernière position du curseur dans un texte de la page ---------- */
   let cur = null;
+  /** Sélection en plusieurs morceaux séparés (Firefox, Ctrl + glisser) : le morceau qui vient en dernier dans le texte, sinon null. */
+  function multiOf(s) {
+    if (s.rangeCount < 2) return null;
+    let last = s.getRangeAt(0);
+    for (let i = 1; i < s.rangeCount; i++) if (s.getRangeAt(i).compareBoundaryPoints(Range.END_TO_END, last) > 0) last = s.getRangeAt(i);
+    return last.cloneRange();
+  }
   document.addEventListener('selectionchange', () => {
     const s = getSelection(); if (!s.rangeCount) return;
     const r = s.getRangeAt(0), n = r.commonAncestorContainer, el = n.nodeType === 1 ? n : n.parentElement, ed = el && el.closest('#app .rte');
-    if (ed) cur = { ed, range: r.cloneRange() };
+    if (ed) cur = { ed, range: r.cloneRange(), multi: multiOf(s) };
   });
   /** { ed, range, none } ; sans curseur : à la fin du premier texte de la page (none). */
   function context() {
     const s = getSelection();   // la sélection en place prime : « cur » peut avoir un temps de retard
-    if (s.rangeCount) { const r = s.getRangeAt(0), n = r.commonAncestorContainer, ed = (n.nodeType === 1 ? n : n.parentElement).closest('#app .rte'); if (ed) cur = { ed, range: r.cloneRange() }; }
-    if (cur && cur.ed.isConnected && cur.ed.contains(cur.range.startContainer) && cur.ed.contains(cur.range.endContainer)) return { ed: cur.ed, range: cur.range.cloneRange() };
+    if (s.rangeCount) { const r = s.getRangeAt(0), n = r.commonAncestorContainer, ed = (n.nodeType === 1 ? n : n.parentElement).closest('#app .rte'); if (ed) cur = { ed, range: r.cloneRange(), multi: multiOf(s) }; }
+    if (cur && cur.ed.isConnected && cur.ed.contains(cur.range.startContainer) && cur.ed.contains(cur.range.endContainer)) return { ed: cur.ed, range: cur.range.cloneRange(), multi: cur.multi };
     const ed = $('#app .rte'); if (!ed) return null;
     const range = document.createRange(); range.selectNodeContents(ed); range.collapse(false);
     return { ed, range, none: true };
@@ -437,9 +444,35 @@ const Ajouts = (() => {
   }
 
   /* ----- Fenêtre déroulante ----- */
+  /** Ramène une sélection à son texte réellement choisi (sans blancs ni début de ligne voisine en tête ou en queue : triple clic, etc.). null si rien de sélectionné. */
+  function tightRange(r) {
+    const root = r.commonAncestorContainer; if (root.nodeType === 3) return r.toString().trim() ? r : null;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let first = null, last = null;
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      if (!r.intersectsNode(n)) continue;
+      const from = n === r.startContainer ? r.startOffset : 0, to = n === r.endContainer ? r.endOffset : n.length;
+      if (!n.data.slice(from, to).trim()) continue;
+      if (!first) first = { n, at: from };
+      last = { n, at: to };
+    }
+    if (!first) return null;
+    const t = document.createRange(); t.setStart(first.n, first.at); t.setEnd(last.n, last.at); return t;
+  }
   function addFold(ctx) {
+    if (ctx.multi) { const r = ctx.multi.cloneRange(); r.collapse(false); ctx = { ed: ctx.ed, range: r }; }   // morceaux séparés : on n'enferme rien, la fenêtre vide vient après le dernier
     if (boxOf(ctx.range.startContainer, ctx.ed) !== ctx.ed) return toast('On ne peut pas mettre une fenêtre déroulante dans une autre.');
     const f = document.createElement('div'); f.setAttribute('data-fold', '1');
+    const tight = !ctx.none && !ctx.range.collapsed && tightRange(ctx.range);
+    if (tight) {   // du texte est sélectionné : les lignes touchées (successives) passent dans la fenêtre, la première en est le titre
+      if (boxOf(tight.endContainer, ctx.ed) !== ctx.ed) return toast('La sélection touche déjà une fenêtre déroulante.');
+      const lines = linesOf({ ed: ctx.ed, range: tight });
+      if (lines.some(l => l.hasAttribute('data-fold') || l.querySelector('[data-fold]'))) return toast('La sélection contient déjà une fenêtre déroulante.');
+      lines[0].before(f); f.append(...lines);
+      if (!f.nextElementSibling) f.after(emptyLine());
+      fire(ctx.ed); setCaret(ctx.ed, lines[lines.length - 1]);
+      return;
+    }
     const line = emptyLine(); f.appendChild(line);
     putBlocks(ctx, [f]);
     if (!f.nextElementSibling) f.after(emptyLine());
